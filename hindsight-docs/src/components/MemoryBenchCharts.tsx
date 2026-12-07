@@ -4,11 +4,11 @@ import {drawInto} from './MemoryBenchDraw';
 
 /**
  * Figures for "The bitter lesson of the bitter lesson for agent memory". The drawing code
- * lives in MemoryBenchDraw.js, copied as-is from the artifact; every number comes from the
- * runs in agent-memory-benchmark, studies/hindsight-vs-rawlog. Each figure draws at the
- * width it gets and redraws on resize and on theme change.
- */
-/**
+ * lives in MemoryBenchDraw.js, taken from the review artifact (its header lists the changes);
+ * every number comes from the runs in agent-memory-benchmark, studies/hindsight-vs-rawlog.
+ * Each figure draws at the column's width and redraws on resize and on theme change; none
+ * scrolls sideways.
+ *
  * Charts with side-by-side panels. When the column is narrower than the chart needs, the
  * chart is drawn wide enough that each panel gets the column's width, and the panels are
  * shown one under another, each cropped out of that drawing.
@@ -90,8 +90,9 @@ function Fig({name, height}: {name: string; height: number}) {
         const p = document.createElementNS(SVG, 'svg');
         p.innerHTML = full.innerHTML;
         box.appendChild(p);
-        const s = fitText(p, x - PAD, w + 2 * PAD, height) * Math.min(1, C / (w + 2 * PAD));
-        p.setAttribute('style', `top:${top}px;width:${(w + 2 * PAD) * Math.min(1, C / (w + 2 * PAD))}px;height:${height * s}px`);
+        const shrink = Math.min(1, C / (w + 2 * PAD));
+        const s = fitText(p, x - PAD, w + 2 * PAD, height) * shrink;
+        p.setAttribute('style', `top:${top}px;width:${(w + 2 * PAD) * shrink}px;height:${height * s}px`);
         top += height * s + PANEL_GAP;
         return p;
       });
@@ -108,15 +109,10 @@ function Fig({name, height}: {name: string; height: number}) {
       box.replaceChildren();
     };
   }, [name, height, stack]);
-  return (
-    <div className={styles.scroll}>
-      <div ref={ref} className={styles.fig} style={{height}} />
-    </div>
-  );
+  return <div ref={ref} className={styles.fig} style={{height}} />;
 }
 
-// minWidth comes from the artifact's CSS; charts here fit the column instead of scrolling.
-export function Figure({name, height, children}: {name: string; height: number; minWidth?: number; children: React.ReactNode}) {
+export function Figure({name, height, children}: {name: string; height: number; children: React.ReactNode}) {
   return (
     <figure className={styles.chart}>
       <Fig name={name} height={height} />

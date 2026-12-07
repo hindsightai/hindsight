@@ -1,6 +1,9 @@
 /* eslint-disable */
-// Copied verbatim from the artifact's script. mount() only records each draw;
-// MemoryBenchCharts.tsx calls it with css() reading the figure's own CSS variables.
+// The artifact's chart script, copied as-is except for: unused helpers dropped; the cache
+// diagram placed left of centre with boxes at least 290px wide, so its side labels and box
+// text fit the blog column; and the cost-chart tick labels 3px lower, clear of the y ticks.
+// mount() only records each draw; MemoryBenchCharts.tsx calls it with css() reading the
+// figure's own CSS variables.
 let box=null;
 const css=n=>getComputedStyle(box).getPropertyValue(n).trim();
 export const DRAWS={};
@@ -8,9 +11,6 @@ function mount(id,draw){DRAWS[id]=draw;}
 export function drawInto(id,el,svg,W,H){box=el;DRAWS[id](svg,W,H);}
 
 const f3=v=>"."+Math.round(v*1000).toString().padStart(3,"0");
-const G=[
- {m:"Claude Haiku 5.5 in Hermes, 40 SQL episodes",us:1,b:[["Raw log",.333,[.328,.382,.317,.313,.323]],["Hindsight",.515,[.532,.617,.497,.342,.590]],["Hindsight, 1,024",.460,[.622,.498,.538,.377,.670,.497,.242,.237]],["Hindsight + source",.539,[.655,.535,.675,.225,.607]]]}];
-const colOf=n=>n==="Stateless"?css("--st"):n.startsWith("Raw")?css("--raw"):n==="+ wiki"?css("--wiki"):css("--hs");
 
 const hs=[0,0,1,26,54,71,89,81,58,48,35,23,20,14,16,17,9,10,4,2,3,3,2,0,1,2,0,2,1,0,7],raw=[0,0,0,1,10,23,30,57,45,63,53,52,48,28,37,28,18,11,14,14,7,6,5,7,3,1,5,4,3,4,23];
 mount("hist",(svg,W,H)=>{
@@ -44,15 +44,6 @@ card("card-tri",[
  {t:"Quality",better:"tickets right, higher is better",f:"pct",rows:[["Hindsight",91.8,"--hs"],["Raw log",92.0,"--raw"]]},
  {t:"Time",better:"median per ticket, lower is better",f:"s",rows:[["Hindsight",18.5,"--hs"],["Raw log",21.2,"--raw"]]},
  {t:"Cost",better:"per ticket, lower is better",f:"usd",rows:[["Hindsight",.0138,"--hs"],["Raw log",.0146,"--raw"]]}]);
-function curves(id,xs,panels){mount(id,(svg,W,H)=>{
- const ink=css("--ink"),mute=css("--mute"),rule=css("--rule"),gap=24,pw=(W-gap*(panels.length-1))/panels.length,L=56,T=34,B=36,R=86;
- let o="";panels.forEach((p,k)=>{const x0=k*(pw+gap),n=xs.length,x=i=>x0+L+(pw-L-R)*i/(n-1),y=v=>H-B-(H-T-B)*(v-p.lo)/(p.hi-p.lo);
-  o+=`<text x="${x0}" y="14" fill="${ink}" style="font-weight:700">${p.t}</text>`;
-  p.ticks.forEach(t=>o+=`<line x1="${x0+L}" x2="${x0+pw-R}" y1="${y(t)}" y2="${y(t)}" stroke="${rule}"/><text x="${x0+L-6}" y="${y(t)+4}" fill="${mute}" text-anchor="end">${p.tf(t)}</text>`);
-  xs.forEach((l,i)=>{if(l!=="")o+=`<text x="${x(i)}" y="${H-14}" fill="${mute}" text-anchor="middle">${l}</text>`;});
-  p.s.forEach(([nm,c,v],j)=>{const col=css(c);o+=`<polyline points="${v.map((d,i)=>x(i)+","+y(d)).join(" ")}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
-   const oth=p.s[1-j][2][n-1],sep=Math.abs(y(v[n-1])-y(oth))<34?(v[n-1]>=oth?-22:6):0;o+=`<text x="${x(n-1)+6}" y="${y(v[n-1])+4+sep}" fill="${col}" style="font-weight:700">${nm}</text><text x="${x(n-1)+6}" y="${y(v[n-1])+18+sep}" fill="${col}">${p.tf(v[n-1])}</text>`;});});
- svg.innerHTML=o;});}
 mount("payback",(svg,W,H)=>{
  const L=56,R=96,T=30,B=40,N=20000,MEAS=600,M=150,ink=css("--ink"),mute=css("--mute"),rule=css("--rule"),soft=css("--soft");
  const x=q=>L+(W-L-R)*q/N,y=c=>H-B-(H-T-B)*c/M;
@@ -119,7 +110,7 @@ mount("trade",(svg,W,H)=>{
  panels.forEach((p,k)=>{const x0=k*(pw+gap),X=v=>x0+L+(pw-L-R)*v/p.x1,Y=v=>H-B-(H-T-B)*(v-p.y0)/(p.y1-p.y0);
   o+=`<text x="${x0}" y="14" fill="${ink}" style="font-weight:700">${p.t}</text>`;
   p.yt.forEach(t=>o+=`<line x1="${x0+L}" x2="${x0+pw-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="${rule}"/><text x="${x0+L-6}" y="${Y(t)+4}" fill="${mute}" text-anchor="end">${p.yf(t)}</text>`);
-  p.xt.forEach(t=>o+=`<text x="${X(t)}" y="${H-B+16}" fill="${mute}" text-anchor="middle">$${t?String(+t.toFixed(3)):0}</text>`);
+  p.xt.forEach(t=>o+=`<text x="${X(t)}" y="${H-B+19}" fill="${mute}" text-anchor="middle">$${t?String(+t.toFixed(3)):0}</text>`);
   o+=`<text x="${x0+L}" y="${H-8}" fill="${mute}">cost per ${k==2?"ticket":"question"} →</text><text x="${x0+L+4}" y="${T+8}" fill="${mute}" style="font-size:12px">↖ better</text>`;
   const A=p.pts[0],Bp=p.pts[1],ax=X(A[1]),ay=Y(A[2]),bx=X(Bp[1]),by=Y(Bp[2]),ang=Math.atan2(by-ay,bx-ax),hx=bx-11*Math.cos(ang),hy=by-11*Math.sin(ang);
   o+=`<line x1="${ax}" y1="${ay}" x2="${hx}" y2="${hy}" stroke="${mute}" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M${hx+4*Math.cos(ang)},${hy+4*Math.sin(ang)} L${hx-5*Math.sin(ang)},${hy+5*Math.cos(ang)} L${hx+5*Math.sin(ang)},${hy-5*Math.cos(ang)} Z" fill="${mute}"/>`;

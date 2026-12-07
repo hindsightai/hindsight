@@ -85,7 +85,8 @@
   }
 }
 
-/* Posts fill the window up to 1440px, then stay centred, so lines never get too long. */
+/* Posts fill the window up to 1440px, then stay centred, so lines never get too long.
+   Doubled class to outrank Infima's .container max-width without !important. */
 .wide.wide {
   max-width: 1440px;
   padding: 0 2.5rem;
