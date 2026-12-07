@@ -1574,26 +1574,6 @@ async def _restore_bank(
     return result
 
 
-async def _resolve_target_id(backend: Any, bank_id: str, document_id: str, on_conflict: OnConflict) -> str | None:
-    """Decide the document id to write under, or ``None`` to skip.
-
-    Returns the original id when there is no conflict, a fresh id under
-    ``new-id``, the original id under ``replace`` (the insert path cascades the
-    old data away), or ``None`` under ``skip`` when the document already exists.
-    """
-    # Ask whichever store actually holds the document. A bank whose document store is external
-    # leaves the SQL `documents` table empty, so a query there would find nothing and EVERY conflict
-    # mode would go inert: `skip` re-importing the document it was asked to leave alone, `new-id`
-    # keeping the original id instead of duplicating under a fresh one, and `replace` degenerating
-    # to a plain insert — silently, the import reporting success either way.
-    from ..memories import get_memories
-
-    exists = await get_memories().transfer_document_exists(
-        backend=backend, fq_table=fq_table, bank_id=bank_id, document_id=document_id
-    )
-    return _target_id_given(document_id, exists, on_conflict)
-
-
 def _target_id_given(document_id: str, exists: bool, on_conflict: OnConflict) -> str | None:
     """The document id to write under given whether it already exists, or ``None`` to skip."""
     if not exists:
@@ -1607,6 +1587,11 @@ def _target_id_given(document_id: str, exists: bool, on_conflict: OnConflict) ->
 
 async def _existing_document_ids(backend: Any, bank_id: str, document_ids: list[str]) -> set[str]:
     """Which of a batch's document ids the bank already holds, asked of the store once per batch."""
+    # Ask whichever store actually holds the documents. A bank whose document store is external
+    # leaves the SQL `documents` table empty, so a query there would find nothing and EVERY conflict
+    # mode would go inert: `skip` re-importing the document it was asked to leave alone, `new-id`
+    # keeping the original id instead of duplicating under a fresh one, and `replace` degenerating
+    # to a plain insert — silently, the import reporting success either way.
     from ..memories import get_memories
 
     return await get_memories().transfer_documents_existing(
@@ -1689,8 +1674,8 @@ async def _import_document_batch(
     if store.store_owned_for(bank_id):
         # The whole batch goes through ONE retain session: the store buffers every document's body
         # and facts and commits them as a single write, where a session per document paid one commit
-        # per document — and a store that paces each bank's writes (memlake: about one per second,
-        # its object store's per-object limit) turned that into days for a large restore. Unit ids
+        # per document — and a store that paces each bank's writes (about one per second, to stay under
+        # its object store's per-object overwrite limit) turned that into days for a large restore. Unit ids
         # are minted locally, so each document still gets its own.
         ids_per_doc = await _write_documents_to_store(
             store=store,
@@ -1907,6 +1892,14 @@ async def _write_documents_to_store(
     document shares the session, so the store commits the batch as one write rather than one per
     document. A failure aborts the whole batch; nothing of it is written.
     Returns each document's unit ids, in ``prepared`` order.
+
+    The store replaces any prior version of each document, resolves the facts' entity NAMES against
+    its own registry and writes the memories with their causal edges inline. Nothing is written to
+    Postgres. The Postgres steps this replaced left a stray `documents` row (with the carried
+    `created_at` on it), stray `chunks` rows and `entities` rows minted by Postgres and handed to the
+    store as ids, and wrote the archive's legacy causal edges to `memory_links`, where the store
+    never reads them (#4969). Before batching, each document had a session of its own, which cost the
+    store one commit per document.
     """
     from ..memories.base import RetainDocumentPart, document_record_metadata
 
@@ -1915,6 +1908,8 @@ async def _write_documents_to_store(
     try:
         for doc in prepared:
             document = doc.document
+            # The archive's legacy edge types ride the facts' own causal relations: a store keeps
+            # causal edges on the memory, and `build_fact_records` carries any relation type through.
             for processed, legacy in zip(doc.processed_facts, doc.legacy_causal_relations):
                 if legacy:
                     processed.causal_relations = [*processed.causal_relations, *legacy]
@@ -1968,15 +1963,9 @@ async def _write_documents_to_store(
 async def _restore_created_at(store: MemoriesExtension, bank_id: str, created: dict[str, datetime]) -> None:
     """Put the archive's creation times back on imported documents, if the store keeps one."""
     try:
-        if len(created) == 1:
-            ((document_id, created_at),) = created.items()
-            await store.restore_document_created_at(
-                conn=None, fq_table=fq_table, bank_id=bank_id, document_id=document_id, created_at=created_at
-            )
-        else:
-            await store.restore_documents_created_at(
-                conn=None, fq_table=fq_table, bank_id=bank_id, created_at_by_document=created
-            )
+        await store.restore_documents_created_at(
+            conn=None, fq_table=fq_table, bank_id=bank_id, created_at_by_document=created
+        )
     except NotImplementedError:
         logger.info(
             "[transfer] The memories store keeps no document creation time; %d document(s) show their import time",

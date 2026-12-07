@@ -1,7 +1,7 @@
 """A restore into a store-owned bank writes each document batch as ONE store write.
 
-A store that owns a bank's memories pays for every write in round trips — memlake pays one bump of
-the bank's WAL head, paced at about one per second — so the import must not open a retain session,
+A store that owns a bank's memories can pay for every write in round trips — one whose writes to a
+bank are paced at about one per second pays a second per write — so the import must not open a retain session,
 restore a creation time, or restore consolidation markers once per document. These pin that a
 batch goes through one session (with every document's body ahead of its facts), one created-at
 restore and one lifecycle restore, and that each document still gets back its own unit ids.
