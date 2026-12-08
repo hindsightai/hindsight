@@ -3083,12 +3083,9 @@
     "traceFormatted": "整形",
     "traceRaw": "生データ",
     "cycleTitle": "チェックごと",
-    "cycleHint": "ワークフロー全体をチェックごとに表示：点灯した段階は実行済み、印の付いた段階で止まりました。",
+    "cycleHint": "セッションのトレース上の Hindsight のチェック：モーメントはチェックの結果で印が付き、他のステップは薄く表示されます。モーメントを選ぶと、チェックがどこまで進んだか分かります。",
     "cycleChecked": "メモリと照合",
     "cycleStopped": "ここで停止",
-    "cycleOf": "チェック {n} / {total}",
-    "cycleNewer": "新しい",
-    "cycleOlder": "古い",
     "cycleOpenCheck": "チェックを開く",
     "cycleOpenThought": "思考 #{number} を開く",
     "traceReply": "返答",
@@ -3171,6 +3168,11 @@
     "filterSession": "セッション",
     "sessionAny": "すべてのセッション",
     "sessionsMatching": "セッション：",
-    "hitsMore": "{count, plural, other {上位 # ターンのみ表示しています。ほかを見るには検索を絞り込んでください。}}"
+    "hitsMore": "{count, plural, other {上位 # ターンのみ表示しています。ほかを見るには検索を絞り込んでください。}}",
+    "cycleMomentsOnly": "モーメントのみ",
+    "cycleAllSteps": "すべてのステップ",
+    "cycleNotMoment": "モーメントではありません：Hindsight はこのステップをチェックしていません。印の付いたステップがモーメントです。",
+    "cycleGate": "ゲート {percent}%",
+    "traceRawCount": "読み込んだ {count} ターン（保存されたまま）"
   }
 }

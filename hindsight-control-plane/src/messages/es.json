@@ -3083,12 +3083,9 @@
     "traceFormatted": "Con formato",
     "traceRaw": "Sin formato",
     "cycleTitle": "Comprobación a comprobación",
-    "cycleHint": "Todo el flujo, una comprobación a la vez: las etapas iluminadas ocurrieron, la marcada es donde se detuvo.",
+    "cycleHint": "Las comprobaciones de Hindsight sobre la traza de la sesión: los momentos se marcan con cómo terminó su comprobación, los demás pasos se atenúan. Elige un momento para ver hasta dónde llegó.",
     "cycleChecked": "Comprobado con la memoria",
     "cycleStopped": "Se detuvo aquí",
-    "cycleOf": "Comprobación {n} de {total}",
-    "cycleNewer": "Más reciente",
-    "cycleOlder": "Más antigua",
     "cycleOpenCheck": "Abrir la comprobación",
     "cycleOpenThought": "Abrir pensamiento #{number}",
     "traceReply": "Respuesta",
@@ -3171,6 +3168,11 @@
     "filterSession": "Sesión",
     "sessionAny": "Todas las sesiones",
     "sessionsMatching": "Sesiones:",
-    "hitsMore": "{count, plural, other {Solo se muestran los # mejores turnos: acota la búsqueda para ver otros.}}"
+    "hitsMore": "{count, plural, other {Solo se muestran los # mejores turnos: acota la búsqueda para ver otros.}}",
+    "cycleMomentsOnly": "Solo momentos",
+    "cycleAllSteps": "Todos los pasos",
+    "cycleNotMoment": "No es un momento: Hindsight no comprobó este paso. Los pasos marcados son los momentos.",
+    "cycleGate": "umbral {percent}%",
+    "traceRawCount": "{count, plural, one {# turno cargado, tal como se guarda} other {# turnos cargados, tal como se guardan}}"
   }
 }

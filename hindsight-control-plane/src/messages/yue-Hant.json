@@ -3083,12 +3083,9 @@
     "traceFormatted": "格式化",
     "traceRaw": "原始",
     "cycleTitle": "逐次檢查",
-    "cycleHint": "成個流程，一次睇一個檢查：亮咗嘅階段有發生，有標記嗰個係停低嘅地方。",
+    "cycleHint": "Hindsight 喺會話追蹤上嘅檢查：時刻會標住檢查點樣完，其他步驟會淡啲。揀一個時刻睇吓佢嘅檢查去到邊。",
     "cycleChecked": "同記憶核對咗",
     "cycleStopped": "喺度停低",
-    "cycleOf": "第 {n} 個檢查，共 {total} 個",
-    "cycleNewer": "較新",
-    "cycleOlder": "較舊",
     "cycleOpenCheck": "打開檢查",
     "cycleOpenThought": "打開想法 #{number}",
     "traceReply": "回覆",
@@ -3171,6 +3168,11 @@
     "filterSession": "會話",
     "sessionAny": "所有會話",
     "sessionsMatching": "會話：",
-    "hitsMore": "{count, plural, other {淨係顯示最相關嘅 # 輪：收窄搜尋範圍就睇到其他結果。}}"
+    "hitsMore": "{count, plural, other {淨係顯示最相關嘅 # 輪：收窄搜尋範圍就睇到其他結果。}}",
+    "cycleMomentsOnly": "只睇時刻",
+    "cycleAllSteps": "所有步驟",
+    "cycleNotMoment": "唔係時刻：Hindsight 冇檢查呢個步驟。有標記嘅步驟先係時刻。",
+    "cycleGate": "門檻 {percent}%",
+    "traceRawCount": "已載入 {count} 個回合（原樣）"
   }
 }

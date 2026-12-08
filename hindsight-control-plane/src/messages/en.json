@@ -3083,12 +3083,9 @@
     "traceFormatted": "Formatted",
     "traceRaw": "Raw",
     "cycleTitle": "Check by check",
-    "cycleHint": "The whole workflow, one check at a time: lit stages happened, the marked one is where it stopped.",
+    "cycleHint": "Hindsight's checks on the session's trace: moments are marked with how their check ended, other steps fade. Pick a moment to see how far its check went.",
     "cycleChecked": "Checked against memory",
     "cycleStopped": "Stopped here",
-    "cycleOf": "Check {n} of {total}",
-    "cycleNewer": "Newer",
-    "cycleOlder": "Older",
     "cycleOpenCheck": "Open the check",
     "cycleOpenThought": "Open thought #{number}",
     "traceReply": "Reply",
@@ -3171,6 +3168,11 @@
     "filterSession": "Session",
     "sessionAny": "All sessions",
     "sessionsMatching": "Sessions:",
-    "hitsMore": "{count, plural, other {Only the best # turns are shown: narrow the search to see others.}}"
+    "hitsMore": "{count, plural, other {Only the best # turns are shown: narrow the search to see others.}}",
+    "cycleMomentsOnly": "Moments only",
+    "cycleAllSteps": "All steps",
+    "cycleNotMoment": "Not a moment: Hindsight did not check this step. Marked steps are the moments.",
+    "cycleGate": "gate {percent}%",
+    "traceRawCount": "{count, plural, one {# turn loaded, as stored} other {# turns loaded, as stored}}"
   }
 }

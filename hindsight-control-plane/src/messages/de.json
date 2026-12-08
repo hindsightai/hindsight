@@ -3083,12 +3083,9 @@
     "traceFormatted": "Formatiert",
     "traceRaw": "Roh",
     "cycleTitle": "Prüfung für Prüfung",
-    "cycleHint": "Der ganze Ablauf, eine Prüfung nach der anderen: hervorgehobene Stufen fanden statt, die markierte ist, wo sie stoppte.",
+    "cycleHint": "Hindsights Prüfungen auf dem Verlauf der Sitzung: Momente sind mit dem Ergebnis ihrer Prüfung markiert, andere Schritte verblassen. Wähle einen Moment, um zu sehen, wie weit seine Prüfung kam.",
     "cycleChecked": "Mit dem Gedächtnis geprüft",
     "cycleStopped": "Hier gestoppt",
-    "cycleOf": "Prüfung {n} von {total}",
-    "cycleNewer": "Neuer",
-    "cycleOlder": "Älter",
     "cycleOpenCheck": "Prüfung öffnen",
     "cycleOpenThought": "Gedanke #{number} öffnen",
     "traceReply": "Antwort",
@@ -3171,6 +3168,11 @@
     "filterSession": "Sitzung",
     "sessionAny": "Alle Sitzungen",
     "sessionsMatching": "Sitzungen:",
-    "hitsMore": "{count, plural, other {Nur die # besten Runden werden angezeigt: Grenze die Suche ein, um weitere zu sehen.}}"
+    "hitsMore": "{count, plural, other {Nur die # besten Runden werden angezeigt: Grenze die Suche ein, um weitere zu sehen.}}",
+    "cycleMomentsOnly": "Nur Momente",
+    "cycleAllSteps": "Alle Schritte",
+    "cycleNotMoment": "Kein Moment: Hindsight hat diesen Schritt nicht geprüft. Markierte Schritte sind die Momente.",
+    "cycleGate": "Schwelle {percent}%",
+    "traceRawCount": "{count, plural, one {# Eintrag geladen, wie gespeichert} other {# Einträge geladen, wie gespeichert}}"
   }
 }

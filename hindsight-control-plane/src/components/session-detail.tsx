@@ -72,7 +72,7 @@ import { useRouter } from "next/navigation";
 import { bankRoute } from "@/lib/bank-url";
 import { cn } from "@/lib/utils";
 import { HitRow, SessionStatusDot, sessionHarness } from "./sessions-view";
-import { SessionTrace } from "./session-trace";
+import { SessionTrace, type TraceMark } from "./session-trace";
 import { Input } from "@/components/ui/input";
 
 // The detail is one GET (summary, notes, the latest checks); turns are read by seq, and a
@@ -538,7 +538,22 @@ export function SessionDetail({
                 )}
               </Section>
             </div>
-            <Cycles session={session} t={t} locale={locale} onOpen={setOpened} />
+            <Cycles
+              session={session}
+              trace={{
+                turns,
+                focusSeq: null,
+                canLoadOlder,
+                canLoadNewer: !!range && !range.end,
+                loading: loadingMore,
+                onLoad: loadMore,
+                request: session.request,
+                running,
+              }}
+              t={t}
+              locale={locale}
+              onOpen={setOpened}
+            />
           </div>
         ))}
 
@@ -1197,44 +1212,24 @@ const STOP_STYLE: Record<StopTone, string> = {
   bad: "border-red-500/50 bg-red-500/10 text-red-600 dark:text-red-400",
 };
 
-/**
- * One check at a time on the whole workflow: every stage a moment can go through, lit up to the
- * one this check reached, and marked where it stopped (and how). The list on the left picks the
- * check, newest first. Replaces the side-by-side lanes, which spread one check over many rows.
- */
-function Cycles({
-  session,
+/** One check on the whole workflow: every stage a moment can go through, lit up to the one this
+ *  check reached and marked where it stopped (and how), then what it judged and when. */
+function CycleCard({
+  check,
+  note,
   t,
   locale,
   onOpen,
 }: {
-  session: Session;
+  check: SessionCheckRecord;
+  note: SessionNoteLog | undefined;
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
 }) {
-  const checks = useMemo(() => [...(session.recent_checks ?? [])].reverse(), [session]);
-  const [pickedKey, setPickedKey] = useState<string | null>(null);
-  const index = Math.max(
-    0,
-    checks.findIndex((c) => checkKey(c) === pickedKey)
-  );
-  const check = checks[index];
-  if (!check) {
-    return (
-      <Section title={t("cycleTitle")}>
-        <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
-      </Section>
-    );
-  }
-  const note =
-    check.note_number != null
-      ? session.notes.find((n) => n.number === check.note_number)
-      : undefined;
   const end = cycleOf(check, note);
   const reached = CYCLE_STAGES.indexOf(end.stage);
   const reason = checkSummary(check).reason;
-  const go = (i: number) => checks[i] && setPickedKey(checkKey(checks[i]));
   const stageName = (stage: CycleStage) =>
     stage === "seen"
       ? t("flow.checked")
@@ -1243,152 +1238,219 @@ function Cycles({
         : stage === "verdict"
           ? t("flow.used")
           : t(`flow.${stage}`);
-
   return (
-    <Section title={t("cycleTitle")} id="session-cycles">
-      <p className="mb-3 text-xs text-muted-foreground">{t("cycleHint")}</p>
-      <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(220px,2fr)_5fr]">
-        <ol className="max-h-[420px] min-w-0 space-y-px overflow-y-auto pr-1">
-          {checks.map((c, i) => {
-            const head = outcomeHead(c.outcome);
+    <div className="min-w-0 space-y-4">
+      {/* The workflow: each stage, lit when this check got through it. */}
+      <div className="max-w-full overflow-x-auto">
+        <ol className="flex min-w-[560px] items-start">
+          {CYCLE_STAGES.map((stage, i) => {
+            const passed = i < reached || (i === reached && end.exit === null);
+            const stopped = i === reached && end.exit !== null;
+            const label = stopped ? t(`flow.${end.exit!}`) : stageName(stage);
             return (
-              <li key={checkKey(c)}>
-                <button
-                  type="button"
-                  onClick={() => go(i)}
-                  className={cn(
-                    "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-xs",
-                    i === index ? "bg-muted" : "hover:bg-muted/50"
-                  )}
-                >
+              <li key={stage} className="flex min-w-0 flex-1 items-start">
+                {i > 0 && (
                   <span
                     className={cn(
-                      "h-2 w-2 shrink-0 rounded-full",
-                      head ? OUTCOME_COLOR[head] : "bg-muted-foreground/40"
+                      "mt-4 h-0.5 w-4 shrink-0",
+                      i <= reached ? "bg-primary/60" : "border-t border-dashed border-border"
                     )}
                   />
-                  <span className="shrink-0 text-muted-foreground">
-                    {triggerLabel(t, c.trigger)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{c.moment}</span>
-                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                    {timeOf(c.seen_at ?? c.at, locale)}
-                  </span>
-                </button>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div
+                    className={cn(
+                      "flex min-h-8 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium",
+                      passed
+                        ? STOP_STYLE[i === reached ? end.tone : "done"]
+                        : stopped
+                          ? cn(
+                              STOP_STYLE[end.tone],
+                              "shadow-sm ring-2 ring-border ring-offset-1 ring-offset-card"
+                            )
+                          : "border-dashed border-border text-muted-foreground/70"
+                    )}
+                  >
+                    {passed ? (
+                      <Check className="h-3 w-3 shrink-0" aria-hidden />
+                    ) : stopped ? (
+                      <CircleStop className="h-3 w-3 shrink-0" aria-hidden />
+                    ) : null}
+                    <span className="min-w-0 break-words">{label}</span>
+                  </div>
+                  {stopped && (
+                    <div className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {t("cycleStopped")}
+                    </div>
+                  )}
+                  {/* The ways out of this stage, so the whole workflow reads on one line. */}
+                  {STAGE_EXITS[stage].length > 0 && (
+                    <div className="mt-1 text-[10px] leading-tight text-muted-foreground/70">
+                      {STAGE_EXITS[stage]
+                        .filter((x) => !(stopped && x === end.exit))
+                        .map((x) => t(`flow.${x}`))
+                        .join(" · ")}
+                    </div>
+                  )}
+                </div>
               </li>
             );
           })}
         </ol>
+      </div>
 
-        <div className="min-w-0 space-y-4">
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{t("cycleOf", { n: index + 1, total: checks.length })}</span>
-            <span className="inline-flex gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={index === 0}
-                onClick={() => go(index - 1)}
-              >
-                {t("cycleNewer")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={index === checks.length - 1}
-                onClick={() => go(index + 1)}
-              >
-                {t("cycleOlder")}
-              </Button>
-            </span>
-          </div>
-
-          {/* The workflow: each stage, lit when this check got through it. */}
-          <div className="max-w-full overflow-x-auto">
-            <ol className="flex min-w-[560px] items-start">
-              {CYCLE_STAGES.map((stage, i) => {
-                const passed = i < reached || (i === reached && end.exit === null);
-                const stopped = i === reached && end.exit !== null;
-                const label = stopped ? t(`flow.${end.exit!}`) : stageName(stage);
-                return (
-                  <li key={stage} className="flex min-w-0 flex-1 items-start">
-                    {i > 0 && (
-                      <span
-                        className={cn(
-                          "mt-4 h-0.5 w-4 shrink-0",
-                          i <= reached ? "bg-primary/60" : "border-t border-dashed border-border"
-                        )}
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={cn(
-                          "flex min-h-8 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium",
-                          passed
-                            ? STOP_STYLE[i === reached ? end.tone : "done"]
-                            : stopped
-                              ? cn(
-                                  STOP_STYLE[end.tone],
-                                  "shadow-sm ring-2 ring-border ring-offset-1 ring-offset-card"
-                                )
-                              : "border-dashed border-border text-muted-foreground/70"
-                        )}
-                      >
-                        {passed ? (
-                          <Check className="h-3 w-3 shrink-0" aria-hidden />
-                        ) : stopped ? (
-                          <CircleStop className="h-3 w-3 shrink-0" aria-hidden />
-                        ) : null}
-                        <span className="min-w-0 break-words">{label}</span>
-                      </div>
-                      {stopped && (
-                        <div className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                          {t("cycleStopped")}
-                        </div>
-                      )}
-                      {/* The ways out of this stage, so the whole workflow reads on one line. */}
-                      {STAGE_EXITS[stage].length > 0 && (
-                        <div className="mt-1 text-[10px] leading-tight text-muted-foreground/70">
-                          {STAGE_EXITS[stage]
-                            .filter((x) => !(stopped && x === end.exit))
-                            .map((x) => t(`flow.${x}`))
-                            .join(" · ")}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-
-          <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
-            <div className="flex min-w-0 items-start gap-2">
-              <span className="shrink-0 rounded-full bg-background px-2 py-px text-[11px] text-muted-foreground">
-                {triggerLabel(t, check.trigger)}
-              </span>
-              <span className="line-clamp-4 min-w-0 break-all font-mono text-xs">{check.moment}</span>
-            </div>
-            {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
-              <span>{new Date(check.seen_at ?? check.at).toLocaleString(locale)}</span>
-              {check.ms != null && <span>{seconds(check.ms)}</span>}
-              {check.gate != null && <span>gate {Math.round(check.gate * 100)}%</span>}
-              {check.turn_seq != null && <span>#{check.turn_seq}</span>}
-            </div>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "check", check })}>
-                {t("cycleOpenCheck")}
-              </Button>
-              {note && (
-                <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "note", note })}>
-                  {t("cycleOpenThought", { number: note.number })}
-                </Button>
-              )}
-            </div>
-          </div>
+      <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
+        <div className="flex min-w-0 items-start gap-2">
+          <span className="shrink-0 rounded-full bg-background px-2 py-px text-[11px] text-muted-foreground">
+            {triggerLabel(t, check.trigger)}
+          </span>
+          <span className="line-clamp-4 min-w-0 break-all font-mono text-xs">{check.moment}</span>
+        </div>
+        {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
+          <span>{new Date(check.seen_at ?? check.at).toLocaleString(locale)}</span>
+          {check.ms != null && <span>{seconds(check.ms)}</span>}
+          {check.gate != null && (
+            <span>{t("cycleGate", { percent: Math.round(check.gate * 100) })}</span>
+          )}
+          {check.turn_seq != null && <span>#{check.turn_seq}</span>}
+        </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "check", check })}>
+            {t("cycleOpenCheck")}
+          </Button>
+          {note && (
+            <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "note", note })}>
+              {t("cycleOpenThought", { number: note.number })}
+            </Button>
+          )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const MOMENT_TRIGGERS = ["task", "plan", "command", "edit", "failure"] as const;
+
+/**
+ * Hindsight's checks on the session's own trace: the steps it checked (moments) stand out with how
+ * the check ended, the rest fade (or are left out), and picking a moment shows its check on the
+ * whole workflow. Replaced the side-by-side lanes, which spread one check over many rows, and then
+ * a list of checks that could not show where in the session each one happened.
+ */
+function Cycles({
+  session,
+  trace,
+  t,
+  locale,
+  onOpen,
+}: {
+  session: Session;
+  /** The trace tab's own list and loader, so both tabs read the same turns. */
+  trace: Omit<
+    Parameters<typeof SessionTrace>[0],
+    "marks" | "marksOnly" | "detail" | "t" | "locale"
+  >;
+  t: Translate;
+  locale: string;
+  onOpen: (item: Opened) => void;
+}) {
+  const checks = useMemo(() => [...(session.recent_checks ?? [])].reverse(), [session]);
+  const [kinds, setKinds] = useState<Set<string>>(() => new Set(MOMENT_TRIGGERS));
+  const [only, setOnly] = useState(false);
+  const shown = checks.filter(
+    (c) => c.turn_seq != null && (kinds.has(c.trigger) || !TRIGGERS.has(c.trigger))
+  );
+  const marks = new Map<number, TraceMark[]>();
+  for (const c of shown) {
+    const head = outcomeHead(c.outcome);
+    const list = marks.get(c.turn_seq!) ?? [];
+    list.push({
+      key: checkKey(c),
+      dot: head ? OUTCOME_COLOR[head] : "bg-muted-foreground/40",
+      label: `${triggerLabel(t, c.trigger)} · ${head ? t(`outcome.${head}`) : c.outcome}`,
+    });
+    marks.set(c.turn_seq!, list);
+  }
+  const noteOf = (c: SessionCheckRecord) =>
+    c.note_number != null ? session.notes.find((n) => n.number === c.note_number) : undefined;
+  const flip = (k: string) =>
+    setKinds((s) => {
+      const next = new Set(s);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
+
+  return (
+    <Section title={t("cycleTitle")} id="session-cycles">
+      <p className="mb-3 text-xs text-muted-foreground">{t("cycleHint")}</p>
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {([false, true] as const).map((v) => (
+          <button
+            key={String(v)}
+            type="button"
+            onClick={() => setOnly(v)}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs",
+              only === v
+                ? "border-primary/40 bg-primary/10 font-medium text-primary"
+                : "border-border text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {v ? t("cycleMomentsOnly") : t("cycleAllSteps")}
+          </button>
+        ))}
+        <span className="mx-1 h-4 w-px bg-border" />
+        {MOMENT_TRIGGERS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kinds.has(k)}
+            onClick={() => flip(k)}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs",
+              kinds.has(k)
+                ? "border-border bg-muted font-medium text-foreground"
+                : "border-dashed border-border text-muted-foreground line-through"
+            )}
+          >
+            {triggerLabel(t, k)}
+          </button>
+        ))}
+      </div>
+      <SessionTrace
+        {...trace}
+        focusSeq={trace.focusSeq ?? shown[0]?.turn_seq ?? null}
+        marks={marks}
+        marksOnly={only}
+        t={t}
+        locale={locale}
+        detail={({ group, step }) => {
+          const seqs = step ? [step.seq, step.outputSeq] : [group.prompt?.seq];
+          const here = shown.filter((c) => seqs.includes(c.turn_seq ?? undefined));
+          if (here.length === 0)
+            return (
+              <p className="clear-both py-6 text-center text-xs text-muted-foreground">
+                {t("cycleNotMoment")}
+              </p>
+            );
+          return (
+            <div className="clear-both space-y-6">
+              {here.map((c) => (
+                <CycleCard
+                  key={checkKey(c)}
+                  check={c}
+                  note={noteOf(c)}
+                  t={t}
+                  locale={locale}
+                  onOpen={onOpen}
+                />
+              ))}
+            </div>
+          );
+        }}
+      />
     </Section>
   );
 }

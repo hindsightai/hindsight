@@ -3083,12 +3083,9 @@
     "traceFormatted": "서식",
     "traceRaw": "원본",
     "cycleTitle": "검사별 보기",
-    "cycleHint": "전체 흐름을 검사 하나씩: 켜진 단계는 진행됐고, 표시된 단계에서 멈췄습니다.",
+    "cycleHint": "세션 트레이스 위의 Hindsight 검사: 모먼트는 검사 결과로 표시되고 다른 단계는 흐리게 보입니다. 모먼트를 고르면 검사가 어디까지 갔는지 보입니다.",
     "cycleChecked": "메모리와 대조함",
     "cycleStopped": "여기서 멈춤",
-    "cycleOf": "검사 {n} / {total}",
-    "cycleNewer": "최신",
-    "cycleOlder": "이전",
     "cycleOpenCheck": "검사 열기",
     "cycleOpenThought": "생각 #{number} 열기",
     "traceReply": "답변",
@@ -3171,6 +3168,11 @@
     "filterSession": "세션",
     "sessionAny": "모든 세션",
     "sessionsMatching": "세션:",
-    "hitsMore": "{count, plural, other {상위 #턴만 표시됩니다. 다른 결과를 보려면 검색 범위를 좁히세요.}}"
+    "hitsMore": "{count, plural, other {상위 #턴만 표시됩니다. 다른 결과를 보려면 검색 범위를 좁히세요.}}",
+    "cycleMomentsOnly": "모먼트만",
+    "cycleAllSteps": "모든 단계",
+    "cycleNotMoment": "모먼트가 아님: Hindsight가 이 단계를 검사하지 않았습니다. 표시된 단계가 모먼트입니다.",
+    "cycleGate": "게이트 {percent}%",
+    "traceRawCount": "불러온 턴 {count}개 (저장된 그대로)"
   }
 }

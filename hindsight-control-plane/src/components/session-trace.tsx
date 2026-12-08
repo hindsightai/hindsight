@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowDownUp,
@@ -129,6 +129,18 @@ function RunningPill({ t }: { t: Translate }) {
   );
 }
 
+/** A step's marks as one quiet pill: the first one's dot and label, and how many more. */
+function Marks({ marks }: { marks: TraceMark[] }) {
+  if (marks.length === 0) return null;
+  return (
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-px text-[10px] text-foreground">
+      <span className={cn("h-1.5 w-1.5 rounded-full", marks[0].dot)} />
+      {marks[0].label}
+      {marks.length > 1 && <span className="text-muted-foreground">+{marks.length - 1}</span>}
+    </span>
+  );
+}
+
 /** Duration and tokens, in the small mono line under a name. */
 function Metrics({
   ms,
@@ -167,9 +179,15 @@ function Metrics({
  * header stays on top while its steps scroll under it. More turns load when either end scrolls
  * into view. The newest turn, while the agent is still in it, is marked running.
  */
+/** A step the page wants pointed out (on Thoughts: a moment Hindsight checked), by turn seq. */
+export type TraceMark = { key: string; dot: string; label: string };
+
 export function SessionTrace({
   turns,
   focusSeq,
+  marks,
+  marksOnly = false,
+  detail,
   canLoadOlder,
   canLoadNewer,
   loading,
@@ -181,6 +199,11 @@ export function SessionTrace({
 }: {
   turns: SessionTurn[];
   focusSeq: number | null;
+  /** Marked turns stand out and the rest fade; with marksOnly, the rest are left out. */
+  marks?: Map<number, TraceMark[]>;
+  marksOnly?: boolean;
+  /** What the right side shows for the pick, in place of the step's own details. */
+  detail?: (pick: { group: TraceGroup; step: TraceStep | null }) => ReactNode;
   canLoadOlder: boolean;
   canLoadNewer: boolean;
   loading: "older" | "newer" | null;
@@ -201,6 +224,9 @@ export function SessionTrace({
   const newestKey = chronological.at(-1)?.key ?? null;
   const [picked, setPicked] = useState<Pick | null>(null);
   const [raw, setRaw] = useState(false);
+  const [allRaw, setAllRaw] = useState(false);
+  const marksOf = (...seqs: (number | undefined)[]) =>
+    [...new Set(seqs)].flatMap((q) => (q === undefined ? [] : (marks?.get(q) ?? [])));
   // Turns the reader opened or closed, against the default (open: the newest and the picked one).
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
@@ -288,11 +314,50 @@ export function SessionTrace({
       t("traceStart")
     ) : null;
 
+  const rawToggle = (on: boolean, set: (v: boolean) => void, className?: string) => (
+    <div className={cn("inline-flex rounded-md bg-muted/60 p-0.5 text-[11px]", className)}>
+      {([false, true] as const).map((v) => (
+        <button
+          key={String(v)}
+          type="button"
+          onClick={() => set(v)}
+          className={cn(
+            "rounded px-2 py-0.5",
+            on === v
+              ? "bg-background font-medium text-foreground shadow-sm"
+              : "text-muted-foreground"
+          )}
+        >
+          {v ? t("traceRaw") : t("traceFormatted")}
+        </button>
+      ))}
+    </div>
+  );
+
+  // The whole loaded session as the server stores it, turn by turn, in the list's order.
+  if (allRaw) {
+    return (
+      <div className="min-w-0 rounded-xl border border-border/60 bg-card">
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
+          <span>{t("traceRawCount", { count: turns.length })}</span>
+          {rawToggle(true, setAllRaw)}
+        </div>
+        <JsonViewer
+          value={[...turns].sort((a, b) => (newestFirst ? b.seq - a.seq : a.seq - b.seq))}
+          className="max-h-[75vh] overflow-y-auto rounded-none bg-transparent"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(260px,4fr)_7fr]">
       <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/60 bg-card">
         <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
-          <span>{t("traceTurns", { count: chronological.length })}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {t("traceTurns", { count: chronological.length })}
+          </span>
+          {rawToggle(false, setAllRaw)}
           <button
             type="button"
             onClick={flip}
@@ -319,20 +384,29 @@ export function SessionTrace({
             </p>
           ) : (
             <ol className="space-y-px">
-              {groups.map((g) => (
-                <GroupRows
-                  key={g.key}
-                  group={g}
-                  title={g.prompt?.text ?? (g.key === newestKey && request ? request : null)}
-                  running={running && g.key === newestKey}
-                  open={isOpen(g.key)}
-                  onToggle={() => toggle(g.key)}
-                  picked={currentGroup?.key === g.key ? (currentStep?.key ?? "turn") : null}
-                  onPick={(step) => setPicked({ group: g.key, step })}
-                  t={t}
-                  locale={locale}
-                />
-              ))}
+              {groups
+                .filter(
+                  (g) =>
+                    !marksOnly ||
+                    marksOf(g.prompt?.seq).length > 0 ||
+                    g.steps.some((x) => marksOf(x.seq, x.outputSeq).length > 0)
+                )
+                .map((g) => (
+                  <GroupRows
+                    key={g.key}
+                    group={g}
+                    marksOf={marks ? marksOf : null}
+                    marksOnly={marksOnly}
+                    title={g.prompt?.text ?? (g.key === newestKey && request ? request : null)}
+                    running={running && g.key === newestKey}
+                    open={isOpen(g.key)}
+                    onToggle={() => toggle(g.key)}
+                    picked={currentGroup?.key === g.key ? (currentStep?.key ?? "turn") : null}
+                    onPick={(step) => setPicked({ group: g.key, step })}
+                    t={t}
+                    locale={locale}
+                  />
+                ))}
             </ol>
           )}
           <div
@@ -345,26 +419,14 @@ export function SessionTrace({
       </div>
 
       <div className="min-w-0 self-start rounded-xl border border-border/60 bg-card p-4 md:sticky md:top-4 md:max-h-[calc(75vh+2.5rem)] md:overflow-y-auto">
-        <div className="float-right ml-2 inline-flex rounded-md bg-muted/60 p-0.5 text-[11px]">
-          {([false, true] as const).map((on) => (
-            <button
-              key={String(on)}
-              type="button"
-              onClick={() => setRaw(on)}
-              className={cn(
-                "rounded px-2 py-0.5",
-                raw === on ? "bg-background font-medium shadow-sm" : "text-muted-foreground"
-              )}
-            >
-              {on ? t("traceRaw") : t("traceFormatted")}
-            </button>
-          ))}
-        </div>
+        {rawToggle(raw, setRaw, "float-right ml-2")}
         {raw && currentGroup ? (
           <JsonViewer
             value={rawTurns(turns, currentGroup, currentStep)}
             className="clear-both bg-muted/60 max-h-[70vh] overflow-y-auto"
           />
+        ) : detail && currentGroup ? (
+          detail({ group: currentGroup, step: currentStep })
         ) : currentStep ? (
           <StepDetail key={currentStep.key} step={currentStep} t={t} locale={locale} />
         ) : currentGroup ? (
@@ -385,6 +447,8 @@ export function SessionTrace({
 
 function GroupRows({
   group,
+  marksOf,
+  marksOnly,
   title,
   running,
   open,
@@ -395,6 +459,9 @@ function GroupRows({
   locale,
 }: {
   group: TraceGroup;
+  /** The marks of a turn's seqs, when the page marks any. */
+  marksOf: ((...seqs: (number | undefined)[]) => TraceMark[]) | null;
+  marksOnly: boolean;
   title: string | null;
   running: boolean;
   open: boolean;
@@ -440,6 +507,7 @@ function GroupRows({
             <span className="min-w-0 flex-1 truncate text-xs font-medium">
               {title ?? t("traceNoPrompt")}
             </span>
+            {marksOf && <Marks marks={marksOf(group.prompt?.seq)} />}
             {running && <RunningPill t={t} />}
           </div>
           <div className="pl-5">
@@ -456,21 +524,32 @@ function GroupRows({
       </div>
       {open && group.steps.length > 0 && (
         <ol className="mb-1 ml-[13px] border-l border-border/70">
-          {group.steps.map((step, i) => (
-            <li key={step.key} className="relative">
-              {/* The tree's elbow into this step. */}
-              <span className="absolute left-0 top-3 h-px w-2 bg-border/70" aria-hidden />
-              <StepRow
-                step={step}
-                fallback={step.kind === "assistant" ? calledTools(group.steps, i) : ""}
-                start={group.start}
-                span={Math.max(group.end - group.start, 1)}
-                selected={picked === step.key}
-                onClick={() => onPick(step.key)}
-                t={t}
-              />
-            </li>
-          ))}
+          {group.steps.map((step, i) => {
+            const marked = marksOf ? marksOf(step.seq, step.outputSeq) : [];
+            if (marksOnly && marked.length === 0) return null;
+            return (
+              <li
+                key={step.key}
+                className={cn(
+                  "relative transition-opacity",
+                  marksOf && marked.length === 0 && "opacity-40 hover:opacity-100"
+                )}
+              >
+                {/* The tree's elbow into this step. */}
+                <span className="absolute left-0 top-3 h-px w-2 bg-border/70" aria-hidden />
+                <StepRow
+                  step={step}
+                  fallback={step.kind === "assistant" ? calledTools(group.steps, i) : ""}
+                  marks={marked}
+                  start={group.start}
+                  span={Math.max(group.end - group.start, 1)}
+                  selected={picked === step.key}
+                  onClick={() => onPick(step.key)}
+                  t={t}
+                />
+              </li>
+            );
+          })}
         </ol>
       )}
     </li>
@@ -510,6 +589,7 @@ function calledTools(steps: TraceStep[], i: number) {
 function StepRow({
   step,
   fallback,
+  marks,
   start,
   span,
   selected,
@@ -519,6 +599,7 @@ function StepRow({
   step: TraceStep;
   /** Said when the step has no text of its own: a model call that only called tools. */
   fallback: string;
+  marks: TraceMark[];
   /** The turn's start and length: the bar puts the step where it fell in its turn. */
   start: number;
   span: number;
@@ -549,6 +630,7 @@ function StepRow({
             {summary}
           </span>
         )}
+        <Marks marks={marks} />
       </div>
       <div className="flex min-w-0 items-center gap-2 pl-[22px]">
         <span className="w-[92px] shrink-0">

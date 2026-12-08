@@ -3083,12 +3083,9 @@
     "traceFormatted": "Mis en forme",
     "traceRaw": "Brut",
     "cycleTitle": "Vérification par vérification",
-    "cycleHint": "Tout le flux, une vérification à la fois : les étapes allumées ont eu lieu, celle marquée est où elle s'est arrêtée.",
+    "cycleHint": "Les vérifications de Hindsight sur la trace de la session : les moments sont marqués selon l'issue de leur vérification, les autres étapes s'estompent. Choisissez un moment pour voir jusqu'où elle est allée.",
     "cycleChecked": "Vérifié avec la mémoire",
     "cycleStopped": "Arrêtée ici",
-    "cycleOf": "Vérification {n} sur {total}",
-    "cycleNewer": "Plus récente",
-    "cycleOlder": "Plus ancienne",
     "cycleOpenCheck": "Ouvrir la vérification",
     "cycleOpenThought": "Ouvrir la pensée #{number}",
     "traceReply": "Réponse",
@@ -3171,6 +3168,11 @@
     "filterSession": "Session",
     "sessionAny": "Toutes les sessions",
     "sessionsMatching": "Sessions :",
-    "hitsMore": "{count, plural, other {Seuls les # meilleurs tours sont affichés : affinez la recherche pour voir les autres.}}"
+    "hitsMore": "{count, plural, other {Seuls les # meilleurs tours sont affichés : affinez la recherche pour voir les autres.}}",
+    "cycleMomentsOnly": "Moments seulement",
+    "cycleAllSteps": "Toutes les étapes",
+    "cycleNotMoment": "Pas un moment : Hindsight n'a pas vérifié cette étape. Les étapes marquées sont les moments.",
+    "cycleGate": "seuil {percent} %",
+    "traceRawCount": "{count, plural, one {# tour chargé, tel que stocké} other {# tours chargés, tels que stockés}}"
   }
 }
