@@ -8677,6 +8677,12 @@ export type SessionMessage = {
    * On a `tool` message: the tool failed.
    */
   is_error?: boolean;
+  /**
+   * Timestamp
+   *
+   * When it was said, by the client's clock. Without it the turn is stamped when the server received it: a client that sends a tool call and its output in one append would show the tool as taking no time. A time after the server's own is taken as the server's.
+   */
+  timestamp?: string | null;
 };
 
 /**

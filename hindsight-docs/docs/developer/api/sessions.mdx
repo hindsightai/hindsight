@@ -94,6 +94,11 @@ Messages are in the OpenAI chat format most agents already keep, plus your own `
 | The assistant calling tools | `role: assistant`, `tool_calls`: `[{id, type: "function", function: {name, arguments}}]` (`arguments` a JSON string or object) |
 | What a tool returned | `role: tool`, `tool_call_id`, `content`, `is_error` |
 
+Any message can carry a `timestamp` (ISO 8601): when it was said, by your clock. Send it when you
+have it. Without it a turn is stamped when the server receives it, so a tool call sent in the same
+append as its output shows the tool as taking no time. A time later than the server's own is taken
+as the server's.
+
 Up to 500 messages per append. Two more fields of the append:
 
 - `state`: a snapshot of the work, said by no one: `{"files": [{"path", "added", "removed"}]}`, the

@@ -336,7 +336,9 @@ def _turn_of(m: SessionMessage, seq: int, at: datetime) -> SessionTurn | None:
     message failed the whole append, and the client resent it on every append after."""
     if m.role == "system":
         return None
-    raw: dict[str, Any] = {"role": m.role, "seq": seq, "id": m.id, "at": at, "content": _text_of(m.content)}
+    # The client's time when it sent one (the transcript's), never later than the server's.
+    when = min(m.timestamp, at) if m.timestamp else at
+    raw: dict[str, Any] = {"role": m.role, "seq": seq, "id": m.id, "at": when, "content": _text_of(m.content)}
     if m.role == "assistant" and m.tool_calls:
         raw["tool_calls"] = [c.model_dump() for c in m.tool_calls]
     if m.role == "tool":

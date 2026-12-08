@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 MessageRole = Literal["user", "assistant", "tool", "system"]
 
@@ -55,6 +55,17 @@ class SessionMessage(BaseModel):
         default=None, max_length=256, description="On a `tool` message: the call it answers."
     )
     is_error: bool = Field(default=False, description="On a `tool` message: the tool failed.")
+    timestamp: datetime | None = Field(
+        default=None,
+        description="When it was said, by the client's clock. Without it the turn is stamped when the server "
+        "received it: a client that sends a tool call and its output in one append would show the tool as "
+        "taking no time. A time after the server's own is taken as the server's.",
+    )
+
+    @field_validator("timestamp")
+    @classmethod
+    def _aware(cls, v: datetime | None) -> datetime | None:
+        return v.replace(tzinfo=timezone.utc) if v is not None and v.tzinfo is None else v
 
 
 class SessionOptions(BaseModel):

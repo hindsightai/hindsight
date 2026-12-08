@@ -1600,3 +1600,27 @@ async def test_the_summary_counts_saved_and_waiting_turns_by_seq(memory, request
         await conn.execute("UPDATE sessions SET saved_turns = 999 WHERE bank_id = $1", bank)
     summary = await s.get(bank, "s1", request_context=request_context)
     assert (summary.turn_count, summary.saved_turns, summary.unsaved_turns) == (3, 2, 1)
+
+
+async def test_a_turn_keeps_the_time_the_client_says_it_was_said(memory, request_context):
+    """A tool call and its output sent in one append would both be stamped on arrival, and the tool
+    would show as taking no time; with the client's clock each keeps its own. Never in the future."""
+    bank, s = _bank(), memory.sessions
+    said = datetime.now(timezone.utc) - timedelta(minutes=5)
+    later = datetime.now(timezone.utc) + timedelta(days=1)
+    await s.append(
+        bank,
+        "s1",
+        SessionAppendRequest(
+            messages=[
+                SessionMessage(id="1", role="user", content="list files", timestamp=said),
+                SessionMessage(id="2", role="assistant", content="done", timestamp=later),
+                SessionMessage(id="3", role="assistant", content="no clock"),
+            ]
+        ),
+        request_context=request_context,
+    )
+    page = await s.read_turns(bank, "s1", request_context=request_context)
+    first, future, plain = page.items
+    assert abs((first.at - said).total_seconds()) < 0.001
+    assert future.at < later and abs((future.at - plain.at).total_seconds()) < 5

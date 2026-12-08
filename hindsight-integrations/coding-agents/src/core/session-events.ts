@@ -19,6 +19,9 @@ export interface SessionMessage {
   tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[];
   tool_call_id?: string;
   is_error?: boolean;
+  /** When it was said, from the transcript: without it the server stamps arrival, and a tool call
+   *  sent with its output would show as taking no time. */
+  timestamp?: string;
 }
 
 /** How the session is set up (sent with the first append; see the server's SessionOptions). */
@@ -114,7 +117,10 @@ export const claudeEventsOf: EventsOf = (line, offset) => {
   const content = msg && typeof msg === "object" ? msg.content : undefined;
   const base = typeof line.uuid === "string" && line.uuid ? line.uuid : `o${offset}`;
   const out: SessionMessage[] = [];
-  const push = (m: Omit<SessionMessage, "id">) => out.push({ id: `${base}:${out.length}`, ...m });
+  const timestamp =
+    typeof line.timestamp === "string" && line.timestamp ? line.timestamp : undefined;
+  const push = (m: Omit<SessionMessage, "id">) =>
+    out.push({ id: `${base}:${out.length}`, ...m, ...(timestamp ? { timestamp } : {}) });
   // A message that is only what Hindsight injected (its own thoughts, recalled memory) is empty
   // once that is stripped: it is not something the user said, so it is not sent at all. It used
   // to be sent as an empty user turn, thousands of them per long session.

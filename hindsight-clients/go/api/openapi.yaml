@@ -17913,6 +17913,7 @@ components:
           is_error: false
           id: id
           content: Content_1
+          timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
           tool_call_id: tool_call_id
           tool_calls:
@@ -17929,6 +17930,7 @@ components:
           is_error: false
           id: id
           content: Content_1
+          timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
           tool_call_id: tool_call_id
           tool_calls:
@@ -17945,6 +17947,7 @@ components:
           is_error: false
           id: id
           content: Content_1
+          timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
           tool_call_id: tool_call_id
           tool_calls:
@@ -17961,6 +17964,7 @@ components:
           is_error: false
           id: id
           content: Content_1
+          timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
           tool_call_id: tool_call_id
           tool_calls:
@@ -17977,6 +17981,7 @@ components:
           is_error: false
           id: id
           content: Content_1
+          timestamp: 2000-01-23T04:56:07.000+00:00
         state:
           files:
           - path: path
@@ -18409,6 +18414,7 @@ components:
         is_error: false
         id: id
         content: Content_1
+        timestamp: 2000-01-23T04:56:07.000+00:00
       properties:
         id:
           description: "The client's id for this message, unique in the session. Sending\
@@ -18442,6 +18448,10 @@ components:
           description: "On a `tool` message: the tool failed."
           title: Is Error
           type: boolean
+        timestamp:
+          format: date-time
+          nullable: true
+          type: string
       required:
       - id
       - role

@@ -88,7 +88,9 @@ describe("claudeEventsOf", () => {
   it("keeps the conversation whole and ids it by the transcript line", () => {
     const long = "y".repeat(10_000);
     const events = claudeEventsOf(JSON.parse(prompt("u1", long)), 0);
-    expect(events).toEqual([{ id: "u1:0", role: "user", content: long }]);
+    expect(events).toEqual([
+      { id: "u1:0", role: "user", content: long, timestamp: "2026-10-19T10:00:00Z" },
+    ]);
   });
 
   it("reads tool calls and results, cutting what is never saved", () => {
@@ -116,6 +118,18 @@ describe("claudeEventsOf", () => {
         0
       )
     ).toEqual([{ id: "u4:0", role: "user", content: "\nhi" }]);
+  });
+
+  it("sends the time the transcript line carries", () => {
+    const line = {
+      type: "user",
+      uuid: "u5",
+      timestamp: "2026-12-08T10:00:00.000Z",
+      message: { content: "hi" },
+    };
+    expect(claudeEventsOf(line, 0)).toEqual([
+      { id: "u5:0", role: "user", content: "hi", timestamp: "2026-12-08T10:00:00.000Z" },
+    ]);
   });
 
   it("skips meta lines and subagents", () => {

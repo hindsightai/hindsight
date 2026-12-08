@@ -26031,6 +26031,19 @@
             "title": "Is Error",
             "description": "On a `tool` message: the tool failed.",
             "default": false
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp",
+            "description": "When it was said, by the client's clock. Without it the turn is stamped when the server received it: a client that sends a tool call and its output in one append would show the tool as taking no time. A time after the server's own is taken as the server's."
           }
         },
         "type": "object",
