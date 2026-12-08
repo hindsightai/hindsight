@@ -91,6 +91,170 @@ export interface StatsSummary {
   first_memory: { text: string; time: string } | null;
 }
 
+/** One live conversation a client streams into a bank (see components/sessions-view.tsx). */
+export interface SessionSummary {
+  session_id: string;
+  document_id: string;
+  /** The conversation is saved into its document (memories are extracted from it). */
+  document: boolean;
+  /** Hindsight follows the session live and may send thoughts back to the agent. */
+  thoughts: boolean;
+  /** Turns are deleted once saved into the document. */
+  drop_saved_turns: boolean;
+  /** Tool outputs are searchable. */
+  index_tool_output: boolean;
+  /** Turns the session has stored: the last turn's `seq`. */
+  turn_count: number;
+  message_count: number;
+  check_count: number;
+  note_count: number;
+  /** Notes the agent told the user it used. */
+  credit_count: number;
+  /** Notes the agent told the user it did not need or found wrong. */
+  dismissed_count: number;
+  /** Turns saved into its document so far. */
+  saved_turns: number;
+  /** Turns waiting for the next save. */
+  unsaved_turns: number;
+  /** The `seq` of the last note the client delivered to the agent. */
+  acked_note: number;
+  /** A live-session check is queued or running right now. */
+  checking: boolean;
+  created_at: string;
+  last_event_at: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface SessionNoteLog {
+  seq: number;
+  /** Bank-wide number, shown as "#N" and searchable from the list. */
+  number: number;
+  text: string;
+  trigger: string;
+  /** The moment the check judged, in short. Empty on notes from before it was kept. */
+  moment?: string;
+  /** The `seq` of the turn that made the moment. Missing on notes from before it was kept. */
+  turn_seq?: number | null;
+  /** The decision model's probability that the note was worth sending. */
+  gate?: number | null;
+  memory_ids: string[];
+  source: { document_id: string; quote: string; mentioned_at: string | null } | null;
+  created_at: string;
+  /** When the agent received it; null until then. */
+  handed_at: string | null;
+  feedback: { verdict: "used" | "not_needed" | "wrong"; reason: string } | null;
+  /** How the server made the note, step by step. Missing on older notes. */
+  trace?: SessionNoteTrace | null;
+}
+
+interface SessionNoteTrace {
+  /** "headsup" (before a new request) or "conflict" (a step of the work). */
+  question: string;
+  /** Exactly what reflect was told about the work. */
+  context: string;
+  search_queries: string[];
+  /** Reflect's searches and model calls, in order. */
+  steps: Array<{ kind: string; ms: number; detail: string }>;
+  memories: Array<{ id: string; text: string }>;
+  /** What reflect wrote, before the note went out. */
+  answer: string;
+  quote_score?: number | null;
+  reflect_ms: number;
+  gate_ms?: number | null;
+}
+
+/** One moment the watcher saw, checked or not (the session keeps its latest 200). */
+export interface SessionCheckRecord {
+  /** When it ended: the check's answer, or when the moment was set aside. */
+  at: string;
+  /** When the watcher saw the moment. Missing on records from older servers. */
+  seen_at?: string | null;
+  /** When its check began; null when it was never checked. */
+  started_at?: string | null;
+  trigger: string;
+  moment: string;
+  /** note, silent, repeat, dropped, error, "skipped: <why>" or "not checked: <why>". */
+  outcome: string;
+  gate?: number | null;
+  ms?: number | null;
+  note_number?: number | null;
+  /** The `seq` of the turn that made the moment. */
+  turn_seq?: number | null;
+}
+
+/** One turn of a session, typed by its role. */
+interface SessionTurnBase {
+  seq: number;
+  /** The client's id for the message. */
+  id: string;
+  at: string;
+  content: string;
+}
+
+export type SessionTurn =
+  | (SessionTurnBase & { role: "user" })
+  | (SessionTurnBase & {
+      role: "assistant";
+      tool_calls?: Array<{
+        id: string;
+        type: "function";
+        function: { name: string; arguments: string | Record<string, unknown> };
+      }>;
+    })
+  | (SessionTurnBase & { role: "tool"; tool_call_id?: string; is_error?: boolean });
+
+/** A page of a session's turns, in `seq` order. */
+export interface SessionTurnsPage {
+  items: SessionTurn[];
+  /** More turns follow in the range: read on from the last `seq` + 1. */
+  more: boolean;
+}
+
+export interface SessionSearchHit {
+  session_id: string;
+  seq: number;
+  role: "user" | "assistant" | "tool";
+  at: string;
+  snippet: string;
+  score: number;
+}
+
+export interface SessionSearchResponse {
+  hits: SessionSearchHit[];
+  more: boolean;
+}
+
+/** The flags a session can change (PATCH); the ones left out stay. */
+export interface SessionFlags {
+  document?: boolean;
+  thoughts?: boolean;
+  drop_saved_turns?: boolean;
+  index_tool_output?: boolean;
+}
+
+export interface SessionDetail extends SessionSummary {
+  /** The user's latest request. */
+  request: string;
+  files: Array<{ path: string; added: number; removed: number }>;
+  /** Check outcome -> count (note, silent, dropped, repeat, error, "skipped: host busy", ...). */
+  checks: Record<string, number>;
+  /** Oldest first. */
+  notes: SessionNoteLog[];
+  /** The latest checks, oldest first. Missing on servers from before it was kept. */
+  recent_checks?: SessionCheckRecord[];
+  /** Turns ended since the last save. */
+  turns_since_save?: number;
+  /** A save comes once this many turns have ended (with `document` on). */
+  save_every_turns?: number;
+}
+
+interface SessionListResponse {
+  items: SessionSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface WebhookHttpConfig {
   method: string;
   timeout_seconds: number;
@@ -801,6 +965,8 @@ export class ControlPlaneClient {
     response_schema?: Record<string, unknown>;
     reflect_search_observations_max_tokens?: number;
     reflect_search_observations_include_entities?: boolean;
+    abstain?: boolean;
+    search_queries?: string[];
     reflect_search_mental_models_max_tokens?: number;
   }) {
     return this.fetchApi("/api/reflect", {
@@ -1312,6 +1478,81 @@ export class ControlPlaneClient {
   async getDocumentHistory(documentId: string, bankId: string, offset = 0, limit = 100) {
     return this.fetchApi<DocumentHistoryResponse>(
       `${documentApi(documentId, bankId, "/history")}&limit=${limit}&offset=${offset}`
+    );
+  }
+
+  /** A bank's sessions, most recently active first; `q` matches the id. */
+  async listSessions(
+    bankId: string,
+    options: { q?: string; limit?: number; offset?: number } = {}
+  ) {
+    const params = new URLSearchParams();
+    if (options.q) params.append("q", options.q);
+    if (options.limit) params.append("limit", options.limit.toString());
+    if (options.offset) params.append("offset", options.offset.toString());
+    const query = params.toString();
+    return this.fetchApi<SessionListResponse>(
+      bankApi(bankId, `/sessions${query ? `?${query}` : ""}`),
+      undefined,
+      // Polled every few seconds: a blip must not stack up toasts.
+      { suppressErrorToast: true }
+    );
+  }
+
+  /** A session's turns in `seq` order. */
+  async getSessionTurns(
+    bankId: string,
+    sessionId: string,
+    options: { fromSeq?: number; toSeq?: number; limit?: number } = {}
+  ) {
+    const params = new URLSearchParams();
+    if (options.fromSeq) params.set("from_seq", String(options.fromSeq));
+    if (options.toSeq) params.set("to_seq", String(options.toSeq));
+    if (options.limit) params.set("limit", String(options.limit));
+    return this.fetchApi<SessionTurnsPage>(
+      bankApi(bankId, `/sessions/${encodeURIComponent(sessionId)}/turns?${params}`),
+      undefined,
+      { suppressErrorToast: true }
+    );
+  }
+
+  /** Search what was said in the bank's sessions, best first. */
+  async searchSessions(
+    bankId: string,
+    q: string,
+    options: {
+      sessionIds?: string[];
+      from?: string;
+      to?: string;
+      role?: "user" | "assistant";
+      limit?: number;
+    } = {}
+  ) {
+    const params = new URLSearchParams({ q });
+    for (const id of options.sessionIds ?? []) params.append("session_ids", id);
+    if (options.from) params.set("from", options.from);
+    if (options.to) params.set("to", options.to);
+    if (options.role) params.set("role", options.role);
+    if (options.limit) params.set("limit", String(options.limit));
+    return this.fetchApi<SessionSearchResponse>(bankApi(bankId, `/sessions/search?${params}`));
+  }
+
+  /** Change a session's flags. */
+  async updateSession(bankId: string, sessionId: string, flags: SessionFlags) {
+    return this.fetchApi<SessionSummary>(
+      bankApi(bankId, `/sessions/${encodeURIComponent(sessionId)}`),
+      {
+        method: "PATCH",
+        body: JSON.stringify(flags),
+      }
+    );
+  }
+
+  async getSession(bankId: string, sessionId: string) {
+    return this.fetchApi<SessionDetail>(
+      bankApi(bankId, `/sessions/${encodeURIComponent(sessionId)}`),
+      undefined,
+      { suppressErrorToast: true }
     );
   }
 

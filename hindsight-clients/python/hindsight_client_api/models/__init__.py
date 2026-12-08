@@ -15,6 +15,8 @@
 
 # import models into model package
 from hindsight_client_api.models.add_background_request import AddBackgroundRequest
+from hindsight_client_api.models.arguments import Arguments
+from hindsight_client_api.models.assistant_turn import AssistantTurn
 from hindsight_client_api.models.async_operation_submit_response import AsyncOperationSubmitResponse
 from hindsight_client_api.models.audit_log_entry import AuditLogEntry
 from hindsight_client_api.models.audit_log_list_response import AuditLogListResponse
@@ -40,6 +42,7 @@ from hindsight_client_api.models.bank_transfer_submit_response import BankTransf
 from hindsight_client_api.models.base64_attachment_source import Base64AttachmentSource
 from hindsight_client_api.models.budget import Budget
 from hindsight_client_api.models.cancel_operation_response import CancelOperationResponse
+from hindsight_client_api.models.check_record import CheckRecord
 from hindsight_client_api.models.child_operation_status import ChildOperationStatus
 from hindsight_client_api.models.chunk_attachment import ChunkAttachment
 from hindsight_client_api.models.chunk_data import ChunkData
@@ -53,7 +56,9 @@ from hindsight_client_api.models.consolidation_strategies_preview import Consoli
 from hindsight_client_api.models.consolidation_strategies_preview_request import ConsolidationStrategiesPreviewRequest
 from hindsight_client_api.models.consolidation_strategy_spec import ConsolidationStrategySpec
 from hindsight_client_api.models.content import Content
+from hindsight_client_api.models.content1 import Content1
 from hindsight_client_api.models.content_any_of_inner import ContentAnyOfInner
+from hindsight_client_api.models.content_part import ContentPart
 from hindsight_client_api.models.create_bank_alias_request import CreateBankAliasRequest
 from hindsight_client_api.models.create_bank_request import CreateBankRequest
 from hindsight_client_api.models.create_directive_request import CreateDirectiveRequest
@@ -97,6 +102,7 @@ from hindsight_client_api.models.extracted_fact import ExtractedFact
 from hindsight_client_api.models.extracted_fact_attachment import ExtractedFactAttachment
 from hindsight_client_api.models.extraction_chunk import ExtractionChunk
 from hindsight_client_api.models.features_info import FeaturesInfo
+from hindsight_client_api.models.file_change import FileChange
 from hindsight_client_api.models.file_content_block import FileContentBlock
 from hindsight_client_api.models.file_retain_response import FileRetainResponse
 from hindsight_client_api.models.graph_data_response import GraphDataResponse
@@ -176,10 +182,14 @@ from hindsight_client_api.models.mental_model_trigger_output import MentalModelT
 from hindsight_client_api.models.min_scores import MinScores
 from hindsight_client_api.models.model_not import ModelNot
 from hindsight_client_api.models.not1 import Not1
+from hindsight_client_api.models.note_feedback import NoteFeedback
+from hindsight_client_api.models.note_log import NoteLog
+from hindsight_client_api.models.note_trace import NoteTrace
 from hindsight_client_api.models.observation_id_sample import ObservationIdSample
 from hindsight_client_api.models.observation_scope import ObservationScope
 from hindsight_client_api.models.observation_scopes import ObservationScopes
 from hindsight_client_api.models.observation_scopes1 import ObservationScopes1
+from hindsight_client_api.models.observation_scopes2 import ObservationScopes2
 from hindsight_client_api.models.observation_scopes_response import ObservationScopesResponse
 from hindsight_client_api.models.observation_tree_file import ObservationTreeFile
 from hindsight_client_api.models.observation_tree_file_kind import ObservationTreeFileKind
@@ -223,6 +233,21 @@ from hindsight_client_api.models.retain_request import RetainRequest
 from hindsight_client_api.models.retain_response import RetainResponse
 from hindsight_client_api.models.retry_operation_response import RetryOperationResponse
 from hindsight_client_api.models.run_setting_model import RunSettingModel
+from hindsight_client_api.models.session_append_request import SessionAppendRequest
+from hindsight_client_api.models.session_append_response import SessionAppendResponse
+from hindsight_client_api.models.session_detail import SessionDetail
+from hindsight_client_api.models.session_list_response import SessionListResponse
+from hindsight_client_api.models.session_message import SessionMessage
+from hindsight_client_api.models.session_note import SessionNote
+from hindsight_client_api.models.session_note_source import SessionNoteSource
+from hindsight_client_api.models.session_options import SessionOptions
+from hindsight_client_api.models.session_search_hit import SessionSearchHit
+from hindsight_client_api.models.session_search_response import SessionSearchResponse
+from hindsight_client_api.models.session_state import SessionState
+from hindsight_client_api.models.session_summary import SessionSummary
+from hindsight_client_api.models.session_turns_response import SessionTurnsResponse
+from hindsight_client_api.models.session_turns_response_items_inner import SessionTurnsResponseItemsInner
+from hindsight_client_api.models.session_update_request import SessionUpdateRequest
 from hindsight_client_api.models.set_bank_alias_primary_request import SetBankAliasPrimaryRequest
 from hindsight_client_api.models.source_facts_include_options import SourceFactsIncludeOptions
 from hindsight_client_api.models.stats_summary_response import StatsSummaryResponse
@@ -243,7 +268,12 @@ from hindsight_client_api.models.temporal_window import TemporalWindow
 from hindsight_client_api.models.text_content_block import TextContentBlock
 from hindsight_client_api.models.timestamp import Timestamp
 from hindsight_client_api.models.token_usage import TokenUsage
+from hindsight_client_api.models.tool_call import ToolCall
+from hindsight_client_api.models.tool_call_function import ToolCallFunction
 from hindsight_client_api.models.tool_calls_include_options import ToolCallsIncludeOptions
+from hindsight_client_api.models.tool_turn import ToolTurn
+from hindsight_client_api.models.trace_memory import TraceMemory
+from hindsight_client_api.models.trace_step import TraceStep
 from hindsight_client_api.models.update_directive_request import UpdateDirectiveRequest
 from hindsight_client_api.models.update_disposition_request import UpdateDispositionRequest
 from hindsight_client_api.models.update_document_observation_scopes import UpdateDocumentObservationScopes
@@ -253,6 +283,7 @@ from hindsight_client_api.models.update_memory_request import UpdateMemoryReques
 from hindsight_client_api.models.update_mental_model_request import UpdateMentalModelRequest
 from hindsight_client_api.models.update_node_request import UpdateNodeRequest
 from hindsight_client_api.models.update_webhook_request import UpdateWebhookRequest
+from hindsight_client_api.models.user_turn import UserTurn
 from hindsight_client_api.models.validation_error import ValidationError
 from hindsight_client_api.models.validation_error_loc_inner import ValidationErrorLocInner
 from hindsight_client_api.models.version_response import VersionResponse

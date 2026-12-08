@@ -11,6 +11,9 @@ import type {
   AddBankBackgroundData,
   AddBankBackgroundErrors,
   AddBankBackgroundResponses,
+  AppendSessionEventsData,
+  AppendSessionEventsErrors,
+  AppendSessionEventsResponses,
   AuditLogStatsData,
   AuditLogStatsErrors,
   AuditLogStatsResponses,
@@ -98,6 +101,9 @@ import type {
   DeletePageNodeData,
   DeletePageNodeErrors,
   DeletePageNodeResponses,
+  DeleteSessionData,
+  DeleteSessionErrors,
+  DeleteSessionResponses,
   DeleteWebhookData,
   DeleteWebhookErrors,
   DeleteWebhookResponses,
@@ -227,6 +233,9 @@ import type {
   GetPageTreeResponses,
   GetReadinessData,
   GetReadinessResponses,
+  GetSessionData,
+  GetSessionErrors,
+  GetSessionResponses,
   GetStatsSummaryData,
   GetStatsSummaryErrors,
   GetStatsSummaryResponses,
@@ -297,6 +306,12 @@ import type {
   ListOperationsData,
   ListOperationsErrors,
   ListOperationsResponses,
+  ListSessionsData,
+  ListSessionsErrors,
+  ListSessionsResponses,
+  ListSessionTurnsData,
+  ListSessionTurnsErrors,
+  ListSessionTurnsResponses,
   ListTagsData,
   ListTagsErrors,
   ListTagsResponses,
@@ -359,6 +374,9 @@ import type {
   SearchPagesData,
   SearchPagesErrors,
   SearchPagesResponses,
+  SearchSessionsData,
+  SearchSessionsErrors,
+  SearchSessionsResponses,
   SetBankAliasPrimaryData,
   SetBankAliasPrimaryErrors,
   SetBankAliasPrimaryResponses,
@@ -398,6 +416,9 @@ import type {
   UpdatePageNodeData,
   UpdatePageNodeErrors,
   UpdatePageNodeResponses,
+  UpdateSessionData,
+  UpdateSessionErrors,
+  UpdateSessionResponses,
   UpdateWebhookData,
   UpdateWebhookErrors,
   UpdateWebhookResponses,
@@ -1597,6 +1618,113 @@ export const listDocumentChunks = <ThrowOnError extends boolean = false>(
     ListDocumentChunksErrors,
     ThrowOnError
   >({ url: "/v1/default/banks/{bank_id}/documents/{document_id}/chunks", ...options });
+
+/**
+ * Append to a live session
+ *
+ * Send the messages of a live session since the last append, and get back Hindsight's notes. The session is created on its first append.
+ *
+ * Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.
+ *
+ * Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment worth a check (a request, a plan, a command that changes things, an edit, a failure) queues one reflect in the background. The append never waits for it: its note comes back with a later append (one with no messages only fetches notes). `ack` is the `seq` of the last note this client delivered; the response carries the notes after it.
+ */
+export const appendSessionEvents = <ThrowOnError extends boolean = false>(
+  options: Options<AppendSessionEventsData, ThrowOnError>
+) =>
+  (options.client ?? client).post<
+    AppendSessionEventsResponses,
+    AppendSessionEventsErrors,
+    ThrowOnError
+  >({
+    url: "/v1/default/banks/{bank_id}/sessions/{session_id}/events",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List sessions
+ *
+ * The bank's sessions, most recently active first.
+ */
+export const listSessions = <ThrowOnError extends boolean = false>(
+  options: Options<ListSessionsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<ListSessionsResponses, ListSessionsErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions",
+    ...options,
+  });
+
+/**
+ * Search sessions
+ *
+ * The turns of the bank's sessions whose words match `q`, best first (BM25 on the server's text-search backend), each with the words around the match. Read the turns around a hit with `GET .../sessions/{session_id}/turns`. Text search only: no embeddings.
+ */
+export const searchSessions = <ThrowOnError extends boolean = false>(
+  options: Options<SearchSessionsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<SearchSessionsResponses, SearchSessionsErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions/search",
+    ...options,
+  });
+
+/**
+ * Delete a session
+ *
+ * Delete the session, with its notes and its turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.
+ */
+export const deleteSession = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteSessionData, ThrowOnError>
+) =>
+  (options.client ?? client).delete<DeleteSessionResponses, DeleteSessionErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions/{session_id}",
+    ...options,
+  });
+
+/**
+ * Get a session
+ *
+ * The session's summary, the request the agent is working on, and its notes with what the agent made of each.
+ */
+export const getSession = <ThrowOnError extends boolean = false>(
+  options: Options<GetSessionData, ThrowOnError>
+) =>
+  (options.client ?? client).get<GetSessionResponses, GetSessionErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions/{session_id}",
+    ...options,
+  });
+
+/**
+ * Change a session's flags
+ *
+ * Turn `document`, `thoughts`, `drop_saved_turns` or `index_tool_output` on or off. The flags left out stay as they are.
+ */
+export const updateSession = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateSessionData, ThrowOnError>
+) =>
+  (options.client ?? client).patch<UpdateSessionResponses, UpdateSessionErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions/{session_id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Read a session's turns
+ *
+ * The session's turns in `seq` order, each typed by its role: what the user said, what the assistant said and the tools it called, and each tool's output. Turns a save deleted (`drop_saved_turns`) are not there.
+ */
+export const listSessionTurns = <ThrowOnError extends boolean = false>(
+  options: Options<ListSessionTurnsData, ThrowOnError>
+) =>
+  (options.client ?? client).get<ListSessionTurnsResponses, ListSessionTurnsErrors, ThrowOnError>({
+    url: "/v1/default/banks/{bank_id}/sessions/{session_id}/turns",
+    ...options,
+  });
 
 /**
  * Get document change history

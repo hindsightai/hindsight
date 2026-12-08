@@ -25,6 +25,44 @@ export type AddBackgroundRequest = {
 };
 
 /**
+ * AssistantTurn
+ */
+export type AssistantTurn = {
+  /**
+   * Seq
+   *
+   * Its position in the session, from 1.
+   */
+  seq: number;
+  /**
+   * Id
+   *
+   * The client's id for the message.
+   */
+  id: string;
+  /**
+   * At
+   *
+   * When the server received it.
+   */
+  at: string;
+  /**
+   * Content
+   *
+   * What was said, or the tool's output.
+   */
+  content?: string;
+  /**
+   * Role
+   */
+  role: "assistant";
+  /**
+   * Tool Calls
+   */
+  tool_calls?: Array<ToolCall>;
+};
+
+/**
  * AsyncOperationSubmitResponse
  *
  * Response model for submitting an async operation.
@@ -899,6 +937,30 @@ export type BankTemplateConfig = {
    */
   audit_log_enabled?: boolean | null;
   /**
+   * Session Document
+   *
+   * New sessions are saved into their document (unless their append says)
+   */
+  session_document?: boolean | null;
+  /**
+   * Session Thoughts
+   *
+   * New sessions get thoughts back
+   */
+  session_thoughts?: boolean | null;
+  /**
+   * Session Drop Saved Turns
+   *
+   * New sessions delete their turns once saved into the document
+   */
+  session_drop_saved_turns?: boolean | null;
+  /**
+   * Session Index Tool Output
+   *
+   * New sessions make tool outputs searchable
+   */
+  session_index_tool_output?: boolean | null;
+  /**
    * Store Document Text
    *
    * Persist raw source text (documents.original_text / chunks.chunk_text). Set false to keep only derived facts.
@@ -1285,6 +1347,71 @@ export type CancelOperationResponse = {
 };
 
 /**
+ * CheckRecord
+ *
+ * One moment the watcher saw, as the session keeps its latest ones (``recent_checks``): checked or
+ * not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
+ */
+export type CheckRecord = {
+  /**
+   * At
+   *
+   * When it ended: the check's answer, or when the moment was set aside.
+   */
+  at: string;
+  /**
+   * Seen At
+   *
+   * When the watcher saw the moment.
+   */
+  seen_at?: string | null;
+  /**
+   * Started At
+   *
+   * When the check began (after the settle wait).
+   */
+  started_at?: string | null;
+  /**
+   * Trigger
+   */
+  trigger: string;
+  /**
+   * Moment
+   *
+   * The moment in short: the request or command, or the file an edit touched.
+   */
+  moment: string;
+  /**
+   * Turn Seq
+   *
+   * The `seq` of the turn that made the moment.
+   */
+  turn_seq?: number | null;
+  /**
+   * Outcome
+   *
+   * note, silent, repeat, dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).
+   */
+  outcome: string;
+  /**
+   * Gate
+   *
+   * The decision model's send probability, when it was asked.
+   */
+  gate?: number | null;
+  /**
+   * Ms
+   *
+   * How long the check took.
+   */
+  ms?: number | null;
+  /**
+   * Note Number
+   */
+  note_number?: number | null;
+};
+
+/**
  * ChildOperationStatus
  *
  * Status of a child operation (for batch operations).
@@ -1617,6 +1744,22 @@ export type Content =
           type: "file";
         } & FileContentBlock)
     >;
+
+/**
+ * ContentPart
+ *
+ * A part of a message's content, as in the OpenAI format. Only text parts are read.
+ */
+export type ContentPart = {
+  /**
+   * Type
+   */
+  type: string;
+  /**
+   * Text
+   */
+  text?: string | null;
+};
 
 /**
  * CreateBankAliasRequest
@@ -3044,6 +3187,30 @@ export type FeaturesInfo = {
 };
 
 /**
+ * FileChange
+ *
+ * One file the work changed, by name and size of change: never its code.
+ */
+export type FileChange = {
+  /**
+   * Path
+   */
+  path: string;
+  /**
+   * Added
+   *
+   * Lines added.
+   */
+  added?: number;
+  /**
+   * Removed
+   *
+   * Lines removed.
+   */
+  removed?: number;
+};
+
+/**
  * FileContentBlock
  *
  * A non-image attachment — a PDF, a spreadsheet — in its input position.
@@ -4139,6 +4306,12 @@ export type LlmCallTrace = {
    * When the call started, in Unix epoch milliseconds
    */
   started_at_ms?: number;
+  /**
+   * Detail
+   *
+   * What the call decided, when it is a decision
+   */
+  detail?: string | null;
 };
 
 /**
@@ -6326,6 +6499,147 @@ export type MinScores = {
 };
 
 /**
+ * NoteFeedback
+ *
+ * What the agent said a note did for its work, read from the line it writes about the note.
+ */
+export type NoteFeedback = {
+  /**
+   * Verdict
+   *
+   * used: it changed the work; not_needed: the agent already did it or it does not apply; wrong: its source does not say it, or it is outdated
+   */
+  verdict: "used" | "not_needed" | "wrong";
+  /**
+   * Reason
+   *
+   * The agent's own words: what it did, or why not
+   */
+  reason?: string;
+};
+
+/**
+ * NoteLog
+ *
+ * A note as the session keeps it (the ``notes`` column).
+ */
+export type NoteLog = {
+  /**
+   * Seq
+   *
+   * Its position among the session's notes, from 1.
+   */
+  seq: number;
+  /**
+   * Number
+   *
+   * Its number in the bank.
+   */
+  number: number;
+  /**
+   * Text
+   */
+  text: string;
+  /**
+   * Trigger
+   *
+   * What it answered: task, plan, command, edit or failure.
+   */
+  trigger: string;
+  /**
+   * Moment
+   *
+   * The moment the check judged, in short (never code).
+   */
+  moment?: string;
+  /**
+   * Turn Seq
+   *
+   * The `seq` of the turn that made the moment it judged.
+   */
+  turn_seq?: number | null;
+  /**
+   * Gate
+   *
+   * The decision model's probability that the note was worth sending.
+   */
+  gate?: number | null;
+  /**
+   * Memory Ids
+   */
+  memory_ids: Array<string>;
+  source?: SessionNoteSource | null;
+  trace?: NoteTrace | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Handed At
+   *
+   * When it first went back to the client.
+   */
+  handed_at?: string | null;
+  feedback?: NoteFeedback | null;
+};
+
+/**
+ * NoteTrace
+ *
+ * How the server made a note, step by step. Kept for notes only: they are few.
+ */
+export type NoteTrace = {
+  /**
+   * Question
+   *
+   * headsup (a new request) or conflict (a step of the work).
+   */
+  question: string;
+  /**
+   * Context
+   *
+   * What reflect was told about the work, as sent (cut at 4000 characters).
+   */
+  context: string;
+  /**
+   * Search Queries
+   */
+  search_queries: Array<string>;
+  /**
+   * Steps
+   *
+   * Reflect's searches and model calls, in order.
+   */
+  steps: Array<TraceStep>;
+  /**
+   * Memories
+   *
+   * The memories the note was written from.
+   */
+  memories: Array<TraceMemory>;
+  /**
+   * Answer
+   *
+   * What reflect wrote, before the note went out.
+   */
+  answer: string;
+  /**
+   * Quote Score
+   *
+   * How well the source sentence matches the note.
+   */
+  quote_score?: number | null;
+  /**
+   * Reflect Ms
+   */
+  reflect_ms: number;
+  /**
+   * Gate Ms
+   */
+  gate_ms?: number | null;
+};
+
+/**
  * ObservationIdSample
  *
  * How many observations an event touched, and (up to ``MAX_IDS``) which.
@@ -7608,6 +7922,12 @@ export type ReflectLlmCall = {
    * When the call started, in Unix epoch milliseconds
    */
   started_at_ms?: number;
+  /**
+   * Detail
+   *
+   * What the call decided, when it is a decision: for an abstain reflect's decision_pick, the decision model's 'none' score, how many memories it kept, and which path follows
+   */
+  detail?: string | null;
 };
 
 /**
@@ -7733,6 +8053,18 @@ export type ReflectRequest = {
    * Exclude specific mental models by ID from the reflect loop.
    */
   exclude_mental_model_ids?: Array<string> | null;
+  /**
+   * Abstain
+   *
+   * Allow an empty answer. When memory holds nothing that answers the query, the response has an empty `text` and `abstained: true`, instead of reflect searching on or failing. With a decision model, it is asked the query itself about the `context` and the best memories found: when it sees nothing the answer depends on, reflect returns with no LLM call; otherwise the answer reads only the memories it picked. Word the query as the question to decide ("does my change go against a recorded decision?"); `context` is what it is about. For callers that act on any text they get back, such as a live session that should speak only when memory has something to say.
+   */
+  abstain?: boolean;
+  /**
+   * Search Queries
+   *
+   * What to search for in the first retrieval round, each query through every retrieval layer, instead of an LLM rewriting the query (and context) into one search. Applies when reflect runs with a decision model; otherwise the agent writes its own searches.
+   */
+  search_queries?: Array<string> | null;
 };
 
 /**
@@ -7747,6 +8079,12 @@ export type ReflectResponse = {
    * The reflect response as well-formatted markdown (headers, lists, bold/italic, code blocks, etc.)
    */
   text: string;
+  /**
+   * Abstained
+   *
+   * True when the request set `abstain` and memory held nothing that answers it: `text` is empty.
+   */
+  abstained?: boolean;
   /**
    * Evidence used to generate the response. Only present when include.facts is set.
    */
@@ -8078,6 +8416,625 @@ export type RunSettingModel = {
    * Whether this bank may override the field via the bank config API.
    */
   editable?: boolean;
+};
+
+/**
+ * SessionAppendRequest
+ */
+export type SessionAppendRequest = {
+  /**
+   * Messages
+   */
+  messages?: Array<SessionMessage>;
+  /**
+   * What the work looks like after these messages, said by no one. Never saved into memory.
+   */
+  state?: SessionState | null;
+  /**
+   * Turn End
+   *
+   * The assistant finished its turn after these messages: the turn is saved into memory (with `retain: turns`). Sent again with nothing new in between, it is the same turn end.
+   */
+  turn_end?: boolean;
+  /**
+   * Ack
+   *
+   * The `seq` of the last note this client delivered. The response carries the notes after it. Omit it to get every note the session has not had acknowledged.
+   */
+  ack?: number | null;
+  session?: SessionOptions | null;
+};
+
+/**
+ * SessionAppendResponse
+ */
+export type SessionAppendResponse = {
+  /**
+   * Notes
+   *
+   * Notes after `ack`, oldest first.
+   */
+  notes: Array<SessionNote>;
+  /**
+   * Checking
+   *
+   * A check is queued or running: another note may still come.
+   */
+  checking: boolean;
+};
+
+/**
+ * SessionDetail
+ *
+ * One session: its summary, what the agent is working on, and every note with the agent's verdict.
+ */
+export type SessionDetail = {
+  /**
+   * Session Id
+   */
+  session_id: string;
+  /**
+   * Document Id
+   */
+  document_id: string;
+  /**
+   * Document
+   *
+   * The conversation is saved into its document.
+   */
+  document: boolean;
+  /**
+   * Thoughts
+   *
+   * Hindsight follows the session and may send thoughts back.
+   */
+  thoughts: boolean;
+  /**
+   * Drop Saved Turns
+   *
+   * Turns are deleted once saved into the document.
+   */
+  drop_saved_turns: boolean;
+  /**
+   * Index Tool Output
+   *
+   * Tool outputs are searchable.
+   */
+  index_tool_output: boolean;
+  /**
+   * Message Count
+   *
+   * Messages the client sent.
+   */
+  message_count: number;
+  /**
+   * Check Count
+   *
+   * Moments the watcher checked against memory.
+   */
+  check_count: number;
+  /**
+   * Note Count
+   */
+  note_count: number;
+  /**
+   * Credit Count
+   *
+   * Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`.
+   */
+  credit_count: number;
+  /**
+   * Dismissed Count
+   *
+   * Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `🧠 Hindsight thought #<note number> — ...`.
+   */
+  dismissed_count: number;
+  /**
+   * Turn Count
+   *
+   * Turns the session has stored, by `seq`: the last turn's `seq`.
+   */
+  turn_count: number;
+  /**
+   * Saved Turns
+   *
+   * Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
+   */
+  saved_turns: number;
+  /**
+   * Unsaved Turns
+   *
+   * Turns after the last saved one, waiting for the next save.
+   */
+  unsaved_turns: number;
+  /**
+   * Acked Note
+   *
+   * The `seq` of the last note the client delivered.
+   */
+  acked_note: number;
+  /**
+   * Checking
+   */
+  checking: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Last Event At
+   *
+   * When the client last sent something.
+   */
+  last_event_at?: string | null;
+  /**
+   * Metadata
+   */
+  metadata?: {
+    [key: string]: unknown;
+  };
+  /**
+   * Request
+   *
+   * The user's latest request, as the watcher reads it.
+   */
+  request?: string;
+  /**
+   * Files
+   *
+   * The files the work changed so far.
+   */
+  files?: Array<FileChange>;
+  /**
+   * Checks
+   *
+   * How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the decision model held the note back), `repeat`, `error`, and `skipped: <why>`.
+   */
+  checks?: {
+    [key: string]: number;
+  };
+  /**
+   * Notes
+   *
+   * Oldest first.
+   */
+  notes: Array<NoteLog>;
+  /**
+   * Recent Checks
+   *
+   * The latest checks, oldest first.
+   */
+  recent_checks: Array<CheckRecord>;
+  /**
+   * Turns Since Save
+   *
+   * Turns ended since the last save.
+   */
+  turns_since_save: number;
+  /**
+   * Save Every Turns
+   *
+   * The save comes once this many turns have ended (with `document`).
+   */
+  save_every_turns: number;
+};
+
+/**
+ * SessionListResponse
+ */
+export type SessionListResponse = {
+  /**
+   * Items
+   */
+  items: Array<SessionSummary>;
+  /**
+   * Total
+   */
+  total: number;
+  /**
+   * Limit
+   */
+  limit: number;
+  /**
+   * Offset
+   */
+  offset: number;
+};
+
+/**
+ * SessionMessage
+ *
+ * One message of the conversation, in the OpenAI chat format most agents already keep, plus the
+ * client's own `id`. Unknown keys (a name, reasoning, ...) are ignored, so a client can send the
+ * messages it already has as they are.
+ */
+export type SessionMessage = {
+  /**
+   * Id
+   *
+   * The client's id for this message, unique in the session. Sending it again is a no-op: an append that is retried after a lost response stores nothing twice.
+   */
+  id: string;
+  /**
+   * Role
+   */
+  role: "user" | "assistant" | "tool" | "system";
+  /**
+   * Content
+   *
+   * What was said: a string, or a list of parts whose text parts are read.
+   */
+  content?: string | Array<ContentPart> | null;
+  /**
+   * Tool Calls
+   *
+   * The tools an assistant message calls.
+   */
+  tool_calls?: Array<ToolCall> | null;
+  /**
+   * Tool Call Id
+   *
+   * On a `tool` message: the call it answers.
+   */
+  tool_call_id?: string | null;
+  /**
+   * Is Error
+   *
+   * On a `tool` message: the tool failed.
+   */
+  is_error?: boolean;
+};
+
+/**
+ * SessionNote
+ *
+ * A note for the agent.
+ */
+export type SessionNote = {
+  /**
+   * Seq
+   *
+   * Its position among the session's notes: acknowledge it by sending it back as `ack`.
+   */
+  seq: number;
+  /**
+   * Number
+   *
+   * Its number in the bank: what the agent is shown and names in its reply, and what finds the session again.
+   */
+  number: number;
+  /**
+   * Text
+   */
+  text: string;
+  source?: SessionNoteSource | null;
+};
+
+/**
+ * SessionNoteSource
+ *
+ * Where a note comes from, so the agent can check it before acting on it.
+ */
+export type SessionNoteSource = {
+  /**
+   * Document Id
+   */
+  document_id: string;
+  /**
+   * Quote
+   *
+   * The source's own sentence closest to the note, verbatim.
+   */
+  quote?: string;
+  /**
+   * Mentioned At
+   */
+  mentioned_at?: string | null;
+};
+
+/**
+ * SessionOptions
+ *
+ * How the session is set up. Applied when an append creates the session; later appends that
+ * carry options update the fields they set.
+ */
+export type SessionOptions = {
+  /**
+   * Document Id
+   *
+   * The document the conversation is saved into. Defaults to `session:<session_id>`. Fixed once the session exists.
+   */
+  document_id?: string | null;
+  /**
+   * Document
+   *
+   * Save the conversation into its document, where memories are extracted from it: every few turns (the server's `HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS`, 10 by default) and when the session goes idle. The bank's `session_document` when unset (on by default).
+   */
+  document?: boolean | null;
+  /**
+   * Thoughts
+   *
+   * Hindsight follows the session live and may send thoughts back when memory records a decision the work goes against. Works without `document`: it reads the bank's memories, not this session's. The bank's `session_thoughts` when unset (off by default).
+   */
+  thoughts?: boolean | null;
+  /**
+   * Drop Saved Turns
+   *
+   * Delete the session's turns once they are saved into the document, for a client that only wants the memories. The bank's `session_drop_saved_turns` when unset (off by default).
+   */
+  drop_saved_turns?: boolean | null;
+  /**
+   * Index Tool Output
+   *
+   * Make tool outputs searchable. Off, they are still stored and read back, only not searched. The bank's `session_index_tool_output` when unset (on by default).
+   */
+  index_tool_output?: boolean | null;
+  /**
+   * Tags
+   *
+   * Tags the saved document gets.
+   */
+  tags?: Array<string> | null;
+  /**
+   * Context
+   *
+   * How extraction should read the saved conversation (who is speaking). A generic user/assistant description by default.
+   */
+  context?: string | null;
+  /**
+   * Strategy
+   *
+   * The retain strategy saves use.
+   */
+  strategy?: string | null;
+  /**
+   * Observation Scopes
+   *
+   * How observations built from the saved conversation are scoped, as on retain. The bank's default when unset.
+   */
+  observation_scopes?:
+    | "per_tag"
+    | "combined"
+    | "all_combinations"
+    | "shared"
+    | Array<Array<string>>
+    | null;
+  /**
+   * Metadata
+   *
+   * Free-form labels, merged across appends and copied onto the saved document. `harness` names the client (e.g. `claude-code`): the UI shows its logo.
+   */
+  metadata?: {
+    [key: string]: string;
+  } | null;
+};
+
+/**
+ * SessionSearchHit
+ */
+export type SessionSearchHit = {
+  /**
+   * Session Id
+   */
+  session_id: string;
+  /**
+   * Seq
+   *
+   * The turn's `seq`: read the turns around it.
+   */
+  seq: number;
+  /**
+   * Role
+   */
+  role: "user" | "assistant" | "tool";
+  /**
+   * At
+   */
+  at: string;
+  /**
+   * Snippet
+   *
+   * The words around the match.
+   */
+  snippet: string;
+  /**
+   * Score
+   *
+   * Higher is better; comparable within one search only.
+   */
+  score: number;
+};
+
+/**
+ * SessionSearchResponse
+ */
+export type SessionSearchResponse = {
+  /**
+   * Hits
+   *
+   * Best first.
+   */
+  hits: Array<SessionSearchHit>;
+  /**
+   * More
+   *
+   * More turns matched than `limit`.
+   */
+  more: boolean;
+};
+
+/**
+ * SessionState
+ */
+export type SessionState = {
+  /**
+   * Files
+   *
+   * For a coding agent: the files it changed so far, with lines added and removed (as `git diff --numstat` prints them). Names and counts only, no code: a check reads which files the work touches.
+   */
+  files?: Array<FileChange> | null;
+};
+
+/**
+ * SessionSummary
+ */
+export type SessionSummary = {
+  /**
+   * Session Id
+   */
+  session_id: string;
+  /**
+   * Document Id
+   */
+  document_id: string;
+  /**
+   * Document
+   *
+   * The conversation is saved into its document.
+   */
+  document: boolean;
+  /**
+   * Thoughts
+   *
+   * Hindsight follows the session and may send thoughts back.
+   */
+  thoughts: boolean;
+  /**
+   * Drop Saved Turns
+   *
+   * Turns are deleted once saved into the document.
+   */
+  drop_saved_turns: boolean;
+  /**
+   * Index Tool Output
+   *
+   * Tool outputs are searchable.
+   */
+  index_tool_output: boolean;
+  /**
+   * Message Count
+   *
+   * Messages the client sent.
+   */
+  message_count: number;
+  /**
+   * Check Count
+   *
+   * Moments the watcher checked against memory.
+   */
+  check_count: number;
+  /**
+   * Note Count
+   */
+  note_count: number;
+  /**
+   * Credit Count
+   *
+   * Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`.
+   */
+  credit_count: number;
+  /**
+   * Dismissed Count
+   *
+   * Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `🧠 Hindsight thought #<note number> — ...`.
+   */
+  dismissed_count: number;
+  /**
+   * Turn Count
+   *
+   * Turns the session has stored, by `seq`: the last turn's `seq`.
+   */
+  turn_count: number;
+  /**
+   * Saved Turns
+   *
+   * Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
+   */
+  saved_turns: number;
+  /**
+   * Unsaved Turns
+   *
+   * Turns after the last saved one, waiting for the next save.
+   */
+  unsaved_turns: number;
+  /**
+   * Acked Note
+   *
+   * The `seq` of the last note the client delivered.
+   */
+  acked_note: number;
+  /**
+   * Checking
+   */
+  checking: boolean;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Last Event At
+   *
+   * When the client last sent something.
+   */
+  last_event_at?: string | null;
+  /**
+   * Metadata
+   */
+  metadata?: {
+    [key: string]: unknown;
+  };
+};
+
+/**
+ * SessionTurnsResponse
+ *
+ * A page of the session's turns, in `seq` order.
+ */
+export type SessionTurnsResponse = {
+  /**
+   * Items
+   */
+  items: Array<
+    | ({
+        role: "user";
+      } & UserTurn)
+    | ({
+        role: "assistant";
+      } & AssistantTurn)
+    | ({
+        role: "tool";
+      } & ToolTurn)
+  >;
+  /**
+   * More
+   *
+   * More turns follow in the range: read on from the last `seq` + 1.
+   */
+  more: boolean;
+};
+
+/**
+ * SessionUpdateRequest
+ *
+ * The session's flags to change; the ones left out stay as they are.
+ */
+export type SessionUpdateRequest = {
+  /**
+   * Document
+   */
+  document?: boolean | null;
+  /**
+   * Thoughts
+   */
+  thoughts?: boolean | null;
+  /**
+   * Drop Saved Turns
+   */
+  drop_saved_turns?: boolean | null;
+  /**
+   * Index Tool Output
+   */
+  index_tool_output?: boolean | null;
 };
 
 /**
@@ -8494,6 +9451,43 @@ export type TokenUsage = {
 };
 
 /**
+ * ToolCall
+ */
+export type ToolCall = {
+  /**
+   * Id
+   *
+   * Matched by the `tool` message that answers it.
+   */
+  id: string;
+  /**
+   * Type
+   */
+  type?: "function";
+  function: ToolCallFunction;
+};
+
+/**
+ * ToolCallFunction
+ */
+export type ToolCallFunction = {
+  /**
+   * ToolName
+   */
+  name: string;
+  /**
+   * Arguments
+   *
+   * The tool's arguments: a JSON object, or the JSON string OpenAI sends.
+   */
+  arguments:
+    | string
+    | {
+        [key: string]: unknown;
+      };
+};
+
+/**
  * ToolCallsIncludeOptions
  *
  * Options for including tool calls in reflect results.
@@ -8505,6 +9499,88 @@ export type ToolCallsIncludeOptions = {
    * Include tool outputs in the trace. Set to false to only include inputs (smaller payload).
    */
   output?: boolean;
+};
+
+/**
+ * ToolTurn
+ */
+export type ToolTurn = {
+  /**
+   * Seq
+   *
+   * Its position in the session, from 1.
+   */
+  seq: number;
+  /**
+   * Id
+   *
+   * The client's id for the message.
+   */
+  id: string;
+  /**
+   * At
+   *
+   * When the server received it.
+   */
+  at: string;
+  /**
+   * Content
+   *
+   * What was said, or the tool's output.
+   */
+  content?: string;
+  /**
+   * Role
+   */
+  role: "tool";
+  /**
+   * Tool Call Id
+   *
+   * The call it answers.
+   */
+  tool_call_id?: string;
+  /**
+   * Is Error
+   */
+  is_error?: boolean;
+};
+
+/**
+ * TraceMemory
+ */
+export type TraceMemory = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Text
+   */
+  text: string;
+};
+
+/**
+ * TraceStep
+ *
+ * One step reflect took for the check: a search it ran, or a model call and what it decided.
+ */
+export type TraceStep = {
+  /**
+   * Kind
+   *
+   * search, or the model call's scope (e.g. decision_pick, final).
+   */
+  kind: string;
+  /**
+   * Ms
+   */
+  ms: number;
+  /**
+   * Detail
+   *
+   * The search's query and how many memories it found, or the decision.
+   */
+  detail?: string;
 };
 
 /**
@@ -8782,6 +9858,40 @@ export type UpdateWebhookRequest = {
    * HTTP delivery configuration
    */
   http_config?: WebhookHttpConfig | null;
+};
+
+/**
+ * UserTurn
+ */
+export type UserTurn = {
+  /**
+   * Seq
+   *
+   * Its position in the session, from 1.
+   */
+  seq: number;
+  /**
+   * Id
+   *
+   * The client's id for the message.
+   */
+  id: string;
+  /**
+   * At
+   *
+   * When the server received it.
+   */
+  at: string;
+  /**
+   * Content
+   *
+   * What was said, or the tool's output.
+   */
+  content?: string;
+  /**
+   * Role
+   */
+  role: "user";
 };
 
 /**
@@ -12566,6 +13676,352 @@ export type ListDocumentChunksResponses = {
 
 export type ListDocumentChunksResponse =
   ListDocumentChunksResponses[keyof ListDocumentChunksResponses];
+
+export type AppendSessionEventsData = {
+  body: SessionAppendRequest;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: never;
+  url: "/v1/default/banks/{bank_id}/sessions/{session_id}/events";
+};
+
+export type AppendSessionEventsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type AppendSessionEventsError = AppendSessionEventsErrors[keyof AppendSessionEventsErrors];
+
+export type AppendSessionEventsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionAppendResponse;
+};
+
+export type AppendSessionEventsResponse =
+  AppendSessionEventsResponses[keyof AppendSessionEventsResponses];
+
+export type ListSessionsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+  };
+  query?: {
+    /**
+     * Q
+     *
+     * Case-insensitive match on the session id; a note number ("#123" or "123") also finds the session that got that note
+     */
+    q?: string | null;
+    /**
+     * Limit
+     *
+     * Max sessions to return. Values above 500 are trimmed to 500.
+     */
+    limit?: number;
+    /**
+     * Offset
+     */
+    offset?: number;
+  };
+  url: "/v1/default/banks/{bank_id}/sessions";
+};
+
+export type ListSessionsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListSessionsError = ListSessionsErrors[keyof ListSessionsErrors];
+
+export type ListSessionsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionListResponse;
+};
+
+export type ListSessionsResponse = ListSessionsResponses[keyof ListSessionsResponses];
+
+export type SearchSessionsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+  };
+  query: {
+    /**
+     * Q
+     *
+     * The words to find.
+     */
+    q: string;
+    /**
+     * Session Ids
+     *
+     * Only these sessions.
+     */
+    session_ids?: Array<string> | null;
+    /**
+     * From
+     *
+     * Only turns from this time on.
+     */
+    from?: string | null;
+    /**
+     * To
+     *
+     * Only turns before this time.
+     */
+    to?: string | null;
+    /**
+     * Role
+     *
+     * Only what the user said, or only what the assistant said.
+     */
+    role?: "user" | "assistant" | null;
+    /**
+     * Limit
+     *
+     * Max hits to return. Values above 100 are trimmed to 100.
+     */
+    limit?: number;
+  };
+  url: "/v1/default/banks/{bank_id}/sessions/search";
+};
+
+export type SearchSessionsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type SearchSessionsError = SearchSessionsErrors[keyof SearchSessionsErrors];
+
+export type SearchSessionsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionSearchResponse;
+};
+
+export type SearchSessionsResponse = SearchSessionsResponses[keyof SearchSessionsResponses];
+
+export type DeleteSessionData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: never;
+  url: "/v1/default/banks/{bank_id}/sessions/{session_id}";
+};
+
+export type DeleteSessionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type DeleteSessionError = DeleteSessionErrors[keyof DeleteSessionErrors];
+
+export type DeleteSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: DeleteResponse;
+};
+
+export type DeleteSessionResponse = DeleteSessionResponses[keyof DeleteSessionResponses];
+
+export type GetSessionData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: never;
+  url: "/v1/default/banks/{bank_id}/sessions/{session_id}";
+};
+
+export type GetSessionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetSessionError = GetSessionErrors[keyof GetSessionErrors];
+
+export type GetSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionDetail;
+};
+
+export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type UpdateSessionData = {
+  body: SessionUpdateRequest;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: never;
+  url: "/v1/default/banks/{bank_id}/sessions/{session_id}";
+};
+
+export type UpdateSessionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type UpdateSessionError = UpdateSessionErrors[keyof UpdateSessionErrors];
+
+export type UpdateSessionResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionSummary;
+};
+
+export type UpdateSessionResponse = UpdateSessionResponses[keyof UpdateSessionResponses];
+
+export type ListSessionTurnsData = {
+  body?: never;
+  headers?: {
+    /**
+     * Authorization
+     */
+    authorization?: string | null;
+  };
+  path: {
+    /**
+     * Bank Id
+     */
+    bank_id: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+  };
+  query?: {
+    /**
+     * From Seq
+     *
+     * The first turn to return.
+     */
+    from_seq?: number;
+    /**
+     * To Seq
+     *
+     * The last turn to return.
+     */
+    to_seq?: number | null;
+    /**
+     * Limit
+     *
+     * Max turns to return. Values above 1000 are trimmed to 1000.
+     */
+    limit?: number;
+  };
+  url: "/v1/default/banks/{bank_id}/sessions/{session_id}/turns";
+};
+
+export type ListSessionTurnsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListSessionTurnsError = ListSessionTurnsErrors[keyof ListSessionTurnsErrors];
+
+export type ListSessionTurnsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionTurnsResponse;
+};
+
+export type ListSessionTurnsResponse = ListSessionTurnsResponses[keyof ListSessionTurnsResponses];
 
 export type GetDocumentHistoryData = {
   body?: never;
