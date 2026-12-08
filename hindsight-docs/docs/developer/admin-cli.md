@@ -175,6 +175,8 @@ hindsight-admin repair-knowledge-bank --all [OPTIONS]
 
 PostgreSQL only. It is idempotent: a second run finds nothing to do.
 
+---
+
 ### reembed
 
 Switch to a different embedding model: re-embed every stored memory and mental model with it, in place, while your servers keep running. PostgreSQL only.

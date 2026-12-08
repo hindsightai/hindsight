@@ -326,3 +326,30 @@ def test_repair_knowledge_bank_command_converts_and_builds_the_banks_indexes(fre
     finally:
         _reset(engine, schema)
         engine.dispose()
+
+
+def test_repair_knowledge_bank_reports_a_failed_schema_and_repairs_the_rest(monkeypatch):
+    """One broken tenant must not leave the schemas after it unrepaired: it is reported, and the run exits 1."""
+    repaired: list[str] = []
+
+    def convert(database_url, config, schema=None, dry_run=False):
+        if schema == "t_broken":
+            raise RuntimeError("extension pgroonga is not available")
+        repaired.append(schema)
+        return migrations.KnowledgeBackendConversion(schema, [], False)
+
+    async def schemas(_base):
+        return ["t_broken", "t_ok"]
+
+    monkeypatch.setattr(migrations, "convert_knowledge_backends", convert)
+    monkeypatch.setattr(cli, "_resolve_schemas", schemas)
+    monkeypatch.setenv("HINDSIGHT_API_DATABASE_URL", "postgresql://unused/db")
+    logging.disable(logging.CRITICAL)
+    try:
+        result = CliRunner().invoke(cli.app, ["repair-knowledge-bank", "--all", "--dry-run"], catch_exceptions=False)
+    finally:
+        logging.disable(logging.NOTSET)
+
+    assert result.exit_code == 1, result.output
+    assert repaired == ["t_ok"]
+    assert "t_broken: FAILED: extension pgroonga is not available" in result.output

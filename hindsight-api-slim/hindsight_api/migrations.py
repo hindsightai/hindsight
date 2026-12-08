@@ -867,19 +867,22 @@ class _PopulatedKbVectorTable:
     current_index_type: str
 
 
-def _kb_vector_tables_on_other_index(
-    conn: Connection, schema_name: str, target_index_type: str
-) -> list[_PopulatedKbVectorTable]:
-    """Knowledge-bank tables with passages whose vector indexes are not ``target_index_type``.
+@dataclass(frozen=True)
+class _KbVectorIndex:
+    table_name: str
+    index_name: str
+    indexdef: str
 
-    The knowledge store builds and rebuilds these indexes itself on first use (knowledge/store.py,
-    ``_reconcile_vector_indexes``), so only populated tables are checked here, at startup: they refuse
-    the switch exactly as the memory tables do. #7108 first let the store rebuild them over stored
-    passages too; that diverged from memory banks, which never convert a populated table.
-    """
+    def is_type(self, index_type: str) -> bool:
+        return f" USING {index_type} " in self.indexdef
+
+
+def _kb_vector_indexes(conn: Connection, schema_name: str) -> list[_KbVectorIndex]:
+    """The knowledge-bank vector indexes (per bank, or ScaNN's one per table): what startup checks and
+    ``convert_knowledge_backends`` repairs, read the same way so the two never disagree."""
     rows = conn.execute(
         text("""
-            SELECT t.relname, pg_get_indexdef(i.oid)
+            SELECT t.relname, i.relname, pg_get_indexdef(i.oid)
             FROM pg_class t
             JOIN pg_namespace n ON n.oid = t.relnamespace
             JOIN pg_index x ON x.indrelid = t.oid
@@ -890,11 +893,24 @@ def _kb_vector_tables_on_other_index(
         """),
         {"schema": schema_name},
     ).fetchall()
+    return [_KbVectorIndex(table_name, index_name, indexdef) for table_name, index_name, indexdef in rows]
+
+
+def _kb_vector_tables_on_other_index(
+    conn: Connection, schema_name: str, target_index_type: str
+) -> list[_PopulatedKbVectorTable]:
+    """Knowledge-bank tables with passages whose vector indexes are not ``target_index_type``.
+
+    The knowledge store builds and rebuilds these indexes itself on first use (knowledge/store.py,
+    ``_reconcile_vector_indexes``), so only populated tables are checked here, at startup: they refuse
+    the switch exactly as the memory tables do. #7108 first let the store rebuild them over stored
+    passages too; that diverged from memory banks, which never convert a populated table.
+    """
     stale: dict[str, str] = {}
-    for table_name, indexdef in rows:
-        if f" USING {target_index_type} " not in indexdef:
-            match = re.search(r" USING (\w+) ", indexdef)
-            stale.setdefault(table_name, match.group(1) if match else "unknown")
+    for index in _kb_vector_indexes(conn, schema_name):
+        if not index.is_type(target_index_type):
+            match = re.search(r" USING (\w+) ", index.indexdef)
+            stale.setdefault(index.table_name, match.group(1) if match else "unknown")
     found = []
     for table_name, current_type in stale.items():
         count = conn.execute(
@@ -1089,7 +1105,7 @@ def ensure_vector_extension(
             }.get(current_index_type, current_index_type)
 
             if all(table.startswith("kb_") for table, _, _ in tables_with_data):
-                raise RuntimeError(_kb_only_refusal("vector index", current_index_type, target_ext, table_list))
+                raise RuntimeError(_kb_only_refusal("vector extension", current_ext_name, target_ext, table_list))
             raise RuntimeError(
                 f"Cannot change vector extension from {current_index_type} to {target_index_type}: "
                 f"the following tables contain data: {table_list}. "
@@ -1403,26 +1419,15 @@ def convert_knowledge_backends(
                 logger.info(f"No knowledge-bank tables in schema '{schema_name}' (migrations not run); skipping")
                 return KnowledgeBackendConversion(schema_name, [], False)
             dropped = []
-            for table_name, index_name, indexdef in conn.execute(
-                text("""
-                    SELECT t.relname, i.relname, pg_get_indexdef(i.oid)
-                    FROM pg_class t
-                    JOIN pg_namespace n ON n.oid = t.relnamespace
-                    JOIN pg_index x ON x.indrelid = t.oid
-                    JOIN pg_class i ON i.oid = x.indexrelid
-                    WHERE n.nspname = :schema
-                      AND t.relname IN ('kb_passages', 'kb_passage_vectors')
-                      AND i.relname LIKE 'idx\\_kb%emb%'
-                """),
-                {"schema": schema_name},
-            ).fetchall():
-                if f" USING {target_index_type} " not in indexdef:
+            for index in _kb_vector_indexes(conn, schema_name):
+                if not index.is_type(target_index_type):
                     if not dry_run:
                         logger.info(
-                            f"Dropping {index_name} on {schema_name}.{table_name}: not a {vector_extension} index"
+                            f"Dropping {index.index_name} on {schema_name}.{index.table_name}: "
+                            f"not a {vector_extension} index"
                         )
-                        conn.execute(text(f'DROP INDEX IF EXISTS "{schema_name}"."{index_name}"'))
-                    dropped.append(index_name)
+                        conn.execute(text(f'DROP INDEX IF EXISTS "{schema_name}"."{index.index_name}"'))
+                    dropped.append(index.index_name)
 
             column_type = conn.execute(
                 text("""

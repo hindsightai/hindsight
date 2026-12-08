@@ -1948,15 +1948,30 @@ def repair_knowledge_bank(
     dropped_verb = "would be dropped" if dry_run else "dropped"
     converted = "would be converted" if dry_run else "converted"
     typer.echo(f"Backends: vector={config.vector_extension}, text search={config.text_search_extension}")
+    failed_schemas: list[str] = []
     for target_schema in schemas:
-        result = convert_knowledge_backends(resolved_url, config, schema=target_schema, dry_run=dry_run)
-        if not dry_run:
-            asyncio.run(_build_knowledge_vector_indexes(resolved_url, target_schema))
+        # Per schema, as repair-bank does: one broken tenant (a missing extension, a failed index
+        # build) must not leave every schema after it unrepaired, and so unable to start.
+        try:
+            result = convert_knowledge_backends(resolved_url, config, schema=target_schema, dry_run=dry_run)
+            if not dry_run:
+                asyncio.run(_build_knowledge_vector_indexes(resolved_url, target_schema))
+        except Exception as e:
+            typer.echo(f"  {target_schema}: FAILED: {e}", err=True)
+            failed_schemas.append(target_schema)
+            continue
         text_search = converted if result.text_search_converted else "already matching"
         typer.echo(
             f"  {result.schema}: {len(result.dropped_vector_indexes)} vector index(es) {dropped_verb}, "
             f"text search {text_search}"
         )
+    if failed_schemas:
+        typer.echo(
+            f"Failed on {len(failed_schemas)} schema(s): {', '.join(failed_schemas)}. "
+            "Re-run once the cause is cleared.",
+            err=True,
+        )
+        raise typer.Exit(1)
     if not dry_run:
         typer.echo("Done. Knowledge-bank vector indexes are built; start the server.")
 

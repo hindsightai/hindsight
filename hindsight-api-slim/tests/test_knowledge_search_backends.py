@@ -165,7 +165,8 @@ async def test_vector_reconcile_builds_a_missing_bank_index(monkeypatch, no_queu
     """A bank whose index is gone (`hindsight-admin repair-knowledge-bank` dropped it, #7264) gets it back."""
     statements = await _reconcile(monkeypatch, "pgvector", _IndexConn({}))
     assert statements == [
-        f"CREATE INDEX IF NOT EXISTS {_B1} ON public.kb_passages USING hnsw (embedding vector_cosine_ops) WHERE bank_id = 'b1'"
+        f"CREATE INDEX IF NOT EXISTS {_B1} ON public.kb_passages "
+        "USING hnsw (embedding vector_cosine_ops) WHERE bank_id = 'b1'"
     ]
 
 
