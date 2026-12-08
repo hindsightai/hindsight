@@ -813,6 +813,11 @@ async def test_http_routes(api_client):
     )
     assert r.status_code == 200 and r.json() == {"notes": [], "checking": False}
     assert (await api_client.get(f"/v1/default/banks/{bank}/sessions")).json()["total"] == 1
+    # Kept by when they were last active, like the documents list's window.
+    sessions = f"/v1/default/banks/{bank}/sessions"
+    assert (await api_client.get(sessions, params={"start_date": "2999-01-01T00:00:00Z"})).json()["total"] == 0
+    assert (await api_client.get(sessions, params={"end_date": "2999-01-01T00:00:00Z"})).json()["total"] == 1
+    assert (await api_client.get(sessions, params={"start_date": "not a date"})).status_code == 400
     detail = (await api_client.get(f"/v1/default/banks/{bank}/sessions/s1")).json()
     assert detail["metadata"] == {"harness": "cli"} and detail["message_count"] == 1
     assert (detail["notes"], detail["checks"], detail["files"], detail["unsaved_turns"]) == ([], {}, [], 1)
@@ -1624,3 +1629,13 @@ async def test_a_turn_keeps_the_time_the_client_says_it_was_said(memory, request
     first, future, plain = page.items
     assert abs((first.at - said).total_seconds()) < 0.001
     assert future.at < later and abs((future.at - plain.at).total_seconds()) < 5
+
+
+async def test_a_turn_is_open_until_its_turn_end(memory, request_context):
+    bank, s = _bank(), memory.sessions
+    await s.append(bank, "s1", _req({"id": "1", "role": "user", "text": "fix it"}), request_context=request_context)
+    assert (await s.get(bank, "s1", request_context=request_context)).turn_open
+    await s.append(bank, "s1", _req({"kind": "turn_end"}), request_context=request_context)
+    assert not (await s.get(bank, "s1", request_context=request_context)).turn_open
+    await s.append(bank, "s1", _req({"id": "2", "role": "user", "text": "and this"}), request_context=request_context)
+    assert (await s.get(bank, "s1", request_context=request_context)).turn_open

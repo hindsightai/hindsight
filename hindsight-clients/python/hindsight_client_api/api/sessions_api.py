@@ -1306,6 +1306,8 @@ class SessionsApi:
         q: Annotated[Optional[StrictStr], Field(description="Case-insensitive match on the session id; a note number (\"#123\" or \"123\") also finds the session that got that note")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=0)]], Field(description="Max sessions to return. Values above 500 are trimmed to 500.")] = None,
         offset: Optional[Annotated[int, Field(strict=True, ge=0)]] = None,
+        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active from this ISO datetime (inclusive)")] = None,
+        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active before this ISO datetime")] = None,
         authorization: Optional[StrictStr] = None,
         _request_timeout: Union[
             None,
@@ -1332,6 +1334,10 @@ class SessionsApi:
         :type limit: int
         :param offset:
         :type offset: int
+        :param start_date: Keep the sessions last active from this ISO datetime (inclusive)
+        :type start_date: str
+        :param end_date: Keep the sessions last active before this ISO datetime
+        :type end_date: str
         :param authorization:
         :type authorization: str
         :param _request_timeout: timeout setting for this request. If one
@@ -1361,6 +1367,8 @@ class SessionsApi:
             q=q,
             limit=limit,
             offset=offset,
+            start_date=start_date,
+            end_date=end_date,
             authorization=authorization,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -1390,6 +1398,8 @@ class SessionsApi:
         q: Annotated[Optional[StrictStr], Field(description="Case-insensitive match on the session id; a note number (\"#123\" or \"123\") also finds the session that got that note")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=0)]], Field(description="Max sessions to return. Values above 500 are trimmed to 500.")] = None,
         offset: Optional[Annotated[int, Field(strict=True, ge=0)]] = None,
+        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active from this ISO datetime (inclusive)")] = None,
+        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active before this ISO datetime")] = None,
         authorization: Optional[StrictStr] = None,
         _request_timeout: Union[
             None,
@@ -1416,6 +1426,10 @@ class SessionsApi:
         :type limit: int
         :param offset:
         :type offset: int
+        :param start_date: Keep the sessions last active from this ISO datetime (inclusive)
+        :type start_date: str
+        :param end_date: Keep the sessions last active before this ISO datetime
+        :type end_date: str
         :param authorization:
         :type authorization: str
         :param _request_timeout: timeout setting for this request. If one
@@ -1445,6 +1459,8 @@ class SessionsApi:
             q=q,
             limit=limit,
             offset=offset,
+            start_date=start_date,
+            end_date=end_date,
             authorization=authorization,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -1474,6 +1490,8 @@ class SessionsApi:
         q: Annotated[Optional[StrictStr], Field(description="Case-insensitive match on the session id; a note number (\"#123\" or \"123\") also finds the session that got that note")] = None,
         limit: Annotated[Optional[Annotated[int, Field(strict=True, ge=0)]], Field(description="Max sessions to return. Values above 500 are trimmed to 500.")] = None,
         offset: Optional[Annotated[int, Field(strict=True, ge=0)]] = None,
+        start_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active from this ISO datetime (inclusive)")] = None,
+        end_date: Annotated[Optional[StrictStr], Field(description="Keep the sessions last active before this ISO datetime")] = None,
         authorization: Optional[StrictStr] = None,
         _request_timeout: Union[
             None,
@@ -1500,6 +1518,10 @@ class SessionsApi:
         :type limit: int
         :param offset:
         :type offset: int
+        :param start_date: Keep the sessions last active from this ISO datetime (inclusive)
+        :type start_date: str
+        :param end_date: Keep the sessions last active before this ISO datetime
+        :type end_date: str
         :param authorization:
         :type authorization: str
         :param _request_timeout: timeout setting for this request. If one
@@ -1529,6 +1551,8 @@ class SessionsApi:
             q=q,
             limit=limit,
             offset=offset,
+            start_date=start_date,
+            end_date=end_date,
             authorization=authorization,
             _request_auth=_request_auth,
             _content_type=_content_type,
@@ -1553,6 +1577,8 @@ class SessionsApi:
         q,
         limit,
         offset,
+        start_date,
+        end_date,
         authorization,
         _request_auth,
         _content_type,
@@ -1589,6 +1615,14 @@ class SessionsApi:
         if offset is not None:
             
             _query_params.append(('offset', offset))
+            
+        if start_date is not None:
+            
+            _query_params.append(('start_date', start_date))
+            
+        if end_date is not None:
+            
+            _query_params.append(('end_date', end_date))
             
         # process the header parameters
         if authorization is not None:

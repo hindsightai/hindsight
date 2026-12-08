@@ -7881,11 +7881,21 @@ def _register_routes(app: FastAPI):
             int, Query(ge=0, description="Max sessions to return. Values above 500 are trimmed to 500."), trim_to(500)
         ] = 50,
         offset: int = Query(default=0, ge=0),
+        start_date: str | None = Query(
+            None, description="Keep the sessions last active from this ISO datetime (inclusive)"
+        ),
+        end_date: str | None = Query(None, description="Keep the sessions last active before this ISO datetime"),
         request_context: RequestContext = Depends(get_request_context),
     ):
         try:
             return await app.state.memory.sessions.list(
-                bank_id, limit=limit, offset=offset, q=q, request_context=request_context
+                bank_id,
+                limit=limit,
+                offset=offset,
+                q=q,
+                start=_parse_iso_datetime(start_date, "start_date"),
+                end=_parse_iso_datetime(end_date, "end_date"),
+                request_context=request_context,
             )
         except OperationValidationError as e:
             raise HTTPException(status_code=e.status_code, detail=e.reason)

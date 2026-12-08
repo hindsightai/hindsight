@@ -593,6 +593,8 @@ type ApiListSessionsRequest struct {
 	q *string
 	limit *int32
 	offset *int32
+	startDate *string
+	endDate *string
 	authorization *string
 }
 
@@ -610,6 +612,18 @@ func (r ApiListSessionsRequest) Limit(limit int32) ApiListSessionsRequest {
 
 func (r ApiListSessionsRequest) Offset(offset int32) ApiListSessionsRequest {
 	r.offset = &offset
+	return r
+}
+
+// Keep the sessions last active from this ISO datetime (inclusive)
+func (r ApiListSessionsRequest) StartDate(startDate string) ApiListSessionsRequest {
+	r.startDate = &startDate
+	return r
+}
+
+// Keep the sessions last active before this ISO datetime
+func (r ApiListSessionsRequest) EndDate(endDate string) ApiListSessionsRequest {
+	r.endDate = &endDate
 	return r
 }
 
@@ -675,6 +689,12 @@ func (a *SessionsAPIService) ListSessionsExecute(r ApiListSessionsRequest) (*Ses
 	} else {
 		var defaultValue int32 = 0
 		r.offset = &defaultValue
+	}
+	if r.startDate != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "start_date", r.startDate, "form", "")
+	}
+	if r.endDate != nil {
+		parameterAddToHeaderOrQuery(localVarQueryParams, "end_date", r.endDate, "form", "")
 	}
 	// to determine the Content-Type header
 	localVarHTTPContentTypes := []string{}

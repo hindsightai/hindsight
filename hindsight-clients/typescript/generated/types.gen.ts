@@ -8574,6 +8574,12 @@ export type SessionDetail = {
    */
   request?: string;
   /**
+   * Turn Open
+   *
+   * The agent is mid-turn: messages came after the last turn end. A client that stopped mid-turn (crashed) leaves it open; read it with `last_event_at`.
+   */
+  turn_open?: boolean;
+  /**
    * Files
    *
    * The files the work changed so far.
@@ -13743,6 +13749,18 @@ export type ListSessionsData = {
      * Offset
      */
     offset?: number;
+    /**
+     * Start Date
+     *
+     * Keep the sessions last active from this ISO datetime (inclusive)
+     */
+    start_date?: string | null;
+    /**
+     * End Date
+     *
+     * Keep the sessions last active before this ISO datetime
+     */
+    end_date?: string | null;
   };
   url: "/v1/default/banks/{bank_id}/sessions";
 };

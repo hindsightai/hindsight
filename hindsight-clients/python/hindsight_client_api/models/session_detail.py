@@ -50,13 +50,14 @@ class SessionDetail(BaseModel):
     last_event_at: Optional[datetime] = None
     metadata: Optional[Dict[str, Any]] = None
     request: Optional[StrictStr] = Field(default='', description="The user's latest request, as the watcher reads it.")
+    turn_open: Optional[StrictBool] = Field(default=False, description="The agent is mid-turn: messages came after the last turn end. A client that stopped mid-turn (crashed) leaves it open; read it with `last_event_at`.")
     files: Optional[List[FileChange]] = Field(default=None, description="The files the work changed so far.")
     checks: Optional[Dict[str, StrictInt]] = Field(default=None, description="How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the decision model held the note back), `repeat`, `error`, and `skipped: <why>`.")
     notes: List[NoteLog] = Field(description="Oldest first.")
     recent_checks: List[CheckRecord] = Field(description="The latest checks, oldest first.")
     turns_since_save: StrictInt = Field(description="Turns ended since the last save.")
     save_every_turns: StrictInt = Field(description="The save comes once this many turns have ended (with `document`).")
-    __properties: ClassVar[List[str]] = ["session_id", "document_id", "document", "thoughts", "drop_saved_turns", "index_tool_output", "message_count", "check_count", "note_count", "credit_count", "dismissed_count", "turn_count", "saved_turns", "unsaved_turns", "acked_note", "checking", "created_at", "last_event_at", "metadata", "request", "files", "checks", "notes", "recent_checks", "turns_since_save", "save_every_turns"]
+    __properties: ClassVar[List[str]] = ["session_id", "document_id", "document", "thoughts", "drop_saved_turns", "index_tool_output", "message_count", "check_count", "note_count", "credit_count", "dismissed_count", "turn_count", "saved_turns", "unsaved_turns", "acked_note", "checking", "created_at", "last_event_at", "metadata", "request", "turn_open", "files", "checks", "notes", "recent_checks", "turns_since_save", "save_every_turns"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -155,6 +156,7 @@ class SessionDetail(BaseModel):
             "last_event_at": obj.get("last_event_at"),
             "metadata": obj.get("metadata"),
             "request": obj.get("request") if obj.get("request") is not None else '',
+            "turn_open": obj.get("turn_open") if obj.get("turn_open") is not None else False,
             "files": [FileChange.from_dict(_item) for _item in obj["files"]] if obj.get("files") is not None else None,
             "checks": obj.get("checks"),
             "notes": [NoteLog.from_dict(_item) for _item in obj["notes"]] if obj.get("notes") is not None else None,

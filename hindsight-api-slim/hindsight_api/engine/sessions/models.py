@@ -326,6 +326,11 @@ class SessionDetail(SessionSummary):
     """One session: its summary, what the agent is working on, and every note with the agent's verdict."""
 
     request: str = Field(default="", description="The user's latest request, as the watcher reads it.")
+    turn_open: bool = Field(
+        default=False,
+        description="The agent is mid-turn: messages came after the last turn end. A client that stopped "
+        "mid-turn (crashed) leaves it open; read it with `last_event_at`.",
+    )
     files: list[FileChange] = Field(default_factory=list, description="The files the work changed so far.")
     checks: dict[str, int] = Field(
         default_factory=dict,

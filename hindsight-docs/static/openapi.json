@@ -6727,6 +6727,42 @@
             }
           },
           {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the sessions last active from this ISO datetime (inclusive)",
+              "title": "Start Date"
+            },
+            "description": "Keep the sessions last active from this ISO datetime (inclusive)"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the sessions last active before this ISO datetime",
+              "title": "End Date"
+            },
+            "description": "Keep the sessions last active before this ISO datetime"
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -25859,6 +25895,12 @@
             "title": "Request",
             "description": "The user's latest request, as the watcher reads it.",
             "default": ""
+          },
+          "turn_open": {
+            "type": "boolean",
+            "title": "Turn Open",
+            "description": "The agent is mid-turn: messages came after the last turn end. A client that stopped mid-turn (crashed) leaves it open; read it with `last_event_at`.",
+            "default": false
           },
           "files": {
             "items": {

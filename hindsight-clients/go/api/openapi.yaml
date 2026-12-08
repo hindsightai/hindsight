@@ -4656,6 +4656,24 @@ paths:
           title: Offset
           type: integer
         style: form
+      - description: Keep the sessions last active from this ISO datetime (inclusive)
+        explode: true
+        in: query
+        name: start_date
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: form
+      - description: Keep the sessions last active before this ISO datetime
+        explode: true
+        in: query
+        name: end_date
+        required: false
+        schema:
+          nullable: true
+          type: string
+        style: form
       - explode: false
         in: header
         name: authorization
@@ -18155,6 +18173,7 @@ components:
         turns_since_save: 6
         save_every_turns: 8
         index_tool_output: true
+        turn_open: false
         recent_checks:
         - at: 2000-01-23T04:56:07.000+00:00
           ms: 9
@@ -18275,6 +18294,13 @@ components:
           description: "The user's latest request, as the watcher reads it."
           title: Request
           type: string
+        turn_open:
+          default: false
+          description: "The agent is mid-turn: messages came after the last turn end.\
+            \ A client that stopped mid-turn (crashed) leaves it open; read it with\
+            \ `last_event_at`."
+          title: Turn Open
+          type: boolean
         files:
           description: The files the work changed so far.
           items:

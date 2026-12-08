@@ -55,6 +55,8 @@ type SessionDetail struct {
 	Metadata map[string]interface{} `json:"metadata,omitempty"`
 	// The user's latest request, as the watcher reads it.
 	Request *string `json:"request,omitempty"`
+	// The agent is mid-turn: messages came after the last turn end. A client that stopped mid-turn (crashed) leaves it open; read it with `last_event_at`.
+	TurnOpen *bool `json:"turn_open,omitempty"`
 	// The files the work changed so far.
 	Files []FileChange `json:"files,omitempty"`
 	// How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the decision model held the note back), `repeat`, `error`, and `skipped: <why>`.
@@ -96,6 +98,8 @@ func NewSessionDetail(sessionId string, documentId string, document bool, though
 	this.CreatedAt = createdAt
 	var request string = ""
 	this.Request = &request
+	var turnOpen bool = false
+	this.TurnOpen = &turnOpen
 	this.Notes = notes
 	this.RecentChecks = recentChecks
 	this.TurnsSinceSave = turnsSinceSave
@@ -110,6 +114,8 @@ func NewSessionDetailWithDefaults() *SessionDetail {
 	this := SessionDetail{}
 	var request string = ""
 	this.Request = &request
+	var turnOpen bool = false
+	this.TurnOpen = &turnOpen
 	return &this
 }
 
@@ -627,6 +633,38 @@ func (o *SessionDetail) SetRequest(v string) {
 	o.Request = &v
 }
 
+// GetTurnOpen returns the TurnOpen field value if set, zero value otherwise.
+func (o *SessionDetail) GetTurnOpen() bool {
+	if o == nil || IsNil(o.TurnOpen) {
+		var ret bool
+		return ret
+	}
+	return *o.TurnOpen
+}
+
+// GetTurnOpenOk returns a tuple with the TurnOpen field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *SessionDetail) GetTurnOpenOk() (*bool, bool) {
+	if o == nil || IsNil(o.TurnOpen) {
+		return nil, false
+	}
+	return o.TurnOpen, true
+}
+
+// HasTurnOpen returns a boolean if a field has been set.
+func (o *SessionDetail) HasTurnOpen() bool {
+	if o != nil && !IsNil(o.TurnOpen) {
+		return true
+	}
+
+	return false
+}
+
+// SetTurnOpen gets a reference to the given bool and assigns it to the TurnOpen field.
+func (o *SessionDetail) SetTurnOpen(v bool) {
+	o.TurnOpen = &v
+}
+
 // GetFiles returns the Files field value if set, zero value otherwise.
 func (o *SessionDetail) GetFiles() []FileChange {
 	if o == nil || IsNil(o.Files) {
@@ -822,6 +860,9 @@ func (o SessionDetail) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Request) {
 		toSerialize["request"] = o.Request
+	}
+	if !IsNil(o.TurnOpen) {
+		toSerialize["turn_open"] = o.TurnOpen
 	}
 	if !IsNil(o.Files) {
 		toSerialize["files"] = o.Files

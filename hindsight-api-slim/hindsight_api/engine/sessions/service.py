@@ -1377,8 +1377,10 @@ class SessionService:
                 f"""
                 SELECT {self._summary_columns(conn)}, {_json_text(conn, "watch_state", "goal")} AS goal,
                        {_json_part(conn, "watch_state", "files")} AS files, checks, notes,
-                       recent_checks, turns_since_save
-                FROM {fq_table("sessions")} WHERE bank_id = $1 AND session_id = $2
+                       recent_checks, turns_since_save, last_turn_end,
+                       (SELECT {_json_text(conn, "t.data", "id")} FROM {fq_table("session_turns")} t
+                        WHERE t.bank_id = $1 AND t.session_id = $2 AND t.seq = s.last_seq) AS last_id
+                FROM {fq_table("sessions")} s WHERE bank_id = $1 AND session_id = $2
                 """,
                 bank_id,
                 session_id,
@@ -1394,6 +1396,9 @@ class SessionService:
                 recent_checks=[CheckRecord.model_validate(c) for c in (conn.parse_json(r["recent_checks"]) or [])],
                 turns_since_save=int(r["turns_since_save"]),
                 save_every_turns=get_config().session_save_every_turns,
+                # A turn end is named after the last message it ends: a newer last message is a turn
+                # still going. A dropped last turn (drop_saved_turns) was saved, so it had ended.
+                turn_open=r["last_id"] is not None and r["last_id"] != r["last_turn_end"],
             )
 
     async def _require(self, bank_id: str, session_id: str) -> None:
