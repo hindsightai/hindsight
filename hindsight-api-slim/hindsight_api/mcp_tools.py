@@ -32,6 +32,7 @@ from hindsight_api.engine.response_models import (
     VALID_RECALL_FACT_TYPES,
     Budget,
     MinScores,
+    RecallResult,
     RerankOptions,
     TemporalWindow,
 )
@@ -1361,6 +1362,32 @@ def _register_sync_retain(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsCo
                 return {"status": "error", "message": str(e)}
 
 
+def _recall_response(result: RecallResult) -> dict[str, Any]:
+    """Recall as the agent receives it, with each distinct ``context`` sent once.
+
+    MCP recall deliberately has a different shape from HTTP recall. The MCP response
+    lands whole in an agent's context window, so it is shaped to use few tokens. The
+    HTTP response is read by programs through generated SDKs, so it keeps a plain,
+    typed JSON shape with ``context`` on every result.
+
+    Facts from one document share its context, often a long header, and repeating it
+    on every fact made the response many times larger than its fact text (#5469). Each
+    distinct string goes once into ``contexts``; a fact names its own by ``context_ref``.
+    Only identical strings are merged, and the text is never changed.
+    """
+    data = result.model_dump(mode="json")
+    contexts: dict[str, str] = {}
+    refs: dict[str, str] = {}
+    for fact in [*data["results"], *(data.get("source_facts") or {}).values()]:
+        context = fact.pop("context", None)
+        if context:
+            ref = refs.setdefault(context, f"c{len(refs) + 1}")
+            contexts[ref] = context
+            fact["context_ref"] = ref
+    data["contexts"] = contexts
+    return data
+
+
 def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig) -> None:
     """Register the recall tool."""
     description = config.recall_description or DEFAULT_MCP_RECALL_DESCRIPTION
@@ -1394,7 +1421,8 @@ def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig)
                 query: Natural language search query (e.g., "user's food preferences", "what projects is user working on")
                 max_tokens: Token budget for the facts' text (default: 4096). Only each result's
                     'text' counts; the id, tags, scores and dates sent with every result do not,
-                    so the response is several times larger than this.
+                    so the response is several times larger than this. Each distinct 'context' is
+                    sent once, in the top-level 'contexts' map; a result names its own by 'context_ref'.
                 budget: Search budget - 'low', 'mid', or 'high' (default: 'high'). Higher budgets search more thoroughly.
                 types: Fact types to include (e.g., ['world', 'experience']). Default: all types.
                 prefer_observations: When recalling raw facts together with 'observation', drop any raw fact
@@ -1493,7 +1521,7 @@ def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig)
                 # Compact, as FastMCP already sends the session-bank copy's dict. This
                 # used indent=2, which was about a fifth of a recall response that
                 # lands whole in the calling agent's context.
-                return recall_result.model_dump_json()
+                return json.dumps(_recall_response(recall_result), separators=(",", ":"))
             except OperationValidationError as e:
                 logger.warning(f"Recall rejected: {e}")
                 return json.dumps({"error": str(e), "results": []})
@@ -1531,7 +1559,8 @@ def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig)
                 query: Natural language search query (e.g., "user's food preferences", "what projects is user working on")
                 max_tokens: Token budget for the facts' text (default: 4096). Only each result's
                     'text' counts; the id, tags, scores and dates sent with every result do not,
-                    so the response is several times larger than this.
+                    so the response is several times larger than this. Each distinct 'context' is
+                    sent once, in the top-level 'contexts' map; a result names its own by 'context_ref'.
                 budget: Search budget - 'low', 'mid', or 'high' (default: 'high'). Higher budgets search more thoroughly.
                 types: Fact types to include (e.g., ['world', 'experience']). Default: all types.
                 prefer_observations: When recalling raw facts together with 'observation', drop any raw fact
@@ -1626,7 +1655,7 @@ def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig)
 
                 recall_result = await memory.recall_async(**recall_kwargs)
 
-                return recall_result.model_dump()
+                return _recall_response(recall_result)
             except OperationValidationError as e:
                 logger.warning(f"Recall rejected: {e}")
                 return {"error": str(e), "results": []}
