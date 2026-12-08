@@ -137,7 +137,6 @@ export type FlowKey =
   | "notChecked"
   | "silent"
   | "failed"
-  | "spoke"
   | "repeat"
   | "dropped"
   | "sent"
@@ -157,7 +156,6 @@ const TONE: Record<FlowKey, FlowTone> = {
   notChecked: "quiet",
   silent: "quiet",
   failed: "bad",
-  spoke: "flow",
   repeat: "quiet",
   dropped: "warn",
   sent: "flow",
@@ -178,20 +176,21 @@ const TONE: Record<FlowKey, FlowTone> = {
 export function sessionFlow(c: PipelineCounts) {
   const pos = (n: number) => Math.max(0, Number.isFinite(n) ? n : 0);
   const moments = c.checked + c.skippedTotal + c.notChecked;
-  const spoke = c.sent + c.repeat + c.dropped;
   // The order is the drawing order (the chart keeps it): within each column the node that
   // carries the flow onward comes first, so no band crosses another.
   const edges: Array<[FlowKey, FlowKey, number]> = [
     ["messages", "checked", moments],
     ["messages", "notMoment", c.messages - moments],
-    ["checked", "spoke", spoke],
+    // A check that found something sends it, unless the same words went out before: reflect itself
+    // stays silent when a note would not be worth it. ("Held back" is from sessions checked before
+    // 2026-12-08, when a second decision call read the written note.)
+    ["checked", "sent", c.sent],
     ["checked", "silent", c.silent],
+    ["checked", "repeat", c.repeat],
+    ["checked", "dropped", c.dropped],
     ["checked", "skipped", c.skippedTotal],
     ["checked", "failed", c.errors],
     ["checked", "notChecked", c.notChecked],
-    ["spoke", "sent", c.sent],
-    ["spoke", "repeat", c.repeat],
-    ["spoke", "dropped", c.dropped],
     ["sent", "used", c.used],
     ["sent", "notNeeded", c.notNeeded],
     ["sent", "wrong", c.wrong],
@@ -209,18 +208,17 @@ const FLOW_COLUMN: Record<FlowKey, number> = {
   messages: 0,
   checked: 1,
   notMoment: 1,
-  spoke: 2,
+  sent: 2,
   silent: 2,
+  repeat: 2,
+  dropped: 2,
   skipped: 2,
   failed: 2,
   notChecked: 2,
-  sent: 3,
-  repeat: 3,
-  dropped: 3,
-  used: 4,
-  notNeeded: 4,
-  wrong: 4,
-  noAnswer: 4,
+  used: 3,
+  notNeeded: 3,
+  wrong: 3,
+  noAnswer: 3,
 };
 
 /** How many stages the fullest column holds: the chart's height grows with it. */
@@ -362,13 +360,12 @@ export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment
 
 // The stages one check goes through, in order, with the main path's name for each. A check
 // either takes the main path through a stage or leaves the workflow there by one of its exits.
-export const CYCLE_STAGES = ["seen", "checked", "spoke", "sent", "verdict"] as const;
+export const CYCLE_STAGES = ["seen", "checked", "sent", "verdict"] as const;
 export type CycleStage = (typeof CYCLE_STAGES)[number];
 export const STAGE_EXITS: Record<CycleStage, FlowKey[]> = {
   seen: [],
   checked: ["skipped", "notChecked", "failed"],
-  spoke: ["silent"],
-  sent: ["repeat", "dropped"],
+  sent: ["silent", "repeat"],
   verdict: ["notNeeded", "wrong", "noAnswer"],
 };
 export type StopTone = "done" | "muted" | "warn" | "bad" | "good";
@@ -383,7 +380,7 @@ export function cycleOf(
   if (head === "notChecked") return stop("checked", "notChecked", "muted");
   if (head === "skipped") return stop("checked", "skipped", "muted");
   if (head === "error") return stop("checked", "failed", "bad");
-  if (head === "silent") return stop("spoke", "silent", "muted");
+  if (head === "silent") return stop("sent", "silent", "muted");
   if (head === "repeat" || head === "dropped") return stop("sent", head, "warn");
   const verdict = note?.feedback?.verdict;
   if (verdict === "used") return stop("verdict", null, "good");
@@ -414,14 +411,14 @@ export function workflowTotals(c: PipelineCounts): Array<{
       ],
     },
     {
-      stage: "spoke",
-      count: pos(c.sent + c.repeat + c.dropped),
-      exits: [exit("silent", c.silent)],
-    },
-    {
       stage: "sent",
       count: pos(c.sent),
-      exits: [exit("repeat", c.repeat), exit("dropped", c.dropped)],
+      // "Held back" only where a session has some, from before 2026-12-08 (see sessionFlow).
+      exits: [
+        exit("silent", c.silent),
+        exit("repeat", c.repeat),
+        ...(c.dropped > 0 ? [exit("dropped", c.dropped)] : []),
+      ],
     },
     {
       stage: "verdict",

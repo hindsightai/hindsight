@@ -776,7 +776,6 @@ function Pipeline({
     notChecked: t("flowHint.notChecked"),
     silent: t("flowHint.silent"),
     failed: t("flowHint.failed"),
-    spoke: t("flowHint.spoke"),
     repeat: t("flowHint.repeat"),
     dropped: t("flowHint.dropped"),
     sent: t("flowHint.sent"),
@@ -990,7 +989,6 @@ function FlowLink({
 // Which kept check records a stage of the chart holds.
 const NODE_RECORDS: Partial<Record<FlowKey, (outcome: string) => boolean>> = {
   checked: () => true,
-  spoke: (o) => o === "note" || o === "repeat" || o === "dropped",
   silent: (o) => o === "silent",
   failed: (o) => o === "error",
   skipped: (o) => o.startsWith("skipped"),
