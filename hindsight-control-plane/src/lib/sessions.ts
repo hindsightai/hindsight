@@ -392,6 +392,49 @@ export function cycleOf(
   return stop("verdict", "noAnswer", "muted");
 }
 
+/** The whole session on the same workflow one check goes through: how many moments got through
+ *  each stage, and how many left it by each way out. */
+export function workflowTotals(c: PipelineCounts): Array<{
+  stage: CycleStage;
+  count: number;
+  exits: Array<{ key: FlowKey; count: number }>;
+}> {
+  const pos = (n: number) => Math.max(0, Number.isFinite(n) ? n : 0);
+  const moments = c.checked + c.skippedTotal + c.notChecked;
+  const exit = (key: FlowKey, count: number) => ({ key, count: pos(count) });
+  return [
+    { stage: "seen", count: pos(moments), exits: [] },
+    {
+      stage: "checked",
+      count: pos(moments - c.skippedTotal - c.notChecked - c.errors),
+      exits: [
+        exit("skipped", c.skippedTotal),
+        exit("notChecked", c.notChecked),
+        exit("failed", c.errors),
+      ],
+    },
+    {
+      stage: "spoke",
+      count: pos(c.sent + c.repeat + c.dropped),
+      exits: [exit("silent", c.silent)],
+    },
+    {
+      stage: "sent",
+      count: pos(c.sent),
+      exits: [exit("repeat", c.repeat), exit("dropped", c.dropped)],
+    },
+    {
+      stage: "verdict",
+      count: pos(c.used),
+      exits: [
+        exit("notNeeded", c.notNeeded),
+        exit("wrong", c.wrong),
+        exit("noAnswer", c.sent - c.used - c.notNeeded - c.wrong),
+      ],
+    },
+  ];
+}
+
 /** A tool call's arguments as an object when they are JSON, else the text as sent. */
 export function toolArgs(raw: string | object): Record<string, unknown> | string {
   if (typeof raw !== "string") return raw as Record<string, unknown>;

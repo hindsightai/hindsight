@@ -2973,7 +2973,6 @@
     "timeline": "时间线",
     "timelineEmpty": "暂无内容",
     "loadOlder": "加载更早",
-    "checkOutcomes": "检查结果",
     "pipelineTitle": "Hindsight 如何跟进这个会话",
     "stageSkipped": "跳过 {count} 次，原因",
     "nextSave": "{count, plural, =0 {本轮结束时下次保存。} other {再过 # 轮下次保存。}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "决策模型",
     "gatePassed": "发送概率 {p} ≥ {bar}：已发送",
     "gateFailed": "发送概率 {p} < {bar}：被拦下",
-    "outcomeMeaning": {
-      "note": "记忆有新内容：写了一个想法。",
-      "silent": "记忆没有可补充的。",
-      "repeat": "同样的想法已发送过：跳过。",
-      "dropped": "被拦下：决策模型拒绝，或含有机密。",
-      "skipped": "已接收但未检查：显示原因。",
-      "error": "检查失败。",
-      "notChecked": "在检查前被搁置：显示原因。"
-    },
     "stepKind": {
       "decision_pick": "决策模型：选出要保留的记忆",
       "decision_prune": "决策模型：去掉不相关的记忆",

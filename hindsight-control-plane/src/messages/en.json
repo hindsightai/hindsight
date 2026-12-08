@@ -2973,7 +2973,6 @@
     "timeline": "Timeline",
     "timelineEmpty": "Nothing here yet",
     "loadOlder": "Load older",
-    "checkOutcomes": "How checks ended",
     "pipelineTitle": "How Hindsight followed this session",
     "stageSkipped": "{count} skipped, why",
     "nextSave": "{count, plural, =0 {Next save at the end of this turn.} one {Next save after # more turn.} other {Next save after # more turns.}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "The decision model",
     "gatePassed": "P(send) {p} ≥ {bar}: sent",
     "gateFailed": "P(send) {p} < {bar}: held back",
-    "outcomeMeaning": {
-      "note": "Memory had something new: a thought was written.",
-      "silent": "Memory had nothing to add.",
-      "repeat": "The same thought was already sent: skipped.",
-      "dropped": "Held back: the decision model said no, or it held a secret.",
-      "skipped": "Taken, but not checked: the reason is shown.",
-      "error": "The check failed.",
-      "notChecked": "Set aside before any check: the reason is shown."
-    },
     "stepKind": {
       "decision_pick": "Decision model: picked the memories to keep",
       "decision_prune": "Decision model: dropped memories that don't fit",

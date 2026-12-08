@@ -39,6 +39,7 @@ import {
   sessionFlow,
   checkSummary,
   cycleOf,
+  workflowTotals,
   CYCLE_STAGES,
   STAGE_EXITS,
   type CycleStage,
@@ -67,7 +68,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useRouter } from "next/navigation";
 import { bankRoute } from "@/lib/bank-url";
 import { cn } from "@/lib/utils";
@@ -128,15 +128,6 @@ function outcomeHead(outcome: string): Outcome | null {
   // "not checked: <why>": a moment set aside before any check.
   if (head === "not checked") return "notChecked";
   return OUTCOMES.has(head) ? (head as Outcome) : null;
-}
-
-/** A check outcome as the server counts it; "skipped: host busy" keeps its reason. */
-function outcomeLabel(t: Translate, outcome: string) {
-  const head = outcomeHead(outcome);
-  if (!head) return outcome;
-  const colon = outcome.indexOf(":");
-  const reason = colon === -1 ? "" : outcome.slice(colon + 1).trim();
-  return reason ? `${t(`outcome.${head}`)}: ${reason}` : t(`outcome.${head}`);
 }
 
 function stepLabel(t: Translate, kind: string, detail: string) {
@@ -369,7 +360,6 @@ export function SessionDetail({
 
   const harness = sessionHarness(session);
   const harnessLabel = resolveHarnessLogo(harness)?.label;
-  const checks = Object.entries(session.checks).sort((a, b) => b[1] - a[1]);
   return (
     <div>
       {back}
@@ -496,48 +486,6 @@ export function SessionDetail({
                 document.getElementById("session-cycles")?.scrollIntoView({ behavior: "smooth" })
               }
             />
-            <div className="grid items-start gap-4">
-              <Section title={t("checkOutcomes")}>
-                {checks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
-                ) : (
-                  // Long sessions have a dozen outcomes: the list scrolls instead of making
-                  // the row of cards as tall as it.
-                  <div className="max-h-72 overflow-y-auto pr-1">
-                    <Table className="min-w-0 text-xs">
-                      <TableBody>
-                        {checks.map(([outcome, count]) => {
-                          const head = outcomeHead(outcome);
-                          return (
-                            <TableRow key={outcome}>
-                              <TableCell className="py-1.5">
-                                <div className="flex items-center gap-1.5 font-medium">
-                                  <span
-                                    className={cn(
-                                      "h-2 w-2 shrink-0 rounded-full",
-                                      head ? OUTCOME_COLOR[head] : "bg-muted-foreground/40"
-                                    )}
-                                  />
-                                  {outcomeLabel(t, outcome)}
-                                </div>
-                                {head && (
-                                  <div className="mt-0.5 text-xs text-muted-foreground">
-                                    {t(`outcomeMeaning.${head}`)}
-                                  </div>
-                                )}
-                              </TableCell>
-                              <TableCell className="py-1.5 text-right font-semibold tabular-nums">
-                                {count}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </Section>
-            </div>
             <Cycles
               session={session}
               trace={{
@@ -857,6 +805,7 @@ function Pipeline({
             <SkippedList skipped={c.skipped} t={t} />
           </details>
         )}
+        <WorkflowTotals counts={c} t={t} locale={locale} />
         {data.links.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
         ) : (
@@ -1212,6 +1161,72 @@ const STOP_STYLE: Record<StopTone, string> = {
   bad: "border-red-500/50 bg-red-500/10 text-red-600 dark:text-red-400",
 };
 
+/** The workflow with the whole session's numbers: how many moments got through each stage (and
+ *  what share of all moments that is), and how many left it by each way out. */
+function WorkflowTotals({
+  counts,
+  t,
+  locale,
+}: {
+  counts: PipelineCounts;
+  t: Translate;
+  locale: string;
+}) {
+  const totals = workflowTotals(counts);
+  const moments = totals[0].count;
+  if (moments === 0) return null;
+  const n = (v: number) => v.toLocaleString(locale);
+  return (
+    <div className="mb-4 max-w-full overflow-x-auto">
+      <ol className="flex min-w-[560px] items-start">
+        {totals.map(({ stage, count, exits }, i) => (
+          <li key={stage} className="flex min-w-0 flex-1 items-start">
+            {i > 0 && <span className="mt-6 h-0.5 w-4 shrink-0 bg-primary/40" />}
+            <div className="min-w-0 flex-1">
+              <div className="rounded-lg border border-primary/40 bg-primary/5 px-2.5 py-1.5">
+                <div className="truncate text-[11px] text-muted-foreground">
+                  {cycleStageName(t, stage)}
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-lg font-semibold tabular-nums">{n(count)}</span>
+                  {i > 0 && (
+                    <span className="text-[10px] tabular-nums text-muted-foreground">
+                      {Math.round((count / moments) * 100)}%
+                    </span>
+                  )}
+                </div>
+              </div>
+              {exits.length > 0 && (
+                <ul className="mt-1 space-y-px text-[10px] leading-tight text-muted-foreground">
+                  {exits.map((x) => (
+                    <li
+                      key={x.key}
+                      className={cn("flex justify-between gap-2", x.count === 0 && "opacity-50")}
+                    >
+                      <span className="truncate">↳ {t(`flow.${x.key}`)}</span>
+                      <span className="tabular-nums">{n(x.count)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function cycleStageName(t: Translate, stage: CycleStage) {
+  return stage === "seen"
+    ? t("flow.checked")
+    : stage === "checked"
+      ? t("cycleChecked")
+      : stage === "verdict"
+        ? t("flow.used")
+        : t(`flow.${stage}`);
+}
+
 /** One check on the whole workflow: every stage a moment can go through, lit up to the one this
  *  check reached and marked where it stopped (and how), then what it judged and when. */
 function CycleCard({
@@ -1230,14 +1245,6 @@ function CycleCard({
   const end = cycleOf(check, note);
   const reached = CYCLE_STAGES.indexOf(end.stage);
   const reason = checkSummary(check).reason;
-  const stageName = (stage: CycleStage) =>
-    stage === "seen"
-      ? t("flow.checked")
-      : stage === "checked"
-        ? t("cycleChecked")
-        : stage === "verdict"
-          ? t("flow.used")
-          : t(`flow.${stage}`);
   return (
     <div className="min-w-0 space-y-4">
       {/* The workflow: each stage, lit when this check got through it. */}
@@ -1246,7 +1253,7 @@ function CycleCard({
           {CYCLE_STAGES.map((stage, i) => {
             const passed = i < reached || (i === reached && end.exit === null);
             const stopped = i === reached && end.exit !== null;
-            const label = stopped ? t(`flow.${end.exit!}`) : stageName(stage);
+            const label = stopped ? t(`flow.${end.exit!}`) : cycleStageName(t, stage);
             return (
               <li key={stage} className="flex min-w-0 flex-1 items-start">
                 {i > 0 && (

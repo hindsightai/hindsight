@@ -2973,7 +2973,6 @@
     "timeline": "Cronología",
     "timelineEmpty": "Aún no hay nada",
     "loadOlder": "Cargar anteriores",
-    "checkOutcomes": "Cómo terminaron las comprobaciones",
     "pipelineTitle": "Cómo siguió Hindsight esta sesión",
     "stageSkipped": "{count} omitidos, por qué",
     "nextSave": "{count, plural, =0 {Próximo guardado al final de este turno.} one {Próximo guardado tras # turno más.} other {Próximo guardado tras # turnos más.}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "El modelo de decisión",
     "gatePassed": "P(enviar) {p} ≥ {bar}: enviada",
     "gateFailed": "P(enviar) {p} < {bar}: retenida",
-    "outcomeMeaning": {
-      "note": "La memoria tenía algo nuevo: se escribió un pensamiento.",
-      "silent": "La memoria no tenía nada que añadir.",
-      "repeat": "El mismo pensamiento ya se había enviado: omitido.",
-      "dropped": "Retenida: el modelo de decisión dijo que no, o contenía un secreto.",
-      "skipped": "Tomado, pero no comprobado: se muestra el motivo.",
-      "error": "La comprobación falló.",
-      "notChecked": "Apartado antes de cualquier comprobación: se muestra el motivo."
-    },
     "stepKind": {
       "decision_pick": "Modelo de decisión: eligió los recuerdos a conservar",
       "decision_prune": "Modelo de decisión: descartó recuerdos que no encajan",

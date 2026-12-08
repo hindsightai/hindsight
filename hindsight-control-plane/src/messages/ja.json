@@ -2973,7 +2973,6 @@
     "timeline": "タイムライン",
     "timelineEmpty": "まだ何もありません",
     "loadOlder": "さらに古いものを読み込む",
-    "checkOutcomes": "チェックの結果",
     "pipelineTitle": "Hindsight がこのセッションをどう追ったか",
     "stageSkipped": "{count} 件スキップ（理由）",
     "nextSave": "{count, plural, =0 {このターンの終わりに次の保存。} other {あと # ターンで次の保存。}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "判定モデル",
     "gatePassed": "送信確率 {p} ≥ {bar}：送信",
     "gateFailed": "送信確率 {p} < {bar}：保留",
-    "outcomeMeaning": {
-      "note": "記憶に新しい情報があり、考えを書いた。",
-      "silent": "記憶に追加することはなかった。",
-      "repeat": "同じ考えを送信済みのためスキップ。",
-      "dropped": "保留：判定モデルが不可とした、または秘密情報を含んでいた。",
-      "skipped": "受け取ったがチェックしなかった：理由を表示。",
-      "error": "チェックが失敗した。",
-      "notChecked": "チェック前に外した：理由を表示。"
-    },
     "stepKind": {
       "decision_pick": "判定モデル：残す記憶を選んだ",
       "decision_prune": "判定モデル：合わない記憶を除いた",

@@ -5,6 +5,7 @@ import {
   busiestColumn,
   checkSummary,
   cycleOf,
+  workflowTotals,
   firstRange,
   highlightParts,
   isActive,
@@ -402,5 +403,38 @@ describe("one check on the workflow", () => {
       tone: "bad",
     });
     expect(cycleOf(sent, { feedback: null })).toMatchObject({ exit: "noAnswer" });
+  });
+});
+
+describe("the workflow for the whole session", () => {
+  it("counts what got through each stage and what left it, never below zero", () => {
+    const totals = workflowTotals({
+      messages: 50,
+      checked: 10,
+      skippedTotal: 3,
+      skipped: [],
+      notChecked: 2,
+      silent: 4,
+      errors: 1,
+      sent: 3,
+      repeat: 1,
+      dropped: 1,
+      used: 1,
+      notNeeded: 1,
+      wrong: 2,
+    } as Parameters<typeof workflowTotals>[0]);
+    expect(totals.map((x) => [x.stage, x.count])).toEqual([
+      ["seen", 15],
+      ["checked", 9],
+      ["spoke", 5],
+      ["sent", 3],
+      ["verdict", 1],
+    ]);
+    expect(totals[1].exits).toEqual([
+      { key: "skipped", count: 3 },
+      { key: "notChecked", count: 2 },
+      { key: "failed", count: 1 },
+    ]);
+    expect(totals[4].exits.find((x) => x.key === "noAnswer")?.count).toBe(0);
   });
 });

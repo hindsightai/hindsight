@@ -2973,7 +2973,6 @@
     "timeline": "Chronologie",
     "timelineEmpty": "Rien pour l'instant",
     "loadOlder": "Charger plus ancien",
-    "checkOutcomes": "Comment les vérifications se sont terminées",
     "pipelineTitle": "Comment Hindsight a suivi cette session",
     "stageSkipped": "{count} ignorés, pourquoi",
     "nextSave": "{count, plural, =0 {Prochain enregistrement à la fin de ce tour.} one {Prochain enregistrement dans # tour.} other {Prochain enregistrement dans # tours.}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "Le modèle de décision",
     "gatePassed": "P(envoi) {p} ≥ {bar} : envoyée",
     "gateFailed": "P(envoi) {p} < {bar} : retenue",
-    "outcomeMeaning": {
-      "note": "La mémoire avait du nouveau : une pensée a été écrite.",
-      "silent": "La mémoire n'avait rien à ajouter.",
-      "repeat": "La même pensée avait déjà été envoyée : ignorée.",
-      "dropped": "Retenue : le modèle de décision a dit non, ou elle contenait un secret.",
-      "skipped": "Pris, mais non vérifié : la raison est indiquée.",
-      "error": "La vérification a échoué.",
-      "notChecked": "Mis de côté avant toute vérification : la raison est indiquée."
-    },
     "stepKind": {
       "decision_pick": "Modèle de décision : a choisi les souvenirs à garder",
       "decision_prune": "Modèle de décision : a écarté les souvenirs hors sujet",

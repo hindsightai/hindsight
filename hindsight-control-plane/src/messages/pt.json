@@ -2973,7 +2973,6 @@
     "timeline": "Linha do tempo",
     "timelineEmpty": "Nada aqui ainda",
     "loadOlder": "Carregar anteriores",
-    "checkOutcomes": "Como as verificações terminaram",
     "pipelineTitle": "Como o Hindsight acompanhou esta sessão",
     "stageSkipped": "{count} ignorados, por quê",
     "nextSave": "{count, plural, =0 {Próximo salvamento no fim deste turno.} one {Próximo salvamento após mais # turno.} other {Próximo salvamento após mais # turnos.}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "O modelo de decisão",
     "gatePassed": "P(enviar) {p} ≥ {bar}: enviada",
     "gateFailed": "P(enviar) {p} < {bar}: retida",
-    "outcomeMeaning": {
-      "note": "A memória tinha algo novo: um pensamento foi escrito.",
-      "silent": "A memória não tinha nada a acrescentar.",
-      "repeat": "O mesmo pensamento já tinha sido enviado: ignorado.",
-      "dropped": "Retida: o modelo de decisão disse não, ou continha um segredo.",
-      "skipped": "Recebido, mas não verificado: o motivo aparece ao lado.",
-      "error": "A verificação falhou.",
-      "notChecked": "Deixado de lado antes de qualquer verificação: o motivo aparece ao lado."
-    },
     "stepKind": {
       "decision_pick": "Modelo de decisão: escolheu as memórias a manter",
       "decision_prune": "Modelo de decisão: descartou memórias que não se encaixam",

@@ -2973,7 +2973,6 @@
     "timeline": "Zeitleiste",
     "timelineEmpty": "Noch nichts hier",
     "loadOlder": "Ältere laden",
-    "checkOutcomes": "Wie Prüfungen endeten",
     "pipelineTitle": "Wie Hindsight diese Sitzung verfolgt hat",
     "stageSkipped": "{count} übersprungen, warum",
     "nextSave": "{count, plural, =0 {Nächste Speicherung am Ende dieser Runde.} one {Nächste Speicherung nach # weiteren Runde.} other {Nächste Speicherung nach # weiteren Runden.}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "Das Entscheidungsmodell",
     "gatePassed": "P(senden) {p} ≥ {bar}: gesendet",
     "gateFailed": "P(senden) {p} < {bar}: zurückgehalten",
-    "outcomeMeaning": {
-      "note": "Das Gedächtnis hatte etwas Neues: ein Gedanke wurde geschrieben.",
-      "silent": "Das Gedächtnis hatte nichts hinzuzufügen.",
-      "repeat": "Derselbe Gedanke wurde schon gesendet: übersprungen.",
-      "dropped": "Zurückgehalten: das Entscheidungsmodell sagte nein, oder sie enthielt ein Geheimnis.",
-      "skipped": "Angenommen, aber nicht geprüft: der Grund steht dabei.",
-      "error": "Die Prüfung schlug fehl.",
-      "notChecked": "Vor jeder Prüfung beiseitegelegt: der Grund steht dabei."
-    },
     "stepKind": {
       "decision_pick": "Entscheidungsmodell: wählte die Erinnerungen aus",
       "decision_prune": "Entscheidungsmodell: verwarf unpassende Erinnerungen",

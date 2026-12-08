@@ -2973,7 +2973,6 @@
     "timeline": "時間線",
     "timelineEmpty": "暫時未有嘢",
     "loadOlder": "載入更早",
-    "checkOutcomes": "檢查結果",
     "pipelineTitle": "Hindsight 點樣跟進呢個工作階段",
     "stageSkipped": "略過 {count} 次，原因",
     "nextSave": "{count, plural, =0 {呢輪完咗就下次儲存。} other {再過 # 輪下次儲存。}}",
@@ -2993,15 +2992,6 @@
     "stepGate": "決策模型",
     "gatePassed": "送出機率 {p} ≥ {bar}：已送出",
     "gateFailed": "送出機率 {p} < {bar}：被攔低",
-    "outcomeMeaning": {
-      "note": "記憶有新嘢：寫咗一個諗法。",
-      "silent": "記憶冇嘢補充。",
-      "repeat": "同一個諗法已經送過：略過。",
-      "dropped": "被攔低：決策模型話唔得，或者有機密。",
-      "skipped": "收咗但冇檢查：顯示原因。",
-      "error": "檢查失敗。",
-      "notChecked": "檢查之前擺埋一邊：顯示原因。"
-    },
     "stepKind": {
       "decision_pick": "決策模型：揀出要留嘅記憶",
       "decision_prune": "決策模型：剔走唔啱嘅記憶",
