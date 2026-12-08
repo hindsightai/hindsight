@@ -7,6 +7,7 @@ re-executable), not about a real schema — the shapes themselves are covered by
 the migration suites.
 """
 
+import contextlib
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -48,6 +49,9 @@ class _Connection:
         self.statements: list[str] = []
         self.table_checks: list[str] = []
         self.commits = 0
+
+    def begin_nested(self):
+        return contextlib.nullcontext()
 
     def execute(self, statement, params=None):
         sql = str(statement)
@@ -118,9 +122,9 @@ def test_populated_legacy_mental_models_converts_to_pgroonga(monkeypatch):
 
     assert conn.table_checks == ["memory_units", "mental_models", "kb_passages"]
     assert conn.ddl == [
+        "CREATE EXTENSION IF NOT EXISTS pgroonga CASCADE",
         "DROP INDEX IF EXISTS public.idx_mental_models_text_search",
         "ALTER TABLE public.mental_models DROP COLUMN IF EXISTS search_vector",
-        "CREATE EXTENSION IF NOT EXISTS pgroonga CASCADE",
         "ALTER TABLE public.mental_models ADD COLUMN IF NOT EXISTS search_vector TEXT",
         "CREATE INDEX IF NOT EXISTS idx_mental_models_text_search ON public.mental_models "
         f"USING pgroonga ({mental_models_text_document()}) "

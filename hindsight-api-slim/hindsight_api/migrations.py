@@ -1207,12 +1207,29 @@ def _reconcile_needs_no_backfill(
     )
 
 
-def _ensure_pgroonga_extension(conn: Connection) -> None:
+#: The Postgres extension each text-search backend needs; native needs none.
+_TEXT_SEARCH_BACKEND_EXTENSION = {
+    "vchord": "vchord_bm25",
+    "pg_textsearch": "pg_textsearch",
+    "pgroonga": "pgroonga",
+    "pg_search": "pg_search",
+}
+
+
+def _ensure_text_search_backend_installed(conn: Connection, text_search_extension: str) -> None:
+    """Install the backend's extension before building on it. The initial migration installs it only
+    for a schema created on that backend: one that started on another (a backend switch, or a
+    knowledge bank from before 1.3.1 under ``hindsight-admin repair-knowledge-bank``) has none yet."""
+    name = _TEXT_SEARCH_BACKEND_EXTENSION.get(text_search_extension)
+    if name is None:
+        return
     try:
-        create_extension(conn, "pgroonga", cascade=True)
+        # In a savepoint: a failed CREATE aborts the transaction, and the check below must still run.
+        with conn.begin_nested():
+            create_extension(conn, name, cascade=True)
     except Exception:
         # Extension might already exist or user lacks permissions — verify
-        has_ext = conn.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'pgroonga'")).fetchone()
+        has_ext = conn.execute(text("SELECT 1 FROM pg_extension WHERE extname = :name"), {"name": name}).fetchone()
         if not has_ext:
             raise
 
@@ -1351,21 +1368,19 @@ def _add_kb_passages_search_column(conn: Connection, schema_name: str, text_sear
             )
         )
     else:  # pg_textsearch, pgroonga
-        if text_search_extension == "pgroonga":
-            _ensure_pgroonga_extension(conn)
         conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS search_vector TEXT"))
 
 
-#: Each text-search backend's ``search_vector`` column type and index access method. pgroonga,
-#: pg_textsearch and pg_search index the base text columns and keep a dummy TEXT column, so the
-#: column-type check still tells them apart from native and vchord; pg_textsearch and pg_search
-#: share ``bm25`` and are told apart by pg_search's ``key_field`` reloption.
 @dataclass(frozen=True)
 class _TextSearchShape:
     column_type: str
     index_type: str
 
 
+#: Each text-search backend's ``search_vector`` column type and index access method. pgroonga,
+#: pg_textsearch and pg_search index the base text columns and keep a dummy TEXT column, so the
+#: column-type check still tells them apart from native and vchord; pg_textsearch and pg_search
+#: share ``bm25`` and are told apart by pg_search's ``key_field`` reloption.
 _TEXT_SEARCH_SHAPE: dict[str, _TextSearchShape] = {
     "native": _TextSearchShape("tsvector", "gin"),
     "vchord": _TextSearchShape("bm25vector", "bm25"),
@@ -1459,18 +1474,22 @@ def convert_knowledge_backends(
             if not text_search_matches and not dry_run:
                 table = f'"{schema_name}".kb_passages'
                 logger.info(f"Converting {table} text search to {text_search_extension}")
-                conn.execute(text(f'DROP INDEX IF EXISTS "{schema_name}".{text_search_index_name("kb_passages")}'))
-                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN IF EXISTS search_vector"))
-                _add_kb_passages_search_column(conn, schema_name, text_search_extension)
-                # Native and vchord columns hold per-row values: fill them as the store writes them.
-                fill = kb_search_vector_sql(config, "text")
-                if text_search_extension == "vchord":
-                    # tokenize() lives in tokenizer_catalog, off the role's default path on most installs:
-                    # the server's own connections add it the same way (memory_engine.py).
-                    search_path = vchord_search_path(stranded_extension_schemas(conn, VCHORD_SEARCH_SCHEMAS))
-                    conn.execute(text(f"SET LOCAL search_path TO {search_path}"))
-                if fill is not None:
-                    conn.execute(text(f"UPDATE {table} SET search_vector = {fill}"))
+                _ensure_text_search_backend_installed(conn, text_search_extension)
+                # Column already right and only its index gone: build the index, as startup does. Otherwise
+                # the column is rebuilt in the backend's shape.
+                if not (column_type == shape.column_type and index_info is None):
+                    conn.execute(text(f'DROP INDEX IF EXISTS "{schema_name}".{text_search_index_name("kb_passages")}'))
+                    conn.execute(text(f"ALTER TABLE {table} DROP COLUMN IF EXISTS search_vector"))
+                    _add_kb_passages_search_column(conn, schema_name, text_search_extension)
+                    # Native and vchord columns hold per-row values: fill them as the store writes them.
+                    fill = kb_search_vector_sql(config, "text")
+                    if text_search_extension == "vchord":
+                        # tokenize() lives in tokenizer_catalog, off the role's default path on most installs:
+                        # the server's own connections add it the same way (memory_engine.py).
+                        search_path = vchord_search_path(stranded_extension_schemas(conn, VCHORD_SEARCH_SCHEMAS))
+                        conn.execute(text(f"SET LOCAL search_path TO {search_path}"))
+                    if fill is not None:
+                        conn.execute(text(f"UPDATE {table} SET search_vector = {fill}"))
                 _create_text_search_index(
                     conn,
                     schema_name,
@@ -1644,8 +1663,8 @@ def ensure_text_search_extension(
             else:
                 logger.debug(f"Text search OK for {table_name}: {current_column_type}/{current_index_type}")
 
-        if missing_index_tables and text_search_extension == "pgroonga":
-            _ensure_pgroonga_extension(conn)
+        if missing_index_tables:
+            _ensure_text_search_backend_installed(conn, text_search_extension)
         for table_name in missing_index_tables:
             _create_text_search_index(conn, schema_name, table_name, text_search_extension, pg_search_tokenizer)
         if missing_index_tables:
@@ -1697,6 +1716,7 @@ def ensure_text_search_extension(
         # loses the race to the first one's committed DDL.
         logger.info(f"Recreating text search columns/indexes for {text_search_extension}")
 
+        _ensure_text_search_backend_installed(conn, text_search_extension)
         for table_name, current_col_type, current_idx_type, _was_pg_search in mismatched_tables:
             # Drop existing index if it exists
             if current_idx_type:
@@ -1727,7 +1747,6 @@ def ensure_text_search_extension(
                     text(f"ALTER TABLE {schema_name}.{table_name} ADD COLUMN IF NOT EXISTS search_vector TEXT")
                 )
             elif text_search_extension == "pgroonga":
-                _ensure_pgroonga_extension(conn)
                 logger.info(f"Creating dummy TEXT search_vector on {table_name} for pgroonga")
                 # pgroonga indexes the base text columns directly, but we keep a
                 # dummy search_vector column for symmetry with pg_textsearch and

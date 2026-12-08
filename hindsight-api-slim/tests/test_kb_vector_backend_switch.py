@@ -4,6 +4,7 @@ The knowledge store builds its vector indexes itself on first use; the startup r
 (`ensure_vector_extension`) only has to refuse when passages already sit under an index of another type.
 """
 
+import contextlib
 import logging
 from dataclasses import replace
 
@@ -198,8 +199,12 @@ class _Result:
 class _NativeKbConnection:
     """kb_passages as every release before 1.3.1 left it: a native tsvector column and its GIN index."""
 
-    def __init__(self):
+    def __init__(self, *, has_index: bool = True):
         self.ddl: list[str] = []
+        self.has_index = has_index
+
+    def begin_nested(self):
+        return contextlib.nullcontext()
 
     def execute(self, statement, params=None):
         sql = " ".join(str(statement).split())
@@ -208,14 +213,14 @@ class _NativeKbConnection:
         if "information_schema.columns" in sql:
             return _Result("tsvector")
         if "pg_am" in sql:
-            return _Result(rows=[("gin", "CREATE INDEX idx_kb_passages_search ON public.kb_passages USING gin")])
+            gin = ("gin", "CREATE INDEX idx_kb_passages_search ON public.kb_passages USING gin")
+            return _Result(rows=[gin] if self.has_index else [])
         if "pg_get_indexdef" in sql:
             return _Result(rows=[])  # no knowledge vector index
-        if "extname = 'pgroonga'" in sql:
-            return _Result(rows=[(1,)])
         if "pg_extension" in sql:
-            return _Result(rows=[])  # no extension stranded outside the search path
-        self.ddl.append(sql)
+            return _Result(rows=[])  # nothing installed yet, nothing stranded outside the search path
+        if not sql.startswith("SELECT"):
+            self.ddl.append(sql)
         return _Result()
 
     def commit(self):
@@ -243,13 +248,14 @@ class _Engine:
 
 
 @pytest.mark.parametrize(
-    ("extension", "column_ddl", "fill", "index_ddl"),
+    ("extension", "extension_name", "column_ddl", "fill", "index_ddl"),
     [
-        ("pgroonga", "search_vector TEXT", None, "USING pgroonga (text)"),
-        ("pg_textsearch", "search_vector TEXT", None, "USING bm25(text) WITH (text_config='simple')"),
-        ("pg_search", "GENERATED ALWAYS AS", None, "WITH (key_field='search_vector')"),
+        ("pgroonga", "pgroonga", "search_vector TEXT", None, "USING pgroonga (text)"),
+        ("pg_textsearch", "pg_textsearch", "search_vector TEXT", None, "USING bm25(text) WITH (text_config='simple')"),
+        ("pg_search", "pg_search", "GENERATED ALWAYS AS", None, "WITH (key_field='search_vector')"),
         (
             "vchord",
+            "vchord_bm25",
             "search_vector bm25_catalog.bm25vector",
             'UPDATE "public".kb_passages SET search_vector = tokenize(',
             "USING bm25 (search_vector bm25_catalog.bm25_ops)",
@@ -257,7 +263,7 @@ class _Engine:
     ],
 )
 def test_convert_knowledge_backends_rebuilds_text_search_for_each_backend(
-    monkeypatch, extension, column_ddl, fill, index_ddl
+    monkeypatch, extension, extension_name, column_ddl, fill, index_ddl
 ):
     conn = _NativeKbConnection()
     monkeypatch.setattr(migrations, "create_engine", lambda *args, **kwargs: _Engine(conn))
@@ -265,7 +271,8 @@ def test_convert_knowledge_backends_rebuilds_text_search_for_each_backend(
     result = convert_knowledge_backends("postgresql://unused", _config("pgvector", extension), schema="public")
 
     assert result.text_search_converted
-    assert conn.ddl[:2] == [
+    assert conn.ddl[:3] == [
+        f"CREATE EXTENSION IF NOT EXISTS {extension_name} CASCADE",  # a schema born native never had it
         'DROP INDEX IF EXISTS "public".idx_kb_passages_search',
         'ALTER TABLE "public".kb_passages DROP COLUMN IF EXISTS search_vector',
     ]
@@ -357,3 +364,28 @@ def test_repair_knowledge_bank_reports_a_failed_schema_and_repairs_the_rest(monk
     assert result.exit_code == 1, result.output
     assert repaired == ["t_ok"]
     assert "t_broken: FAILED: extension pgroonga is not available" in result.output
+
+
+def test_convert_knowledge_backends_builds_only_a_missing_index_over_a_matching_column(monkeypatch):
+    """The column is already native and only its index is gone: the index is built, the rows are not rewritten."""
+    conn = _NativeKbConnection(has_index=False)
+    monkeypatch.setattr(migrations, "create_engine", lambda *args, **kwargs: _Engine(conn))
+
+    result = convert_knowledge_backends("postgresql://unused", _config("pgvector", "native"), schema="public")
+
+    assert result.text_search_converted
+    assert conn.ddl == [
+        "CREATE INDEX IF NOT EXISTS idx_kb_passages_search ON public.kb_passages USING gin(search_vector)"
+    ]
+
+
+@pytest.mark.xdist_group("vecidx_pg0")
+def test_a_text_backend_postgres_lacks_fails_with_its_own_error(fresh_db_url):
+    """A failed CREATE EXTENSION aborts the transaction; the operator must see why, not 'transaction is aborted'."""
+    engine = create_engine(fresh_db_url)
+    try:
+        with engine.connect() as conn:
+            with pytest.raises(Exception, match='extension "pgroonga" is not available'):
+                migrations._ensure_text_search_backend_installed(conn, "pgroonga")
+    finally:
+        engine.dispose()
