@@ -1436,6 +1436,11 @@ def convert_knowledge_backends(
             if not has_knowledge_tables:
                 logger.info(f"No knowledge-bank tables in schema '{schema_name}' (migrations not run); skipping")
                 return KnowledgeBackendConversion(schema_name, [], False)
+            if not dry_run:
+                # The command builds the new indexes next: the extension must be there even when the
+                # server never started on this backend. In a savepoint, so a failure reports its own error.
+                with conn.begin_nested():
+                    bootstrap_extension(conn, vector_extension)
             dropped = []
             for index in _kb_vector_indexes(conn, schema_name):
                 if not index.is_type(target_index_type):

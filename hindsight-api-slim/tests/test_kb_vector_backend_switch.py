@@ -136,7 +136,7 @@ def test_convert_knowledge_backends_lets_a_refused_switch_start(fresh_db_url):
 
 
 @pytest.mark.xdist_group("vecidx_pg0")
-def test_convert_knowledge_backends_drops_pre_131_hnsw_for_pgvectorscale(fresh_db_url):
+def test_convert_knowledge_backends_drops_pre_131_hnsw_for_pgvectorscale(fresh_db_url, monkeypatch):
     """#7264: before 1.3.1 knowledge banks always built HNSW, so a pgvectorscale deployment refused to boot."""
     schema = "kbvec_pre131"
     engine = create_engine(fresh_db_url)
@@ -154,6 +154,8 @@ def test_convert_knowledge_backends_drops_pre_131_hnsw_for_pgvectorscale(fresh_d
             conn.commit()
             assert [t.table_name for t in _kb_vector_tables_on_other_index(conn, schema, "diskann")] == ["kb_passages"]
 
+        # pg0 has no pgvectorscale to install; the drop is what is under test here.
+        monkeypatch.setattr(migrations, "bootstrap_extension", lambda conn, ext: None)
         convert_knowledge_backends(fresh_db_url, _config("pgvectorscale", "native"), schema=schema)
 
         with engine.connect() as conn:
@@ -218,7 +220,10 @@ class _NativeKbConnection:
         if "pg_get_indexdef" in sql:
             return _Result(rows=[])  # no knowledge vector index
         if "pg_extension" in sql:
-            return _Result(rows=[])  # nothing installed yet, nothing stranded outside the search path
+            # pgvector is there, as on any migrated schema; the text backend is not yet, and nothing is
+            # stranded outside the search path.
+            installed = params is not None and params.get("name") == "vector"
+            return _Result(rows=[("public", True)] if installed else [])
         if not sql.startswith("SELECT"):
             self.ddl.append(sql)
         return _Result()

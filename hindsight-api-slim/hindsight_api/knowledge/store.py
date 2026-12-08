@@ -513,7 +513,8 @@ class PostgresKnowledgeStore(KnowledgeStore):
     async def _reconcile_vector_indexes(self, conn: Any, schema: str, table_name: str) -> None:
         """Bring the table's vector indexes to the configured ``HINDSIGHT_API_VECTOR_EXTENSION``: the
         knowledge-bank half of ``migrations.ensure_vector_extension``, run once per process and schema
-        under ``_pin_dimension``'s table lock. Every backend but ScaNN gets one index per bank (HNSW,
+        under ``_pin_dimension``'s table lock, or by ``build_vector_indexes`` (``hindsight-admin
+        repair-knowledge-bank``) with the server stopped. Every backend but ScaNN gets one index per bank (HNSW,
         DiskANN, vchordrq); ScaNN gets one for the table, as memory_units does, and only past the rows
         AlloyDB needs to build it (until then search scans exactly). An index of another type — the
         backend changed — is dropped and the banks' are built again; only on empty tables, as startup
