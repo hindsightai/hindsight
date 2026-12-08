@@ -978,7 +978,8 @@ def build_final_prompt(
 ) -> str:
     """Build the final prompt when forcing a text response (no tools).
 
-    ``max_tokens`` is the soft visible-length target (see ``_length_directive``).
+    ``max_tokens`` is the soft visible-length bound, a target only when ``as_document``
+    (see ``_length_directive``).
 
     ``llm_output_language`` closes the prompt with :func:`output_language_directive`.
     It rides on the USER message, not the system prompt, because it has to be the last
@@ -1152,6 +1153,7 @@ def build_reduce_prompt(
 
     Carries the output-language directive for the same reason, and in the same place, as
     :func:`build_final_prompt` — this is the other prompt that writes a user-visible answer.
+    ``max_tokens`` and ``as_document`` set the length line as they do there.
     """
     parts = _bank_identity_section(bank_profile, additional_context)
 
