@@ -257,6 +257,7 @@ function getMcpToolGroups(t: (key: string) => string): McpToolGroup[] {
       label: t("mcpGroupMentalModels"),
       tools: [
         "list_mental_models",
+        "search_mental_models",
         "get_mental_model",
         "create_mental_model",
         "update_mental_model",
@@ -315,6 +316,7 @@ const MCP_ALL_TOOLS: string[] = [
   "delete_bank",
   "clear_memories",
   "list_mental_models",
+  "search_mental_models",
   "get_mental_model",
   "create_mental_model",
   "update_mental_model",
