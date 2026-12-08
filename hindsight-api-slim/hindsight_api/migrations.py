@@ -53,7 +53,7 @@ from ._vector_index import (
     should_defer_index_creation,
     uses_per_bank_vector_indexes,
 )
-from .config import ENV_MIGRATION_DATABASE_URL, ENV_MIGRATION_ISOLATION, get_config
+from .config import ENV_MIGRATION_DATABASE_URL, ENV_MIGRATION_ISOLATION, HindsightConfig, get_config
 from .db_url import is_oracle_url, to_libpq_url
 from .utils import mask_network_location
 
@@ -1326,12 +1326,18 @@ def _add_kb_passages_search_column(conn: Connection, schema_name: str, text_sear
 #: pg_textsearch and pg_search index the base text columns and keep a dummy TEXT column, so the
 #: column-type check still tells them apart from native and vchord; pg_textsearch and pg_search
 #: share ``bm25`` and are told apart by pg_search's ``key_field`` reloption.
-_TEXT_SEARCH_SHAPE: dict[str, tuple[str, str]] = {
-    "native": ("tsvector", "gin"),
-    "vchord": ("bm25vector", "bm25"),
-    "pg_textsearch": ("text", "bm25"),
-    "pgroonga": ("text", "pgroonga"),
-    "pg_search": ("text", "bm25"),
+@dataclass(frozen=True)
+class _TextSearchShape:
+    column_type: str
+    index_type: str
+
+
+_TEXT_SEARCH_SHAPE: dict[str, _TextSearchShape] = {
+    "native": _TextSearchShape("tsvector", "gin"),
+    "vchord": _TextSearchShape("bm25vector", "bm25"),
+    "pg_textsearch": _TextSearchShape("text", "bm25"),
+    "pgroonga": _TextSearchShape("text", "pgroonga"),
+    "pg_search": _TextSearchShape("text", "bm25"),
 }
 
 
@@ -1344,10 +1350,8 @@ class KnowledgeBackendConversion:
 
 def convert_knowledge_backends(
     database_url: str,
-    vector_extension: str,
-    text_search_extension: str,
+    config: HindsightConfig,
     schema: str | None = None,
-    pg_search_tokenizer: str | None = None,
     dry_run: bool = False,
 ) -> KnowledgeBackendConversion:
     """Move stored knowledge-bank passages onto the configured backends: the first step of
@@ -1356,17 +1360,32 @@ def convert_knowledge_backends(
     Startup refuses a backend switch over stored passages (``ensure_vector_extension``,
     ``ensure_text_search_extension``); this is the operator's way through it, run with the server
     stopped. Nothing is re-embedded: the vectors stay, and every text-search shape derives from the
-    passage ``text``. Vector indexes of another type are dropped and the knowledge store builds the
-    configured ones on first use (knowledge/store.py, ``_reconcile_vector_indexes``). The text-search
-    column and index are rebuilt here. It is also how a deployment from before 1.3.1 boots on a
+    passage ``text``. Vector indexes of another type are dropped here; the command then builds the
+    configured ones (``PostgresKnowledgeStore.build_vector_indexes``). The text-search column and
+    index are rebuilt here. A schema without knowledge-bank tables (migrations not run) is skipped. It is also how a deployment from before 1.3.1 boots on a
     non-default backend: knowledge banks always used HNSW and native text search then (#7264).
     """
+    from .knowledge.store import kb_search_vector_sql
+
     schema_name = schema or "public"
-    pg_search_tokenizer = normalize_pg_search_tokenizer(pg_search_tokenizer)
+    vector_extension = config.vector_extension
+    text_search_extension = config.text_search_extension
     target_index_type = index_type_keyword(vector_extension)
     engine = create_engine(to_libpq_url(database_url), poolclass=NullPool)
     try:
         with engine.connect() as conn:
+            has_knowledge_tables = conn.execute(
+                text("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM information_schema.tables
+                        WHERE table_schema = :schema AND table_name = 'kb_passages'
+                    )
+                """),
+                {"schema": schema_name},
+            ).scalar()
+            if not has_knowledge_tables:
+                logger.info(f"No knowledge-bank tables in schema '{schema_name}' (migrations not run); skipping")
+                return KnowledgeBackendConversion(schema_name, [], False)
             dropped = []
             for table_name, index_name, indexdef in conn.execute(
                 text("""
@@ -1406,11 +1425,11 @@ def convert_knowledge_backends(
                 """),
                 {"schema": schema_name, "index_name": text_search_index_name("kb_passages")},
             ).fetchone()
-            target_column_type, target_am = _TEXT_SEARCH_SHAPE[text_search_extension]
+            shape = _TEXT_SEARCH_SHAPE[text_search_extension]
             text_search_matches = (
-                column_type == target_column_type
+                column_type == shape.column_type
                 and index_info is not None
-                and index_info[0] == target_am
+                and index_info[0] == shape.index_type
                 and ("key_field" in index_info[1]) == (text_search_extension == "pg_search")
             )
             if not text_search_matches and not dry_run:
@@ -1419,17 +1438,17 @@ def convert_knowledge_backends(
                 conn.execute(text(f'DROP INDEX IF EXISTS "{schema_name}".{text_search_index_name("kb_passages")}'))
                 conn.execute(text(f"ALTER TABLE {table} DROP COLUMN IF EXISTS search_vector"))
                 _add_kb_passages_search_column(conn, schema_name, text_search_extension)
-                # The two backends whose column holds per-row values: fill it as the store writes it.
-                if text_search_extension == "native":
-                    conn.execute(text(f"UPDATE {table} SET search_vector = to_tsvector('simple', coalesce(text, ''))"))
-                elif text_search_extension == "vchord":
-                    conn.execute(
-                        text(
-                            f"UPDATE {table} SET search_vector = "
-                            "tokenize(COALESCE(text, ''), 'llmlingua2')::bm25_catalog.bm25vector"
-                        )
-                    )
-                _create_text_search_index(conn, schema_name, "kb_passages", text_search_extension, pg_search_tokenizer)
+                # Native and vchord columns hold per-row values: fill them as the store writes them.
+                fill = kb_search_vector_sql(config, "text")
+                if fill is not None:
+                    conn.execute(text(f"UPDATE {table} SET search_vector = {fill}"))
+                _create_text_search_index(
+                    conn,
+                    schema_name,
+                    "kb_passages",
+                    text_search_extension,
+                    normalize_pg_search_tokenizer(config.text_search_extension_pg_search_tokenizer),
+                )
             conn.commit()
     finally:
         engine.dispose()
@@ -1484,7 +1503,8 @@ def ensure_text_search_extension(
             conn.commit()
             tables_to_check = ["kb_passages"]
 
-        target_column_type, target_index_type = _TEXT_SEARCH_SHAPE[text_search_extension]
+        shape = _TEXT_SEARCH_SHAPE[text_search_extension]
+        target_column_type, target_index_type = shape.column_type, shape.index_type
 
         mismatched_tables = []
         tables_with_data = []

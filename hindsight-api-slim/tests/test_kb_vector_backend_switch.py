@@ -4,9 +4,16 @@ The knowledge store builds its vector indexes itself on first use; the startup r
 (`ensure_vector_extension`) only has to refuse when passages already sit under an index of another type.
 """
 
+import logging
+from dataclasses import replace
+
 import pytest
 from sqlalchemy import create_engine, text
+from typer.testing import CliRunner
 
+from hindsight_api import migrations
+from hindsight_api.admin import cli
+from hindsight_api.config import HindsightConfig, _get_raw_config
 from hindsight_api.migrations import (
     _kb_vector_tables_on_other_index,
     convert_knowledge_backends,
@@ -14,6 +21,10 @@ from hindsight_api.migrations import (
     ensure_vector_extension,
     run_migrations,
 )
+
+
+def _config(vector_extension: str, text_search_extension: str) -> HindsightConfig:
+    return replace(_get_raw_config(), vector_extension=vector_extension, text_search_extension=text_search_extension)
 
 
 def _reset(engine, schema: str) -> None:
@@ -94,16 +105,12 @@ def test_convert_knowledge_backends_lets_a_refused_switch_start(fresh_db_url):
         with pytest.raises(RuntimeError, match="repair-knowledge-bank"):
             ensure_text_search_extension(fresh_db_url, text_search_extension="native", schema=schema)
 
-        preview = convert_knowledge_backends(
-            fresh_db_url, vector_extension="pgvector", text_search_extension="native", schema=schema, dry_run=True
-        )
+        preview = convert_knowledge_backends(fresh_db_url, _config("pgvector", "native"), schema=schema, dry_run=True)
         assert preview.dropped_vector_indexes == ["idx_kbp_emb_x"] and preview.text_search_converted
         with pytest.raises(RuntimeError, match="repair-knowledge-bank"):  # the dry run changed nothing
             ensure_vector_extension(fresh_db_url, vector_extension="pgvector", schema=schema)
 
-        result = convert_knowledge_backends(
-            fresh_db_url, vector_extension="pgvector", text_search_extension="native", schema=schema
-        )
+        result = convert_knowledge_backends(fresh_db_url, _config("pgvector", "native"), schema=schema)
         assert result.dropped_vector_indexes == ["idx_kbp_emb_x"]
         assert result.text_search_converted
 
@@ -117,9 +124,7 @@ def test_convert_knowledge_backends_lets_a_refused_switch_start(fresh_db_url):
             ).scalar()
         assert matches == 2  # every stored passage is searchable again
         # A second run finds nothing left to do.
-        again = convert_knowledge_backends(
-            fresh_db_url, vector_extension="pgvector", text_search_extension="native", schema=schema
-        )
+        again = convert_knowledge_backends(fresh_db_url, _config("pgvector", "native"), schema=schema)
         assert again.dropped_vector_indexes == [] and not again.text_search_converted
     finally:
         _reset(engine, schema)
@@ -145,12 +150,175 @@ def test_convert_knowledge_backends_drops_pre_131_hnsw_for_pgvectorscale(fresh_d
             conn.commit()
             assert [t.table_name for t in _kb_vector_tables_on_other_index(conn, schema, "diskann")] == ["kb_passages"]
 
-        convert_knowledge_backends(
-            fresh_db_url, vector_extension="pgvectorscale", text_search_extension="native", schema=schema
-        )
+        convert_knowledge_backends(fresh_db_url, _config("pgvectorscale", "native"), schema=schema)
 
         with engine.connect() as conn:
             assert _kb_vector_tables_on_other_index(conn, schema, "diskann") == []
+    finally:
+        _reset(engine, schema)
+        engine.dispose()
+
+
+@pytest.mark.xdist_group("vecidx_pg0")
+def test_convert_knowledge_backends_skips_a_schema_without_knowledge_tables(fresh_db_url):
+    """A tenant schema that never ran migrations: nothing to repair, and no crash for the schemas after it."""
+    schema = "kbvec_unmigrated"
+    engine = create_engine(fresh_db_url)
+    try:
+        _reset(engine, schema)
+        with engine.connect() as conn:
+            conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+            conn.commit()
+
+        result = convert_knowledge_backends(fresh_db_url, _config("pgvector", "pgroonga"), schema=schema)
+
+        assert result.dropped_vector_indexes == [] and not result.text_search_converted
+    finally:
+        _reset(engine, schema)
+        engine.dispose()
+
+
+class _Result:
+    def __init__(self, value=None, rows=()):
+        self.value, self.rows = value, list(rows)
+
+    def scalar(self):
+        return self.value
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows
+
+
+class _NativeKbConnection:
+    """kb_passages as every release before 1.3.1 left it: a native tsvector column and its GIN index."""
+
+    def __init__(self):
+        self.ddl: list[str] = []
+
+    def execute(self, statement, params=None):
+        sql = " ".join(str(statement).split())
+        if "information_schema.tables" in sql:
+            return _Result(True)
+        if "information_schema.columns" in sql:
+            return _Result("tsvector")
+        if "pg_am" in sql:
+            return _Result(rows=[("gin", "CREATE INDEX idx_kb_passages_search ON public.kb_passages USING gin")])
+        if "pg_get_indexdef" in sql:
+            return _Result(rows=[])  # no knowledge vector index
+        if "pg_extension" in sql:
+            return _Result(rows=[(1,)])
+        self.ddl.append(sql)
+        return _Result()
+
+    def commit(self):
+        pass
+
+
+class _Engine:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def connect(self):
+        conn = self.conn
+
+        class _Ctx:
+            def __enter__(self):
+                return conn
+
+            def __exit__(self, *exc):
+                return False
+
+        return _Ctx()
+
+    def dispose(self):
+        pass
+
+
+@pytest.mark.parametrize(
+    ("extension", "column_ddl", "fill", "index_ddl"),
+    [
+        ("pgroonga", "search_vector TEXT", None, "USING pgroonga (text)"),
+        ("pg_textsearch", "search_vector TEXT", None, "USING bm25(text) WITH (text_config='simple')"),
+        ("pg_search", "GENERATED ALWAYS AS", None, "WITH (key_field='search_vector')"),
+        (
+            "vchord",
+            "search_vector bm25_catalog.bm25vector",
+            'UPDATE "public".kb_passages SET search_vector = tokenize(',
+            "USING bm25 (search_vector bm25_catalog.bm25_ops)",
+        ),
+    ],
+)
+def test_convert_knowledge_backends_rebuilds_text_search_for_each_backend(
+    monkeypatch, extension, column_ddl, fill, index_ddl
+):
+    conn = _NativeKbConnection()
+    monkeypatch.setattr(migrations, "create_engine", lambda *args, **kwargs: _Engine(conn))
+
+    result = convert_knowledge_backends("postgresql://unused", _config("pgvector", extension), schema="public")
+
+    assert result.text_search_converted
+    assert conn.ddl[:2] == [
+        'DROP INDEX IF EXISTS "public".idx_kb_passages_search',
+        'ALTER TABLE "public".kb_passages DROP COLUMN IF EXISTS search_vector',
+    ]
+    assert any(column_ddl in s for s in conn.ddl if s.startswith("ALTER TABLE public.kb_passages ADD COLUMN"))
+    updates = [s for s in conn.ddl if s.startswith("UPDATE")]
+    assert [u.startswith(fill) for u in updates] == ([True] if fill else [])
+    assert index_ddl in conn.ddl[-1]
+
+
+@pytest.mark.xdist_group("vecidx_pg0")
+def test_repair_knowledge_bank_command_converts_and_builds_the_banks_indexes(fresh_db_url, monkeypatch):
+    """The command end to end: a dry run changes nothing, the repair leaves every bank indexed, startup passes."""
+    schema = "kbvec_cli"
+    engine = create_engine(fresh_db_url)
+    try:
+        _reset(engine, schema)
+        run_migrations(fresh_db_url, schema=schema)
+        _kb_on_ivfflat(engine, schema, rows=2)
+        with engine.connect() as conn:
+            conn.execute(text(f"INSERT INTO \"{schema}\".banks (bank_id, kind) VALUES ('b', 'knowledge')"))
+            conn.commit()
+        monkeypatch.setenv("HINDSIGHT_API_DATABASE_URL", fresh_db_url)
+        monkeypatch.setenv("HINDSIGHT_API_VECTOR_EXTENSION", "pgvector")
+
+        def run(*args: str):
+            # Logging off: a record logged inside CliRunner.invoke closes its stream (see test_hnsw_indexes_store_owned).
+            logging.disable(logging.CRITICAL)
+            try:
+                return CliRunner().invoke(
+                    cli.app, ["repair-knowledge-bank", "--schema", schema, *args], catch_exceptions=False
+                )
+            finally:
+                logging.disable(logging.NOTSET)
+
+        assert run().exit_code == 2  # --all is required
+
+        preview = run("--all", "--dry-run")
+        assert preview.exit_code == 0, preview.output
+        assert f"{schema}: 1 vector index(es) would be dropped" in preview.output
+        with pytest.raises(RuntimeError, match="repair-knowledge-bank"):
+            ensure_vector_extension(fresh_db_url, vector_extension="pgvector", schema=schema)
+
+        repaired = run("--all")
+        assert repaired.exit_code == 0, repaired.output
+        ensure_vector_extension(fresh_db_url, vector_extension="pgvector", schema=schema)  # no error
+        with engine.connect() as conn:
+            built = (
+                conn.execute(
+                    text(
+                        "SELECT indexdef FROM pg_indexes WHERE schemaname = :s AND tablename = 'kb_passages' "
+                        "AND indexname LIKE 'idx\\_kbp\\_emb\\_%'"
+                    ),
+                    {"s": schema},
+                )
+                .scalars()
+                .all()
+            )
+        assert len(built) == 1 and "USING hnsw" in built[0] and "bank_id = 'b'" in built[0]
     finally:
         _reset(engine, schema)
         engine.dispose()

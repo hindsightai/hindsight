@@ -26,7 +26,7 @@ from .._vector_index import (
     should_defer_index_creation,
     uses_per_bank_vector_indexes,
 )
-from ..config import get_config
+from ..config import HindsightConfig, StaticConfigProxy, get_config
 from ..engine.db.ops_postgresql import create_index_without_queueing, pg_search_vector_expr
 from ..engine.db_utils import acquire_with_retry
 from ..engine.retain import timing as _timing
@@ -43,11 +43,17 @@ _HALFVEC_INDEX_MAX = 4000
 
 
 def _search_vector_sql(text_sql: str) -> str | None:
-    """What a passage's ``search_vector`` is written as on the configured text-search backend, or None
+    """What a passage's ``search_vector`` is written as on the configured text-search backend: see
+    ``kb_search_vector_sql``."""
+    return kb_search_vector_sql(get_config(), text_sql)
+
+
+def kb_search_vector_sql(config: HindsightConfig | StaticConfigProxy, text_sql: str) -> str | None:
+    """What a passage's ``search_vector`` is written as on ``config``'s text-search backend, or None
     where nothing is written: pg_textsearch and pgroonga index ``text`` itself, and pg_search's column
-    is generated (``migrations._add_kb_passages_search_column``, which fills existing rows the same way).
-    Native stays the plain ``simple`` words it always was; vchord tokenizes as the memory tables do."""
-    config = get_config()
+    is generated (``migrations._add_kb_passages_search_column``). Native stays the plain ``simple``
+    words it always was; vchord tokenizes as the memory tables do. ``hindsight-admin
+    repair-knowledge-bank`` fills a rebuilt column with it too."""
     if config.text_search_extension == "native":
         return f"to_tsvector('simple', coalesce({text_sql}, ''))"
     return pg_search_vector_expr(config, text_col=text_sql, context_col=None, signals_col=None, native_inline=False)
@@ -518,7 +524,7 @@ class PostgresKnowledgeStore(KnowledgeStore):
         backend changed — is dropped and the banks' are built again; only on empty tables, as startup
         (``migrations.ensure_vector_extension``) refuses the switch over stored passages unless
         ``hindsight-admin repair-knowledge-bank`` dropped them first. A bank missing its index gets it
-        back. On an unchanged backend this is two catalog reads."""
+        back. On an unchanged backend this is one catalog read and one read of the banks."""
         ext = get_config().vector_extension
         per_bank = uses_per_bank_vector_indexes(ext)
         table_index = _TABLE_INDEX[table_name]
@@ -538,6 +544,8 @@ class PostgresKnowledgeStore(KnowledgeStore):
             logger.info(f"Dropping knowledge vector index {name}: not a {ext} index")
             await conn.execute(f"DROP INDEX IF EXISTS {fq_table(name)}")
         if per_bank:
+            if self._index_using() is None:
+                return  # this size cannot be indexed; search scans (_index_using says so)
             # Every bank without its index gets it: the ones just dropped, and the ones
             # `hindsight-admin repair-knowledge-bank` dropped (#7264).
             kept = {r["indexname"] for r in rows} - set(stale)
@@ -555,6 +563,27 @@ class PostgresKnowledgeStore(KnowledgeStore):
             conn,
             f"CREATE INDEX IF NOT EXISTS {table_index} ON {fq_table(table_name)} {index_using_clause(ext)}{where}",
         )
+
+    async def build_vector_indexes(self, conn: Any, schema: str) -> None:
+        """Build every knowledge bank's missing vector index on the configured backend, now: what the
+        first use of knowledge banks would otherwise do under the table lock. ``hindsight-admin
+        repair-knowledge-bank`` runs it with the server stopped. A table not created yet, or not
+        pinned to a dimension (nothing ever embedded), has nothing to build."""
+        for table_name in _BANK_INDEX_PREFIX:
+            dimension = await conn.fetchval(
+                """
+                SELECT a.atttypmod FROM pg_attribute a
+                JOIN pg_class c ON a.attrelid = c.oid JOIN pg_namespace n ON c.relnamespace = n.oid
+                WHERE n.nspname = $1 AND c.relname = $2 AND a.attname = 'embedding'
+                """,
+                schema,
+                table_name,
+            )
+            if dimension is None or dimension < 1:
+                continue
+            self._dimension = dimension
+            async with conn.transaction():
+                await self._reconcile_vector_indexes(conn, schema, table_name)
 
     def _index_using(self) -> str | None:
         ext = get_config().vector_extension

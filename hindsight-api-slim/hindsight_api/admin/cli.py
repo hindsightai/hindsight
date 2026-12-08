@@ -1891,8 +1891,22 @@ def reembed(
         typer.echo("Next: restart every server with the new model, then run `hindsight-admin reembed --finish`.")
 
 
+async def _build_knowledge_vector_indexes(db_url: str, schema: str) -> None:
+    from ..knowledge.store import PostgresKnowledgeStore
+
+    conn = await _admin_connect(db_url)
+    token = _current_schema.set(schema)
+    try:
+        await PostgresKnowledgeStore(None).build_vector_indexes(conn, schema)
+    finally:
+        _current_schema.reset(token)
+        await conn.close()
+
+
 @app.command(name="repair-knowledge-bank")
 def repair_knowledge_bank(
+    # Required although it is the only scope today: every knowledge bank shares the repaired tables.
+    # It leaves room for a per-bank --bank, as repair-bank has, once a repair step works per bank.
     all_banks: bool = typer.Option(
         False, "--all", help="Repair every knowledge bank in the base schema and all discovered tenant schemas."
     ),
@@ -1910,9 +1924,9 @@ def repair_knowledge_bank(
     HINDSIGHT_API_VECTOR_EXTENSION / HINDSIGHT_API_TEXT_SEARCH_EXTENSION — after a backend switch, or
     after upgrading to 1.3.1+ from an older release on a non-default backend, where knowledge banks
     always used pgvector HNSW and native text search (#7264). This moves them onto the configured
-    backends: vector indexes of another type are dropped (the server builds the configured ones on
-    first use), and the text-search column and index are rebuilt. Nothing is re-embedded. Every
-    knowledge bank shares these tables, so the repair is per schema, not per bank.
+    backends: vector indexes of another type are dropped and every bank's is built again, and the
+    text-search column and index are rebuilt. Nothing is re-embedded. Every knowledge bank shares
+    these tables, so the repair is per schema, not per bank.
 
     PostgreSQL only. Memory banks are not touched: see repair-bank.
     """
@@ -1931,24 +1945,20 @@ def repair_knowledge_bank(
 
     resolved_url = asyncio.run(resolve_database_url(config.database_url))
     schemas = [schema] if schema else asyncio.run(_resolve_schemas(config.database_schema))
-    verb = "would be dropped" if dry_run else "dropped"
+    dropped_verb = "would be dropped" if dry_run else "dropped"
+    converted = "would be converted" if dry_run else "converted"
     typer.echo(f"Backends: vector={config.vector_extension}, text search={config.text_search_extension}")
     for target_schema in schemas:
-        result = convert_knowledge_backends(
-            resolved_url,
-            vector_extension=config.vector_extension,
-            text_search_extension=config.text_search_extension,
-            schema=target_schema,
-            pg_search_tokenizer=config.text_search_extension_pg_search_tokenizer,
-            dry_run=dry_run,
-        )
-        converted = "would be converted" if dry_run else "converted"
+        result = convert_knowledge_backends(resolved_url, config, schema=target_schema, dry_run=dry_run)
+        if not dry_run:
+            asyncio.run(_build_knowledge_vector_indexes(resolved_url, target_schema))
         text_search = converted if result.text_search_converted else "already matching"
         typer.echo(
-            f"  {result.schema}: {len(result.dropped_vector_indexes)} vector index(es) {verb}, text search {text_search}"
+            f"  {result.schema}: {len(result.dropped_vector_indexes)} vector index(es) {dropped_verb}, "
+            f"text search {text_search}"
         )
     if not dry_run:
-        typer.echo("Done. Start the server; it builds the knowledge-bank vector indexes on first use.")
+        typer.echo("Done. Knowledge-bank vector indexes are built; start the server.")
 
 
 @app.command(

@@ -157,7 +157,7 @@ hindsight-admin repair-bank --all --attachments
 
 Repair the knowledge banks' derived state. Memory banks are not touched: see [`repair-bank`](#repair-bank).
 
-**Backends.** Knowledge banks use the configured `HINDSIGHT_API_VECTOR_EXTENSION` and `HINDSIGHT_API_TEXT_SEARCH_EXTENSION`. When stored passages sit on another backend, the server refuses to start. That happens after you switch backend, and after upgrading to 1.3.1 or later from an older release on a non-default backend: before 1.3.1, knowledge banks always used pgvector HNSW and native text search, whatever was configured. This command moves the passages onto the configured backends. Vector indexes of another type are dropped, and the server builds the right ones the first time knowledge banks are used. The text-search column and index are rebuilt from the passage text. Nothing is re-embedded.
+**Backends.** Knowledge banks use the configured `HINDSIGHT_API_VECTOR_EXTENSION` and `HINDSIGHT_API_TEXT_SEARCH_EXTENSION`. When stored passages sit on another backend, the server refuses to start. That happens after you switch backend, and after upgrading to 1.3.1 or later from an older release on a non-default backend: before 1.3.1, knowledge banks always used pgvector HNSW and native text search, whatever was configured. This command moves the passages onto the configured backends. Vector indexes of another type are dropped and every bank's index is built again on the configured backend, so the server starts with them in place. The text-search column and index are rebuilt from the passage text. Nothing is re-embedded.
 
 Run it with the server stopped and the same `HINDSIGHT_API_*` settings the server uses, then start the server:
 
