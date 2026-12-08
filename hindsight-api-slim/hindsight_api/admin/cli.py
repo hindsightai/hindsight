@@ -1891,6 +1891,66 @@ def reembed(
         typer.echo("Next: restart every server with the new model, then run `hindsight-admin reembed --finish`.")
 
 
+@app.command(name="repair-knowledge-bank")
+def repair_knowledge_bank(
+    all_banks: bool = typer.Option(
+        False, "--all", help="Repair every knowledge bank in the base schema and all discovered tenant schemas."
+    ),
+    schema: str | None = typer.Option(
+        None,
+        "--schema",
+        "-s",
+        help="Limit to a single schema. Defaults to the base schema plus discovered tenant schemas.",
+    ),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Report what would be repaired without changing anything."),
+):
+    """Repair the knowledge banks' derived state. Run it with the server stopped and the server's settings.
+
+    Backends: the server refuses to start when stored knowledge-bank passages sit on another backend than
+    HINDSIGHT_API_VECTOR_EXTENSION / HINDSIGHT_API_TEXT_SEARCH_EXTENSION — after a backend switch, or
+    after upgrading to 1.3.1+ from an older release on a non-default backend, where knowledge banks
+    always used pgvector HNSW and native text search (#7264). This moves them onto the configured
+    backends: vector indexes of another type are dropped (the server builds the configured ones on
+    first use), and the text-search column and index are rebuilt. Nothing is re-embedded. Every
+    knowledge bank shares these tables, so the repair is per schema, not per bank.
+
+    PostgreSQL only. Memory banks are not touched: see repair-bank.
+    """
+    from ..migrations import convert_knowledge_backends
+
+    if not all_banks:
+        typer.echo("Error: pass --all (the repair covers every knowledge bank in a schema).", err=True)
+        raise typer.Exit(2)
+    config = HindsightConfig.from_env()
+    if not config.database_url:
+        typer.echo("Error: Database URL not configured.", err=True)
+        raise typer.Exit(1)
+    if is_oracle_url(config.database_url):
+        typer.echo("Error: repair-knowledge-bank is PostgreSQL-only.", err=True)
+        raise typer.Exit(1)
+
+    resolved_url = asyncio.run(resolve_database_url(config.database_url))
+    schemas = [schema] if schema else asyncio.run(_resolve_schemas(config.database_schema))
+    verb = "would be dropped" if dry_run else "dropped"
+    typer.echo(f"Backends: vector={config.vector_extension}, text search={config.text_search_extension}")
+    for target_schema in schemas:
+        result = convert_knowledge_backends(
+            resolved_url,
+            vector_extension=config.vector_extension,
+            text_search_extension=config.text_search_extension,
+            schema=target_schema,
+            pg_search_tokenizer=config.text_search_extension_pg_search_tokenizer,
+            dry_run=dry_run,
+        )
+        converted = "would be converted" if dry_run else "converted"
+        text_search = converted if result.text_search_converted else "already matching"
+        typer.echo(
+            f"  {result.schema}: {len(result.dropped_vector_indexes)} vector index(es) {verb}, text search {text_search}"
+        )
+    if not dry_run:
+        typer.echo("Done. Start the server; it builds the knowledge-bank vector indexes on first use.")
+
+
 @app.command(
     name="chatgpt",
     context_settings={"allow_extra_args": True, "ignore_unknown_options": True, "help_option_names": []},

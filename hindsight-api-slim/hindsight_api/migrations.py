@@ -843,8 +843,8 @@ def ensure_embedding_dimension(
 
 #: Appended to a refused backend switch when knowledge-bank passages are among the populated tables.
 _KB_CLEAR_HINT = (
-    "\n  Knowledge banks hold passages too: delete the knowledge banks and ingest their documents again "
-    "after the switch, or keep the current extension."
+    "\n  Knowledge banks hold passages too: with the server stopped, run `hindsight-admin repair-knowledge-bank` "
+    "to move them onto the configured extension (no re-embedding), or keep the current extension."
 )
 
 
@@ -1322,6 +1322,120 @@ def _add_kb_passages_search_column(conn: Connection, schema_name: str, text_sear
         conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS search_vector TEXT"))
 
 
+#: Each text-search backend's ``search_vector`` column type and index access method. pgroonga,
+#: pg_textsearch and pg_search index the base text columns and keep a dummy TEXT column, so the
+#: column-type check still tells them apart from native and vchord; pg_textsearch and pg_search
+#: share ``bm25`` and are told apart by pg_search's ``key_field`` reloption.
+_TEXT_SEARCH_SHAPE: dict[str, tuple[str, str]] = {
+    "native": ("tsvector", "gin"),
+    "vchord": ("bm25vector", "bm25"),
+    "pg_textsearch": ("text", "bm25"),
+    "pgroonga": ("text", "pgroonga"),
+    "pg_search": ("text", "bm25"),
+}
+
+
+@dataclass(frozen=True)
+class KnowledgeBackendConversion:
+    schema: str
+    dropped_vector_indexes: list[str]
+    text_search_converted: bool
+
+
+def convert_knowledge_backends(
+    database_url: str,
+    vector_extension: str,
+    text_search_extension: str,
+    schema: str | None = None,
+    pg_search_tokenizer: str | None = None,
+    dry_run: bool = False,
+) -> KnowledgeBackendConversion:
+    """Move stored knowledge-bank passages onto the configured backends: the first step of
+    ``hindsight-admin repair-knowledge-bank``. ``dry_run`` reports what would change and changes nothing.
+
+    Startup refuses a backend switch over stored passages (``ensure_vector_extension``,
+    ``ensure_text_search_extension``); this is the operator's way through it, run with the server
+    stopped. Nothing is re-embedded: the vectors stay, and every text-search shape derives from the
+    passage ``text``. Vector indexes of another type are dropped and the knowledge store builds the
+    configured ones on first use (knowledge/store.py, ``_reconcile_vector_indexes``). The text-search
+    column and index are rebuilt here. It is also how a deployment from before 1.3.1 boots on a
+    non-default backend: knowledge banks always used HNSW and native text search then (#7264).
+    """
+    schema_name = schema or "public"
+    pg_search_tokenizer = normalize_pg_search_tokenizer(pg_search_tokenizer)
+    target_index_type = index_type_keyword(vector_extension)
+    engine = create_engine(to_libpq_url(database_url), poolclass=NullPool)
+    try:
+        with engine.connect() as conn:
+            dropped = []
+            for table_name, index_name, indexdef in conn.execute(
+                text("""
+                    SELECT t.relname, i.relname, pg_get_indexdef(i.oid)
+                    FROM pg_class t
+                    JOIN pg_namespace n ON n.oid = t.relnamespace
+                    JOIN pg_index x ON x.indrelid = t.oid
+                    JOIN pg_class i ON i.oid = x.indexrelid
+                    WHERE n.nspname = :schema
+                      AND t.relname IN ('kb_passages', 'kb_passage_vectors')
+                      AND i.relname LIKE 'idx\\_kb%emb%'
+                """),
+                {"schema": schema_name},
+            ).fetchall():
+                if f" USING {target_index_type} " not in indexdef:
+                    if not dry_run:
+                        logger.info(
+                            f"Dropping {index_name} on {schema_name}.{table_name}: not a {vector_extension} index"
+                        )
+                        conn.execute(text(f'DROP INDEX IF EXISTS "{schema_name}"."{index_name}"'))
+                    dropped.append(index_name)
+
+            column_type = conn.execute(
+                text("""
+                    SELECT udt_name FROM information_schema.columns
+                    WHERE table_schema = :schema AND table_name = 'kb_passages' AND column_name = 'search_vector'
+                """),
+                {"schema": schema_name},
+            ).scalar()
+            index_info = conn.execute(
+                text("""
+                    SELECT am.amname, pg_get_indexdef(i.oid)
+                    FROM pg_class i
+                    JOIN pg_namespace n ON n.oid = i.relnamespace
+                    JOIN pg_am am ON am.oid = i.relam
+                    WHERE n.nspname = :schema AND i.relname = :index_name
+                """),
+                {"schema": schema_name, "index_name": text_search_index_name("kb_passages")},
+            ).fetchone()
+            target_column_type, target_am = _TEXT_SEARCH_SHAPE[text_search_extension]
+            text_search_matches = (
+                column_type == target_column_type
+                and index_info is not None
+                and index_info[0] == target_am
+                and ("key_field" in index_info[1]) == (text_search_extension == "pg_search")
+            )
+            if not text_search_matches and not dry_run:
+                table = f'"{schema_name}".kb_passages'
+                logger.info(f"Converting {table} text search to {text_search_extension}")
+                conn.execute(text(f'DROP INDEX IF EXISTS "{schema_name}".{text_search_index_name("kb_passages")}'))
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN IF EXISTS search_vector"))
+                _add_kb_passages_search_column(conn, schema_name, text_search_extension)
+                # The two backends whose column holds per-row values: fill it as the store writes it.
+                if text_search_extension == "native":
+                    conn.execute(text(f"UPDATE {table} SET search_vector = to_tsvector('simple', coalesce(text, ''))"))
+                elif text_search_extension == "vchord":
+                    conn.execute(
+                        text(
+                            f"UPDATE {table} SET search_vector = "
+                            "tokenize(COALESCE(text, ''), 'llmlingua2')::bm25_catalog.bm25vector"
+                        )
+                    )
+                _create_text_search_index(conn, schema_name, "kb_passages", text_search_extension, pg_search_tokenizer)
+            conn.commit()
+    finally:
+        engine.dispose()
+    return KnowledgeBackendConversion(schema_name, dropped, not text_search_matches)
+
+
 def ensure_text_search_extension(
     database_url: str,
     text_search_extension: str = "native",
@@ -1370,27 +1484,7 @@ def ensure_text_search_extension(
             conn.commit()
             tables_to_check = ["kb_passages"]
 
-        # Determine target column type and index type
-        if text_search_extension == "vchord":
-            target_column_type = "bm25vector"
-            target_index_type = "bm25"
-        elif text_search_extension == "pg_textsearch":
-            target_column_type = "text"
-            target_index_type = "bm25"
-        elif text_search_extension == "pgroonga":
-            # pgroonga indexes the base text columns directly. We keep a dummy
-            # TEXT column named search_vector for symmetry with pg_textsearch
-            # and so the column-type mismatch detection above keeps working.
-            target_column_type = "text"
-            target_index_type = "pgroonga"
-        elif text_search_extension == "pg_search":
-            # ParadeDB: same column type / access method as pg_textsearch.
-            # Disambiguated below by inspecting the index reloptions (key_field).
-            target_column_type = "text"
-            target_index_type = "bm25"
-        else:  # native
-            target_column_type = "tsvector"
-            target_index_type = "gin"
+        target_column_type, target_index_type = _TEXT_SEARCH_SHAPE[text_search_extension]
 
         mismatched_tables = []
         tables_with_data = []

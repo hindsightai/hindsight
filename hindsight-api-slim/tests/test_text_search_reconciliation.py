@@ -389,7 +389,7 @@ def test_populated_kb_passages_refuse_a_backend_switch(monkeypatch, extension):
         {**_memory_on(extension), "kb_passages": _TableState(column="tsvector", index="gin", rows=50)},
     )
 
-    with pytest.raises(RuntimeError, match=r"(?s)kb_passages\(50 rows\).*delete the knowledge banks"):
+    with pytest.raises(RuntimeError, match=r"(?s)kb_passages\(50 rows\).*repair-knowledge-bank"):
         migrations.ensure_text_search_extension("postgresql://unused", text_search_extension=extension)
 
     _assert_no_schema_changes(conn)

@@ -516,8 +516,9 @@ class PostgresKnowledgeStore(KnowledgeStore):
         DiskANN, vchordrq); ScaNN gets one for the table, as memory_units does, and only past the rows
         AlloyDB needs to build it (until then search scans exactly). An index of another type — the
         backend changed — is dropped and the banks' are built again; only on empty tables, as startup
-        (``migrations.ensure_vector_extension``) refuses the switch over stored passages. On an unchanged backend this is one
-        catalog read."""
+        (``migrations.ensure_vector_extension``) refuses the switch over stored passages unless
+        ``hindsight-admin repair-knowledge-bank`` dropped them first. A bank missing its index gets it
+        back. On an unchanged backend this is two catalog reads."""
         ext = get_config().vector_extension
         per_bank = uses_per_bank_vector_indexes(ext)
         table_index = _TABLE_INDEX[table_name]
@@ -537,8 +538,12 @@ class PostgresKnowledgeStore(KnowledgeStore):
             logger.info(f"Dropping knowledge vector index {name}: not a {ext} index")
             await conn.execute(f"DROP INDEX IF EXISTS {fq_table(name)}")
         if per_bank:
-            if stale:
-                await self._create_bank_indexes(conn, table_name)
+            # Every bank without its index gets it: the ones just dropped, and the ones
+            # `hindsight-admin repair-knowledge-bank` dropped (#7264).
+            kept = {r["indexname"] for r in rows} - set(stale)
+            for row in await conn.fetch(f"SELECT bank_id FROM {fq_table('banks')} WHERE kind = 'knowledge'"):
+                if _bank_index(table_name, row["bank_id"]) not in kept:
+                    await self._create_bank_index(conn, table_name, row["bank_id"])
             return
         if any(r["indexname"] == table_index for r in rows) and table_index not in stale:
             return
