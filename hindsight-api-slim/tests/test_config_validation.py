@@ -1064,3 +1064,31 @@ def test_worker_reserved_and_legacy_both_set_is_rejected(monkeypatch):
 
     with pytest.raises(ValueError, match="RESERVED_SLOTS"):
         HindsightConfig.from_env()
+
+
+@pytest.mark.parametrize(
+    ("num_ctx", "completion", "explicit", "expected"),
+    [
+        (None, None, None, 100_000),  # no Ollama window: the fixed default
+        ("32768", "8192", None, int((32768 - 8192) * 0.9)),  # #7260: fits the window
+        ("32768", None, None, int(32768 * 0.75 * 0.9)),  # uncapped reply: a quarter kept back
+        ("1000000", None, None, 100_000),  # a huge window never raises the default
+        ("32768", "8192", "50000", 50_000),  # an explicit budget always wins
+    ],
+)
+def test_reflect_context_budget_follows_ollama_num_ctx(monkeypatch, num_ctx, completion, explicit, expected):
+    """The reflect budget must fit the context Hindsight asks Ollama for (#7260)."""
+    from hindsight_api.config import HindsightConfig
+
+    monkeypatch.setenv("HINDSIGHT_API_LLM_PROVIDER", "mock")
+    for name, value in (
+        ("HINDSIGHT_API_LLM_OLLAMA_NUM_CTX", num_ctx),
+        ("HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS", completion),
+        ("HINDSIGHT_API_REFLECT_MAX_CONTEXT_TOKENS", explicit),
+    ):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+
+    assert HindsightConfig.from_env().reflect_max_context_tokens == expected

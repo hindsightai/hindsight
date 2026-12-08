@@ -2979,6 +2979,20 @@ def _env_int(env_var: str) -> int | None:
     return int(raw) if raw else None
 
 
+def _reflect_context_budget_for(num_ctx: int | None) -> int:
+    """Default reflect context budget: the fixed default, or less when Ollama's window is smaller.
+
+    The budget is where the loop stops gathering and synthesizes, so it must fit the window
+    Hindsight asks Ollama for (#7260). Leave room for the reply (the completion cap, or a
+    quarter of the window when uncapped), then 10% for what the estimate leaves out: tool
+    schemas, and tokenizer drift from the o200k_base count.
+    """
+    if num_ctx is None:
+        return DEFAULT_REFLECT_MAX_CONTEXT_TOKENS
+    reply = _env_int_or(ENV_REFLECT_MAX_COMPLETION_TOKENS, None) or num_ctx // 4
+    return max(1, min(DEFAULT_REFLECT_MAX_CONTEXT_TOKENS, int((num_ctx - reply) * 0.9)))
+
+
 def _env_int_or(env_var: str, default: int | None) -> int | None:
     """`_env_int` with a caller-supplied fallback. Reads the variable once, same reason.
 
@@ -6351,9 +6365,8 @@ class HindsightConfig:
                 os.getenv(ENV_MENTAL_MODEL_DELTA_GATE_MAX_MEMORIES),
                 DEFAULT_MENTAL_MODEL_DELTA_GATE_MAX_MEMORIES,
             ),
-            reflect_max_context_tokens=int(
-                os.getenv(ENV_REFLECT_MAX_CONTEXT_TOKENS, str(DEFAULT_REFLECT_MAX_CONTEXT_TOKENS))
-            ),
+            reflect_max_context_tokens=_env_int_or(ENV_REFLECT_MAX_CONTEXT_TOKENS, None)
+            or _reflect_context_budget_for(_env_int_or(ENV_LLM_OLLAMA_NUM_CTX, None)),
             reflect_wall_timeout=int(os.getenv(ENV_REFLECT_WALL_TIMEOUT, str(DEFAULT_REFLECT_WALL_TIMEOUT))),
             reflect_mission=os.getenv(ENV_REFLECT_MISSION) or None,
             reflect_source_facts_max_tokens=int(
