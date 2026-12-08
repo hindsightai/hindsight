@@ -310,7 +310,8 @@ export function SessionTrace({
   const edge = (dir: "older" | "newer") =>
     loading === dir ? (
       <Spinner size="sm" />
-    ) : dir === "older" && !canLoadOlder && turns.length > 0 ? (
+    ) : // The session's real start, not the oldest end of a window (a dialog reads a few turns).
+    dir === "older" && !canLoadOlder && turns.some((x) => x.seq === 1) ? (
       t("traceStart")
     ) : null;
 
