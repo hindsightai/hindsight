@@ -24,7 +24,6 @@ from hindsight_api.engine.providers.openai_compatible_llm import (
 from hindsight_api.worker.stage import StageHolder, bind_holder, set_stage
 from tests.ollama_stub import OllamaStub, chat_body, ollama_stub
 
-
 # These tests assert the default json_object behaviour, not a job's JSON-mode override.
 pytestmark = pytest.mark.usefixtures("default_json_mode")
 
@@ -685,6 +684,17 @@ async def test_a_reply_that_echoes_the_schema_is_drawn_again():
         ).content
         assert result.ok is True
         assert create.await_count == 2
+
+        # Any other wrong shape still fails at once: callers like reflect recover from it themselves.
+        create.side_effect = [_response(content='{"ok": "maybe", "extra": [1]}')]
+        create.reset_mock()
+        with pytest.raises(ValueError):
+            await llm.call(
+                messages=[{"role": "user", "content": "Return whether this worked."}],
+                response_format=SimpleJsonResponse,
+                max_retries=3,
+            )
+        assert create.await_count == 1
 
         create.side_effect = [_response(content=echo)]
         with pytest.raises(ValueError):
