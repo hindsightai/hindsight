@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowDownUp, Bot, User, Wrench } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, Bot, ChevronRight, Coins, User, Wrench } from "lucide-react";
 import type { SessionTurn } from "@/lib/api";
-import { buildTrace, type TraceGroup, type TraceStep } from "@/lib/sessions";
+import {
+  buildTrace,
+  tokenTotal,
+  type TraceGroup,
+  type TraceStep,
+  type TraceTokens,
+} from "@/lib/sessions";
 import { JsonViewer } from "@/components/ui/json-viewer";
 import { ToneChip, type ChipTone } from "@/components/ui/facet-chip";
 import { Spinner } from "@/components/ui/spinner";
@@ -24,14 +30,21 @@ const KIND_TONE: Record<TraceStep["kind"], ChipTone> = {
 };
 
 function duration(ms: number) {
-  // No time between a call and its output is a call stamped on arrival with its output (turns sent
-  // before clients sent the time they were said), not a tool that took no time.
+  // No time at all is a step stamped on arrival with the one before it (turns sent before clients
+  // sent the time they were said), not one that took no time.
   if (ms <= 0) return "—";
   if (ms < 1000) return `${ms} ms`;
   const s = ms / 1000;
   if (s < 60) return `${s.toFixed(1)} s`;
   const m = Math.floor(s / 60);
   return `${m}m ${Math.round(s % 60)}s`;
+}
+
+/** Tokens as the model-call trace writes them: 1.2k, 3.4M. */
+function tokens(n: number) {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
 function timeOf(ms: number, locale: string) {
@@ -46,16 +59,16 @@ function timeOf(ms: number, locale: string) {
 function stepAt(groups: TraceGroup[], seq: number | null) {
   if (seq === null) return null;
   for (const g of groups) {
-    if (g.prompt?.seq === seq) return g.prompt;
+    if (g.prompt?.seq === seq) return { group: g.key, step: g.prompt };
     const step = g.steps.find((s) => s.seq === seq || s.outputSeq === seq);
-    if (step) return step;
+    if (step) return { group: g.key, step };
   }
   return null;
 }
 
 function kindLabel(step: TraceStep, t: Translate) {
   if (step.kind === "user") return t("roleUser");
-  if (step.kind === "assistant") return t("roleAgent");
+  if (step.kind === "assistant") return t("traceModelCall");
   return t("traceToolLabel");
 }
 
@@ -82,14 +95,15 @@ function StepChip({ step, t }: { step: TraceStep; t: Translate }) {
 
 /**
  * The session's trace, in the style of the model-call trace: on the left each conversational turn
- * (what the user asked) with its steps, each a chip, a one-line summary, its duration and a bar for
- * where it falls in its turn; on the right the picked step in full.
+ * (what the user asked; its time, tools and tokens) and, opened, its steps: each model call and
+ * each tool call, with a summary, its duration (and a call's tokens) and a bar for where it falls
+ * in its turn; on the right the picked step in full.
  *
- * Newest first by default, the order of the rest of the page, with a button to read it oldest
- * first; turns and steps follow the same order, so the direction never changes inside the list.
- * More turns load when either end scrolls into view: older at the far end, newer (when opened at
- * a search hit) at the near end. The newest turn, while the agent is still in it, is marked
- * running; it is "what the agent is working on now".
+ * Turns are newest first by default, with a button to read them oldest first; the steps inside a
+ * turn always read in the order they happened (newest-first steps read backwards). Turns are
+ * closed but the newest and the picked one, so the list reads turn by turn, and an open turn's
+ * header stays on top while its steps scroll under it. More turns load when either end scrolls
+ * into view. The newest turn, while the agent is still in it, is marked running.
  */
 export function SessionTrace({
   turns,
@@ -119,30 +133,41 @@ export function SessionTrace({
   const [newestFirst, setNewestFirst] = useState(true);
   const chronological = useMemo(() => buildTrace(turns), [turns]);
   const groups = useMemo(
-    () =>
-      newestFirst
-        ? chronological.map((g) => ({ ...g, steps: [...g.steps].reverse() })).reverse()
-        : chronological,
+    () => (newestFirst ? [...chronological].reverse() : chronological),
     [chronological, newestFirst]
   );
   const newestKey = chronological.at(-1)?.key ?? null;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ group: string; step: string } | null>(null);
+  // Turns the reader opened or closed, against the default (open: the newest and the picked one).
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
   const nearRef = useRef<HTMLDivElement>(null);
   const farRef = useRef<HTMLDivElement>(null);
 
-  // A search hit picks its step; with nothing picked, the newest step is shown.
+  // A search hit picks its step (and opens its turn).
   useEffect(() => {
     const hit = stepAt(chronological, focusSeq);
-    if (hit) setPicked(hit.key);
+    if (hit) setPicked({ group: hit.group, step: hit.step.key });
     // Only when the hit changes or its turns arrive, not on every poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusSeq, chronological.length]);
   const all = useMemo(
-    () => chronological.flatMap((g) => (g.prompt ? [g.prompt, ...g.steps] : g.steps)),
+    () =>
+      chronological.flatMap((g) =>
+        (g.prompt ? [g.prompt, ...g.steps] : g.steps).map((step) => ({ group: g.key, step }))
+      ),
     [chronological]
   );
-  const current = all.find((s) => s.key === picked) ?? all.at(-1) ?? null;
+  const current = all.find((x) => x.step.key === picked?.step) ?? all.at(-1) ?? null;
+  const isOpen = (key: string) =>
+    (key === newestKey || key === current?.group) !== flipped.has(key);
+  const toggle = (key: string) =>
+    setFlipped((f) => {
+      const next = new Set(f);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   // Keep the reader's place when turns arrive above what is on screen (newer ones, newest first;
   // older ones, oldest first): the list grows upwards by their height, so it is scrolled down by
@@ -204,7 +229,7 @@ export function SessionTrace({
     ) : null;
 
   return (
-    <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(260px,5fr)_7fr]">
+    <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(280px,5fr)_7fr]">
       <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/60 bg-card">
         <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
           <span>{t("traceTurns", { count: chronological.length })}</span>
@@ -220,7 +245,7 @@ export function SessionTrace({
         <div
           ref={listRef}
           onScroll={() => listRef.current && (shape.current.top = listRef.current.scrollTop)}
-          className="max-h-[70vh] min-w-0 overflow-y-auto p-2"
+          className="max-h-[70vh] min-w-0 overflow-y-auto px-2 pb-2"
         >
           <div
             ref={nearRef}
@@ -233,15 +258,17 @@ export function SessionTrace({
               {t("timelineEmpty")}
             </p>
           ) : (
-            <ol className="space-y-3">
+            <ol className="space-y-1">
               {groups.map((g) => (
                 <GroupRows
                   key={g.key}
                   group={g}
                   title={g.prompt?.text ?? (g.key === newestKey && request ? request : null)}
                   running={running && g.key === newestKey}
-                  picked={current?.key ?? null}
-                  onPick={setPicked}
+                  open={isOpen(g.key)}
+                  onToggle={() => toggle(g.key)}
+                  picked={current?.step.key ?? null}
+                  onPick={(step) => setPicked({ group: g.key, step })}
                   t={t}
                   locale={locale}
                 />
@@ -259,7 +286,7 @@ export function SessionTrace({
 
       <div className="min-w-0 self-start rounded-xl border border-border/60 bg-card p-4 md:sticky md:top-4 md:max-h-[calc(70vh+2.5rem)] md:overflow-y-auto">
         {current ? (
-          <StepDetail step={current} t={t} locale={locale} />
+          <StepDetail step={current.step} t={t} locale={locale} />
         ) : (
           <p className="py-6 text-center text-xs text-muted-foreground">{t("tracePick")}</p>
         )}
@@ -268,10 +295,21 @@ export function SessionTrace({
   );
 }
 
+function TokensLabel({ value }: { value: TraceTokens }) {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <Coins className="h-2.5 w-2.5" aria-hidden />
+      {tokens(tokenTotal(value))}
+    </span>
+  );
+}
+
 function GroupRows({
   group,
   title,
   running,
+  open,
+  onToggle,
   picked,
   onPick,
   t,
@@ -280,50 +318,72 @@ function GroupRows({
   group: TraceGroup;
   title: string | null;
   running: boolean;
+  open: boolean;
+  onToggle: () => void;
   picked: string | null;
-  onPick: (key: string) => void;
+  onPick: (step: string) => void;
   t: Translate;
   locale: string;
 }) {
   const span = Math.max(group.end - group.start, 1);
   const tools = group.steps.filter((s) => s.kind === "tool").length;
+  const calls = group.steps.filter((s) => s.kind === "assistant").length;
   const failed = group.steps.some((s) => s.error);
   return (
     <li className="min-w-0">
-      {/* The turn: what the user asked, and what it took (still going, when the agent is in it). */}
-      <button
-        type="button"
+      {/* The turn: what the user asked, and what it took. Open, it stays on top of its steps. */}
+      <div
         data-seq={group.prompt?.seq}
-        onClick={() => group.prompt && onPick(group.prompt.key)}
         className={cn(
-          "w-full rounded-md px-2 py-1.5 text-left transition-colors",
+          "flex min-w-0 items-start gap-1 rounded-md bg-card transition-colors",
+          open && "sticky top-0 z-10 border-b border-border/60 shadow-sm",
           group.prompt && picked === group.prompt.key ? "bg-muted" : "hover:bg-muted/50"
         )}
       >
-        <div className="flex min-w-0 items-start gap-2">
-          {running ? (
-            <Spinner size="sm" className="mt-0.5 shrink-0" />
-          ) : (
-            <span
-              className={cn(
-                "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
-                failed ? "bg-red-500" : "bg-green-500"
-              )}
-            />
-          )}
-          <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium">
-            {title ?? t("traceNoPrompt")}
-          </span>
-          {running && <ToneChip tone="emerald" label={t("traceRunning")} className="shrink-0" />}
-        </div>
-        <div className="mt-0.5 pl-3.5 font-mono text-[10px] text-muted-foreground">
-          {timeOf(group.start, locale)}
-          {tools > 0 && ` · ${t("traceToolCount", { count: tools })}`}
-          {` · ${duration(group.end - group.start)}`}
-        </div>
-      </button>
-      {group.steps.length > 0 && (
-        <ol className="ml-2.5 space-y-0.5 border-l border-border pl-1.5">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label={t("traceToggle")}
+          className="mt-1.5 shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
+        >
+          <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-90")} />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (group.prompt) onPick(group.prompt.key);
+            if (!open) onToggle();
+          }}
+          className="min-w-0 flex-1 py-1.5 pr-2 text-left"
+        >
+          <div className="flex min-w-0 items-start gap-2">
+            {running ? (
+              <Spinner size="sm" className="mt-0.5 shrink-0" />
+            ) : (
+              <span
+                className={cn(
+                  "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
+                  failed ? "bg-red-500" : "bg-green-500"
+                )}
+              />
+            )}
+            <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium">
+              {title ?? t("traceNoPrompt")}
+            </span>
+            {running && <ToneChip tone="emerald" label={t("traceRunning")} className="shrink-0" />}
+          </div>
+          <div className="mt-0.5 flex flex-wrap gap-x-2 pl-3.5 font-mono text-[10px] text-muted-foreground">
+            <span>{timeOf(group.start, locale)}</span>
+            <span>{duration(group.end - group.start)}</span>
+            {calls > 0 && <span>{t("traceCallCount", { count: calls })}</span>}
+            {tools > 0 && <span>{t("traceToolCount", { count: tools })}</span>}
+            {group.tokens && <TokensLabel value={group.tokens} />}
+          </div>
+        </button>
+      </div>
+      {open && group.steps.length > 0 && (
+        <ol className="my-1 ml-3 space-y-0.5 border-l border-border pl-1.5">
           {group.steps.map((step) => (
             <li key={step.key}>
               <StepRow
@@ -333,7 +393,6 @@ function GroupRows({
                 selected={picked === step.key}
                 onClick={() => onPick(step.key)}
                 t={t}
-                locale={locale}
               />
             </li>
           ))}
@@ -343,7 +402,7 @@ function GroupRows({
   );
 }
 
-/** One step, like a span of the model-call trace: chip, summary, duration, and its bar. */
+/** One step, like a span of the model-call trace: chip, summary, duration (and tokens), its bar. */
 function StepRow({
   step,
   start,
@@ -351,7 +410,6 @@ function StepRow({
   selected,
   onClick,
   t,
-  locale,
 }: {
   step: TraceStep;
   start: number;
@@ -359,10 +417,12 @@ function StepRow({
   selected: boolean;
   onClick: () => void;
   t: Translate;
-  locale: string;
 }) {
   const left = Math.min(98, Math.max(0, ((step.start - start) / span) * 100));
   const width = Math.max(2, Math.min(100 - left, ((step.end - step.start) / span) * 100));
+  const summary =
+    step.text.split("\n").find((l) => l.trim()) ??
+    (step.kind === "assistant" ? t("traceCallsTools") : "");
   return (
     <button
       type="button"
@@ -376,17 +436,22 @@ function StepRow({
       <div className="flex min-w-0 items-center gap-2">
         <StepChip step={step} t={t} />
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-          {step.text.split("\n")[0]}
+          {summary}
         </span>
-        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-          {step.kind === "tool" ? duration(step.end - step.start) : timeOf(step.start, locale)}
+        <span className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-muted-foreground">
+          {step.tokens && <TokensLabel value={step.tokens} />}
+          {duration(step.end - step.start)}
         </span>
       </div>
       <div className="relative mt-1 h-1.5 rounded bg-muted/40">
         <div
           className={cn(
             "absolute top-0 h-full rounded",
-            step.error ? "bg-red-500/70" : "bg-primary/70"
+            step.error
+              ? "bg-red-500/70"
+              : step.kind === "tool"
+                ? "bg-violet-500/70"
+                : "bg-primary/70"
           )}
           style={{ left: `${left}%`, width: `${width}%` }}
         />
@@ -402,6 +467,7 @@ function StepDetail({ step, t, locale }: { step: TraceStep; t: Translate; locale
   const output = step.output ?? "";
   const long = output.length > OUTPUT_CAP;
   const answered = step.outputSeq !== undefined;
+  const timed = step.kind !== "user";
   return (
     <div className="space-y-4">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -419,12 +485,20 @@ function StepDetail({ step, t, locale }: { step: TraceStep; t: Translate; locale
           <span className="text-muted-foreground">{t("traceStarted")}</span>{" "}
           <span className="font-mono">{new Date(step.start).toLocaleString(locale)}</span>
         </div>
-        {step.kind === "tool" && (
+        {timed && (
           <div>
             <span className="text-muted-foreground">{t("traceDuration")}</span>{" "}
             <span className="font-mono">
-              {answered ? duration(step.end - step.start) : t("traceRunning")}
+              {step.kind === "tool" && !answered
+                ? t("traceRunning")
+                : duration(step.end - step.start)}
             </span>
+          </div>
+        )}
+        {step.model && (
+          <div>
+            <span className="text-muted-foreground">{t("traceModel")}</span>{" "}
+            <span className="font-mono">{step.model}</span>
           </div>
         )}
         <div>
@@ -435,6 +509,27 @@ function StepDetail({ step, t, locale }: { step: TraceStep; t: Translate; locale
           </span>
         </div>
       </div>
+
+      {step.tokens && (
+        <div className="flex flex-wrap gap-x-6 gap-y-1 border-t border-border pt-3 text-sm">
+          {(
+            [
+              ["traceTokensInput", step.tokens.input],
+              ["traceTokensOutput", step.tokens.output],
+              ["traceTokensCacheRead", step.tokens.cacheRead],
+              ["traceTokensCacheWrite", step.tokens.cacheWrite],
+              ["traceTokensTotal", tokenTotal(step.tokens)],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key}>
+              <span className="text-muted-foreground">{t(key)}:</span>{" "}
+              <span className={cn("font-mono", key === "traceTokensTotal" && "font-medium")}>
+                {value.toLocaleString(locale)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {step.kind === "tool" ? (
         <>
@@ -478,9 +573,11 @@ function StepDetail({ step, t, locale }: { step: TraceStep; t: Translate; locale
             )}
           </div>
         </>
-      ) : (
+      ) : step.text ? (
         <div>
-          <h4 className="mb-2 text-sm font-semibold">{t("traceMessage")}</h4>
+          <h4 className="mb-2 text-sm font-semibold">
+            {step.kind === "user" ? t("traceMessage") : t("traceReply")}
+          </h4>
           <JsonViewer
             value={step.text}
             className={cn(
@@ -489,6 +586,8 @@ function StepDetail({ step, t, locale }: { step: TraceStep; t: Translate; locale
             )}
           />
         </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t("traceCallsTools")}</p>
       )}
     </div>
   );

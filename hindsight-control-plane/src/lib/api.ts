@@ -200,8 +200,19 @@ export type SessionTurn =
         type: "function";
         function: { name: string; arguments: string | Record<string, unknown> };
       }>;
+      /** The model call that wrote it, when the client sent it: one call can be several turns. */
+      model_call?: SessionModelCall | null;
     })
   | (SessionTurnBase & { role: "tool"; tool_call_id?: string; is_error?: boolean });
+
+export interface SessionModelCall {
+  id?: string | null;
+  model?: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+}
 
 /** A page of a session's turns, in `seq` order. */
 export interface SessionTurnsPage {

@@ -626,32 +626,7 @@ export function SessionDetail({
                 document.getElementById("session-timeline")?.scrollIntoView({ behavior: "smooth" })
               }
             />
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              <Section title={t("files")}>
-                {session.files.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t("noChanges")}</p>
-                ) : (
-                  <>
-                    <div className="mb-2 text-xs text-muted-foreground">
-                      {t("filesChanged", { count: session.files.length })}
-                    </div>
-                    <ul className="space-y-1 text-xs">
-                      {session.files.map((f) => (
-                        <li key={f.path} className="flex items-start justify-between gap-2">
-                          <span className="min-w-0 break-all font-mono">{f.path}</span>
-                          <span className="shrink-0 tabular-nums">
-                            <span className="text-emerald-600 dark:text-emerald-400">
-                              +{f.added}
-                            </span>{" "}
-                            <span className="text-red-600 dark:text-red-400">−{f.removed}</span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </Section>
-
+            <div className="grid items-start gap-4">
               <Section title={t("checkOutcomes")}>
                 {checks.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>

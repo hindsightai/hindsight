@@ -524,22 +524,41 @@ export function toolArgs(raw: string | object): Record<string, unknown> | string
   }
 }
 
-/** One step of a conversational turn in the trace: what was said, or one tool call and its result. */
+/** Tokens of one model call, or of a turn's calls added up. */
+export interface TraceTokens {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
+/** All the prompt tokens a call read (fresh, from the cache, written to it) plus what it wrote. */
+export function tokenTotal(t: TraceTokens) {
+  return t.input + t.output + t.cacheRead + t.cacheWrite;
+}
+
+/** One step of a conversational turn in the trace: what the user said, one model call (its text
+ *  and the tools it called come after it), or one tool call with its result. */
 export interface TraceStep {
   key: string;
   kind: "user" | "assistant" | "tool";
-  /** The turn the step was said or called in (a tool call: the agent's turn that made it). */
+  /** The turn the step was said or called in (a model call: its first turn). */
   seq: number;
   /** The turn that carries the tool's output, when it came. */
   outputSeq?: number;
+  /** A model call: from the step before it (when the model started) to its last turn. A tool call:
+   *  from the call to its output. What the user said: when it was said. */
   start: number;
-  /** When it ended: a tool call when its output came; anything else when it was said. */
   end: number;
   text: string;
   tool?: string;
   args?: Record<string, unknown> | string;
   output?: string;
   error?: boolean;
+  /** A model call that said: the model, and its tokens. */
+  model?: string;
+  callId?: string;
+  tokens?: TraceTokens;
 }
 
 /** A conversational turn: from one thing the user said to the next, with every step in between. */
@@ -549,13 +568,17 @@ export interface TraceGroup {
   steps: TraceStep[];
   start: number;
   end: number;
+  /** Its model calls' tokens added up; null when no call said. */
+  tokens: TraceTokens | null;
 }
 
 /**
  * The trace: the loaded turns as conversational turns (a user message and what followed it), oldest
- * first throughout, as a conversation reads. A tool call is one step with its output (matched by call id), so
- * its duration is from the call to the output. A user turn with no words is left out, as on the
- * timeline; an output whose call is not loaded is a step of its own.
+ * first. An agent turn is a model call; the turns one call wrote (its text, then each tool call,
+ * sharing the call's id) are one step, so its tokens count once. A model call takes the time from
+ * the step before it to its last turn; a tool call, from the call to its output (matched by call
+ * id). A user turn with no words is left out, as on the timeline; an output whose call is not
+ * loaded is a step of its own.
  */
 export function buildTrace(turns: SessionTurn[]): TraceGroup[] {
   const byCall = new Map<string, Extract<SessionTurn, { role: "tool" }>>();
@@ -564,13 +587,22 @@ export function buildTrace(turns: SessionTurn[]): TraceGroup[] {
   const used = new Set<number>();
   const groups: TraceGroup[] = [];
   let current: TraceGroup | null = null;
+  let call: TraceStep | null = null;
+  const open = (at: number, seq: number, prompt: TraceStep | null): TraceGroup => {
+    const g: TraceGroup = { key: `g${seq}`, prompt, steps: [], start: at, end: at, tokens: null };
+    groups.push(g);
+    return g;
+  };
   const add = (step: TraceStep) => {
-    if (!current) {
-      current = { key: `g${step.seq}`, prompt: null, steps: [], start: step.start, end: step.end };
-      groups.push(current);
-    }
+    current ??= open(step.start, step.seq, null);
     current.steps.push(step);
     current.end = Math.max(current.end, step.end);
+  };
+  const lastEnd = (at: number) => {
+    const g = current;
+    if (!g) return at;
+    const prev = g.steps.at(-1) ?? g.prompt;
+    return Math.min(prev ? prev.end : g.start, at);
   };
   for (const turn of [...turns].sort((a, b) => a.seq - b.seq)) {
     const at = Date.parse(turn.at);
@@ -584,31 +616,65 @@ export function buildTrace(turns: SessionTurn[]): TraceGroup[] {
         end: at,
         text: turn.content,
       };
-      current = { key: `g${turn.seq}`, prompt, steps: [], start: at, end: at };
-      groups.push(current);
+      current = open(at, turn.seq, prompt);
+      call = null;
     } else if (turn.role === "assistant") {
-      if (turn.content.trim())
-        add({
+      const mc = turn.model_call ?? null;
+      if (call && mc?.id && call.callId === mc.id) {
+        // The same model call, written over more turns: one step, ending at its last turn.
+        call.end = Math.max(call.end, at);
+        if (turn.content.trim())
+          call.text = call.text ? `${call.text}\n\n${turn.content}` : turn.content;
+        if (current) current.end = Math.max(current.end, at);
+      } else {
+        const tokens = mc
+          ? {
+              input: mc.input_tokens,
+              output: mc.output_tokens,
+              cacheRead: mc.cache_read_tokens,
+              cacheWrite: mc.cache_write_tokens,
+            }
+          : undefined;
+        call = {
           key: `a${turn.seq}`,
           kind: "assistant",
           seq: turn.seq,
-          start: at,
+          start: lastEnd(at),
           end: at,
           text: turn.content,
-        });
-      for (const call of turn.tool_calls ?? []) {
-        const out = byCall.get(call.id);
+          model: mc?.model ?? undefined,
+          callId: mc?.id ?? undefined,
+          tokens,
+        };
+        add(call);
+        if (tokens && current) {
+          const sum: TraceTokens = current.tokens ?? {
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+          };
+          current.tokens = {
+            input: sum.input + tokens.input,
+            output: sum.output + tokens.output,
+            cacheRead: sum.cacheRead + tokens.cacheRead,
+            cacheWrite: sum.cacheWrite + tokens.cacheWrite,
+          };
+        }
+      }
+      for (const tc of turn.tool_calls ?? []) {
+        const out = byCall.get(tc.id);
         if (out) used.add(out.seq);
         add({
-          key: `c${turn.seq}:${call.id}`,
+          key: `c${turn.seq}:${tc.id}`,
           kind: "tool",
           seq: turn.seq,
           outputSeq: out?.seq,
           start: at,
           end: out ? Math.max(at, Date.parse(out.at)) : at,
-          text: toolChip(call).target ?? "",
-          tool: call.function.name,
-          args: toolArgs(call.function.arguments),
+          text: toolChip(tc).target ?? "",
+          tool: tc.function.name,
+          args: toolArgs(tc.function.arguments),
           output: out?.content,
           error: out?.is_error,
         });

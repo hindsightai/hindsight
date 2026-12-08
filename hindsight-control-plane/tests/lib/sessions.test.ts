@@ -418,45 +418,72 @@ describe("summary sentences", () => {
 
 describe("buildTrace", () => {
   const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 10, 0, s)).toISOString();
-  it("groups turns from one user message to the next, a tool call with its output", () => {
+  const usage = {
+    input_tokens: 4,
+    output_tokens: 100,
+    cache_read_tokens: 900,
+    cache_write_tokens: 6,
+  };
+  it("groups turns from one user message to the next: model calls, then tools with their output", () => {
     const turns: SessionTurn[] = [
       { seq: 1, id: "1", at: at(0), role: "user", content: "list files" },
+      // One model call written as two turns (its text, then its tool call): one step.
       {
         seq: 2,
         id: "2",
-        at: at(1),
+        at: at(2),
+        role: "assistant",
+        content: "Looking.",
+        model_call: { id: "m1", ...usage },
+      },
+      {
+        seq: 3,
+        id: "3",
+        at: at(3),
         role: "assistant",
         content: "",
+        model_call: { id: "m1", ...usage },
         tool_calls: [
           { id: "c1", type: "function", function: { name: "Bash", arguments: '{"command":"ls"}' } },
         ],
       },
       {
-        seq: 3,
-        id: "3",
-        at: at(4),
+        seq: 4,
+        id: "4",
+        at: at(6),
         role: "tool",
         tool_call_id: "c1",
         content: "a.txt",
         is_error: true,
       },
-      { seq: 4, id: "4", at: at(5), role: "assistant", content: "One file." },
-      { seq: 5, id: "5", at: at(6), role: "user", content: " " },
-      { seq: 6, id: "6", at: at(7), role: "user", content: "thanks" },
+      {
+        seq: 5,
+        id: "5",
+        at: at(8),
+        role: "assistant",
+        content: "One file.",
+        model_call: { id: "m2", ...usage },
+      },
+      { seq: 6, id: "6", at: at(9), role: "user", content: " " },
+      { seq: 7, id: "7", at: at(10), role: "user", content: "thanks" },
     ];
     const [first, last] = buildTrace(turns);
-    expect(last.prompt?.text).toBe("thanks");
     expect(first.prompt?.text).toBe("list files");
-    expect(first.steps.map((s) => s.kind)).toEqual(["tool", "assistant"]);
-    const call = first.steps[0];
-    expect(call).toMatchObject({
+    expect(last.prompt?.text).toBe("thanks");
+    expect(first.steps.map((s) => s.kind)).toEqual(["assistant", "tool", "assistant"]);
+    const [call, tool, answer] = first.steps;
+    // The model took from the prompt to its last turn; counted once though written twice.
+    expect([(call.end - call.start) / 1000, call.tokens?.output]).toEqual([3, 100]);
+    expect(tool).toMatchObject({
       tool: "Bash",
       args: { command: "ls" },
       output: "a.txt",
       error: true,
-      outputSeq: 3,
     });
-    expect((call.end - call.start) / 1000).toBe(3);
-    expect((first.end - first.start) / 1000).toBe(5);
+    expect((tool.end - tool.start) / 1000).toBe(3);
+    // The next call starts when the tool's output came.
+    expect((answer.end - answer.start) / 1000).toBe(2);
+    expect(first.tokens?.output).toBe(200);
+    expect((first.end - first.start) / 1000).toBe(8);
   });
 });
