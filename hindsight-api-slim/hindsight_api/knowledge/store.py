@@ -497,7 +497,8 @@ class PostgresKnowledgeStore(KnowledgeStore):
                         f"dimensions (HINDSIGHT_API_KB_EMBEDDINGS_DIMENSIONS) or delete the knowledge "
                         f"banks and write them again."
                     )
-                # The halfvec indexes cast to the old size; they are rebuilt below at the new one.
+                # The halfvec indexes cast to the old size; _reconcile_vector_indexes below builds the
+                # banks' (all empty) back at the new one.
                 for name in await conn.fetch(
                     "SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND tablename = $2 AND indexname LIKE $3",
                     schema,
@@ -507,13 +508,7 @@ class PostgresKnowledgeStore(KnowledgeStore):
                     await conn.execute(f"DROP INDEX IF EXISTS {fq_table(name['indexname'])}")
                 await conn.execute(f"ALTER TABLE {passages} ALTER COLUMN embedding TYPE vector({dimension})")
                 self._dimension = dimension
-                # The banks, all empty, get their index back at the new size.
-                await self._create_bank_indexes(conn, table_name)
             await self._reconcile_vector_indexes(conn, schema, table_name)
-
-    async def _create_bank_indexes(self, conn: Any, table_name: str) -> None:
-        for row in await conn.fetch(f"SELECT bank_id FROM {fq_table('banks')} WHERE kind = 'knowledge'"):
-            await self._create_bank_index(conn, table_name, row["bank_id"])
 
     async def _reconcile_vector_indexes(self, conn: Any, schema: str, table_name: str) -> None:
         """Bring the table's vector indexes to the configured ``HINDSIGHT_API_VECTOR_EXTENSION``: the
