@@ -3147,6 +3147,22 @@ def test_cited_ids_max_items_stays_within_grammar_limits():
     assert properties["observation_ids"]["maxItems"] == 1
 
 
+def test_cited_ids_max_items_at_the_bound_is_unchanged():
+    presenter = ToolResultPresenter()
+    for i in range(256):
+        presenter.alias(f"mem-{i}", "f")
+    done = {
+        "function": {
+            "name": "done",
+            "parameters": {"type": "object", "properties": {"memory_ids": {"type": "array"}}},
+        }
+    }
+
+    field = _with_cited_handles([done], presenter)[0]["function"]["parameters"]["properties"]["memory_ids"]
+
+    assert field["maxItems"] == 256
+
+
 def _done(arguments: dict) -> LLMToolCallResult:
     return LLMToolCallResult(
         tool_calls=[LLMToolCall(id="2", name="done", arguments=arguments)], finish_reason="tool_calls"
