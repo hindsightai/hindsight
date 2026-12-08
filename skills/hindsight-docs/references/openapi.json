@@ -11922,6 +11922,17 @@
             },
             "type": "array",
             "title": "Tool Calls"
+          },
+          "model_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelCall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model call that wrote it, when the client said."
           }
         },
         "type": "object",
@@ -22362,6 +22373,65 @@
         "title": "MinScores",
         "description": "Optional per-stage score floors for recall. Every floor is inclusive (``>=``).\n\nThe four floors act at two different levels, and the distinction decides what a\nreturned result is guaranteed to satisfy.\n\n``semantic`` and ``keyword`` are **retrieval-level** cutoffs pushed into their own\nSQL arm (overriding the global ``semantic_min_similarity`` / ``bm25_min_score``\nconfig for this request), so they prune weak matches before fusion. Each one\nconstrains **only the arm it names**. Recall fuses four arms \u2014 semantic, keyword,\ngraph and temporal \u2014 and a result reaches the response if *any* arm surfaced it,\nso a returned result may legitimately carry ``null`` for a stage it was not\nsurfaced by, and results reached through the graph or temporal arm carry neither\n``semantic`` nor ``keyword``. A *non-null* score always clears its floor \u2014 the\ngap is only ever a ``null``. Setting both does **not** restrict the response to\nresults that clear both: they are not a predicate over each fused result. This is\ndeliberate \u2014 an intersection would discard the strong single-arm matches that\nhybrid retrieval exists to find (a paraphrase with no lexical overlap, an exact\nidentifier the embedding scores poorly).\n\n``reranker`` and ``final`` are **post-query** filters applied to every scored\nresult after fusion and reranking, so these *are* per-result predicates: a\nreturned result always clears them. Use them, not the retrieval floors, to make\nrecall abstain on low-confidence queries.\n\nAny field left None imposes no floor; all-None (the default) means no score\nfiltering."
       },
+      "ModelCall": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "The call's id, shared by its messages."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Input Tokens",
+            "description": "Prompt tokens not read from the cache.",
+            "default": 0
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens",
+            "default": 0
+          },
+          "cache_read_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cache Read Tokens",
+            "description": "Prompt tokens read from the cache.",
+            "default": 0
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cache Write Tokens",
+            "description": "Prompt tokens written to the cache.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "SessionModelCall",
+        "description": "The model call that wrote an assistant message, as the client's transcript records it. One call\ncan be several messages (its text, then each tool call): they share its ``id`` and its usage, which\nis counted once."
+      },
       "NoteFeedback": {
         "properties": {
           "verdict": {
@@ -26073,6 +26143,17 @@
             "title": "Is Error",
             "description": "On a `tool` message: the tool failed.",
             "default": false
+          },
+          "model_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelCall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On an `assistant` message: the model call that wrote it, with its token usage."
           },
           "timestamp": {
             "anyOf": [

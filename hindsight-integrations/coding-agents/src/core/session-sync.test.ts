@@ -120,6 +120,32 @@ describe("claudeEventsOf", () => {
     ).toEqual([{ id: "u4:0", role: "user", content: "\nhi" }]);
   });
 
+  it("sends the model call and its tokens with an assistant message", () => {
+    const line = {
+      type: "assistant",
+      uuid: "a1",
+      message: {
+        id: "msg_1",
+        model: "claude-x",
+        usage: {
+          input_tokens: 4,
+          output_tokens: 120,
+          cache_read_input_tokens: 900,
+          cache_creation_input_tokens: 7,
+        },
+        content: [{ type: "text", text: "On it." }],
+      },
+    };
+    expect(claudeEventsOf(line, 0)[0].model_call).toEqual({
+      id: "msg_1",
+      model: "claude-x",
+      input_tokens: 4,
+      output_tokens: 120,
+      cache_read_tokens: 900,
+      cache_write_tokens: 7,
+    });
+  });
+
   it("sends the time the transcript line carries", () => {
     const line = {
       type: "user",

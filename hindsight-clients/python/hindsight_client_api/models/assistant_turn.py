@@ -20,6 +20,7 @@ import json
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
+from hindsight_client_api.models.model_call import ModelCall
 from hindsight_client_api.models.tool_call import ToolCall
 from typing import Optional, Set
 from typing_extensions import Self
@@ -34,7 +35,8 @@ class AssistantTurn(BaseModel):
     content: Optional[StrictStr] = Field(default='', description="What was said, or the tool's output.")
     role: StrictStr
     tool_calls: Optional[List[ToolCall]] = None
-    __properties: ClassVar[List[str]] = ["seq", "id", "at", "content", "role", "tool_calls"]
+    model_call: Optional[ModelCall] = None
+    __properties: ClassVar[List[str]] = ["seq", "id", "at", "content", "role", "tool_calls", "model_call"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -82,6 +84,14 @@ class AssistantTurn(BaseModel):
                 if _item_tool_calls:
                     _items.append(_item_tool_calls.to_dict())
             _dict['tool_calls'] = _items
+        # override the default output from pydantic by calling `to_dict()` of model_call
+        if self.model_call:
+            _dict['model_call'] = self.model_call.to_dict()
+        # set to None if model_call (nullable) is None
+        # and model_fields_set contains the field
+        if self.model_call is None and "model_call" in self.model_fields_set:
+            _dict['model_call'] = None
+
         return _dict
 
     @classmethod
@@ -99,7 +109,8 @@ class AssistantTurn(BaseModel):
             "at": obj.get("at"),
             "content": obj.get("content") if obj.get("content") is not None else '',
             "role": obj.get("role"),
-            "tool_calls": [ToolCall.from_dict(_item) for _item in obj["tool_calls"]] if obj.get("tool_calls") is not None else None
+            "tool_calls": [ToolCall.from_dict(_item) for _item in obj["tool_calls"]] if obj.get("tool_calls") is not None else None,
+            "model_call": ModelCall.from_dict(obj["model_call"]) if obj.get("model_call") is not None else None
         })
         return _obj
 

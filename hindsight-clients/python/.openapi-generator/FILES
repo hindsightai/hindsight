@@ -191,6 +191,7 @@ hindsight_client_api/models/mental_model_trace_tool_call.py
 hindsight_client_api/models/mental_model_trigger_input.py
 hindsight_client_api/models/mental_model_trigger_output.py
 hindsight_client_api/models/min_scores.py
+hindsight_client_api/models/model_call.py
 hindsight_client_api/models/model_not.py
 hindsight_client_api/models/not1.py
 hindsight_client_api/models/note_feedback.py

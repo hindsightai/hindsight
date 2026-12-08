@@ -30,6 +30,7 @@ type SessionMessage struct {
 	ToolCallId NullableString `json:"tool_call_id,omitempty"`
 	// On a `tool` message: the tool failed.
 	IsError *bool `json:"is_error,omitempty"`
+	ModelCall NullableModelCall `json:"model_call,omitempty"`
 	Timestamp NullableTime `json:"timestamp,omitempty"`
 }
 
@@ -255,6 +256,48 @@ func (o *SessionMessage) SetIsError(v bool) {
 	o.IsError = &v
 }
 
+// GetModelCall returns the ModelCall field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *SessionMessage) GetModelCall() ModelCall {
+	if o == nil || IsNil(o.ModelCall.Get()) {
+		var ret ModelCall
+		return ret
+	}
+	return *o.ModelCall.Get()
+}
+
+// GetModelCallOk returns a tuple with the ModelCall field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *SessionMessage) GetModelCallOk() (*ModelCall, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.ModelCall.Get(), o.ModelCall.IsSet()
+}
+
+// HasModelCall returns a boolean if a field has been set.
+func (o *SessionMessage) HasModelCall() bool {
+	if o != nil && o.ModelCall.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetModelCall gets a reference to the given NullableModelCall and assigns it to the ModelCall field.
+func (o *SessionMessage) SetModelCall(v ModelCall) {
+	o.ModelCall.Set(&v)
+}
+// SetModelCallNil sets the value for ModelCall to be an explicit nil
+func (o *SessionMessage) SetModelCallNil() {
+	o.ModelCall.Set(nil)
+}
+
+// UnsetModelCall ensures that no value is present for ModelCall, not even an explicit nil
+func (o *SessionMessage) UnsetModelCall() {
+	o.ModelCall.Unset()
+}
+
 // GetTimestamp returns the Timestamp field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *SessionMessage) GetTimestamp() time.Time {
 	if o == nil || IsNil(o.Timestamp.Get()) {
@@ -320,6 +363,9 @@ func (o SessionMessage) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.IsError) {
 		toSerialize["is_error"] = o.IsError
+	}
+	if o.ModelCall.IsSet() {
+		toSerialize["model_call"] = o.ModelCall.Get()
 	}
 	if o.Timestamp.IsSet() {
 		toSerialize["timestamp"] = o.Timestamp.Get()

@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from hindsight_client_api.models.content1 import Content1
+from hindsight_client_api.models.model_call import ModelCall
 from hindsight_client_api.models.tool_call import ToolCall
 from typing import Optional, Set
 from typing_extensions import Self
@@ -36,8 +37,9 @@ class SessionMessage(BaseModel):
     tool_calls: Optional[List[ToolCall]] = None
     tool_call_id: Optional[Annotated[str, Field(strict=True, max_length=256)]] = None
     is_error: Optional[StrictBool] = Field(default=False, description="On a `tool` message: the tool failed.")
+    model_call: Optional[ModelCall] = None
     timestamp: Optional[datetime] = None
-    __properties: ClassVar[List[str]] = ["id", "role", "content", "tool_calls", "tool_call_id", "is_error", "timestamp"]
+    __properties: ClassVar[List[str]] = ["id", "role", "content", "tool_calls", "tool_call_id", "is_error", "model_call", "timestamp"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -88,6 +90,9 @@ class SessionMessage(BaseModel):
                 if _item_tool_calls:
                     _items.append(_item_tool_calls.to_dict())
             _dict['tool_calls'] = _items
+        # override the default output from pydantic by calling `to_dict()` of model_call
+        if self.model_call:
+            _dict['model_call'] = self.model_call.to_dict()
         # set to None if content (nullable) is None
         # and model_fields_set contains the field
         if self.content is None and "content" in self.model_fields_set:
@@ -102,6 +107,11 @@ class SessionMessage(BaseModel):
         # and model_fields_set contains the field
         if self.tool_call_id is None and "tool_call_id" in self.model_fields_set:
             _dict['tool_call_id'] = None
+
+        # set to None if model_call (nullable) is None
+        # and model_fields_set contains the field
+        if self.model_call is None and "model_call" in self.model_fields_set:
+            _dict['model_call'] = None
 
         # set to None if timestamp (nullable) is None
         # and model_fields_set contains the field
@@ -126,6 +136,7 @@ class SessionMessage(BaseModel):
             "tool_calls": [ToolCall.from_dict(_item) for _item in obj["tool_calls"]] if obj.get("tool_calls") is not None else None,
             "tool_call_id": obj.get("tool_call_id"),
             "is_error": obj.get("is_error") if obj.get("is_error") is not None else False,
+            "model_call": ModelCall.from_dict(obj["model_call"]) if obj.get("model_call") is not None else None,
             "timestamp": obj.get("timestamp")
         })
         return _obj

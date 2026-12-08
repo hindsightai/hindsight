@@ -28,6 +28,21 @@ class ToolCall(BaseModel):
     function: ToolCallFunction
 
 
+class ModelCall(BaseModel):
+    """The model call that wrote an assistant message, as the client's transcript records it. One call
+    can be several messages (its text, then each tool call): they share its ``id`` and its usage, which
+    is counted once."""
+
+    model_config = {"title": "SessionModelCall"}
+
+    id: str | None = Field(default=None, max_length=256, description="The call's id, shared by its messages.")
+    model: str | None = Field(default=None, max_length=256)
+    input_tokens: int = Field(default=0, ge=0, description="Prompt tokens not read from the cache.")
+    output_tokens: int = Field(default=0, ge=0)
+    cache_read_tokens: int = Field(default=0, ge=0, description="Prompt tokens read from the cache.")
+    cache_write_tokens: int = Field(default=0, ge=0, description="Prompt tokens written to the cache.")
+
+
 class ContentPart(BaseModel):
     """A part of a message's content, as in the OpenAI format. Only text parts are read."""
 
@@ -55,6 +70,9 @@ class SessionMessage(BaseModel):
         default=None, max_length=256, description="On a `tool` message: the call it answers."
     )
     is_error: bool = Field(default=False, description="On a `tool` message: the tool failed.")
+    model_call: ModelCall | None = Field(
+        default=None, description="On an `assistant` message: the model call that wrote it, with its token usage."
+    )
     timestamp: datetime | None = Field(
         default=None,
         description="When it was said, by the client's clock. Without it the turn is stamped when the server "
@@ -369,6 +387,9 @@ class UserTurn(_TurnBase):
 class AssistantTurn(_TurnBase):
     role: Literal["assistant"] = Field(json_schema_extra={"enum": ["assistant"]})
     tool_calls: list[ToolCall] = Field(default_factory=list)
+    model_call: ModelCall | None = Field(
+        default=None, description="The model call that wrote it, when the client said."
+    )
 
 
 class ToolTurn(_TurnBase):

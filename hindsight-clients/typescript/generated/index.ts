@@ -825,6 +825,7 @@ export type {
   MetricsEndpointMetricsGetData,
   MetricsEndpointMetricsGetResponses,
   MinScores,
+  ModelCall,
   NoteFeedback,
   NoteLog,
   NoteTrace,

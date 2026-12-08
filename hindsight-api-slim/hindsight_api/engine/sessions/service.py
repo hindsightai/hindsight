@@ -341,6 +341,8 @@ def _turn_of(m: SessionMessage, seq: int, at: datetime) -> SessionTurn | None:
     raw: dict[str, Any] = {"role": m.role, "seq": seq, "id": m.id, "at": when, "content": _text_of(m.content)}
     if m.role == "assistant" and m.tool_calls:
         raw["tool_calls"] = [c.model_dump() for c in m.tool_calls]
+    if m.role == "assistant" and m.model_call:
+        raw["model_call"] = m.model_call.model_dump()
     if m.role == "tool":
         raw["tool_call_id"] = m.tool_call_id or ""
         raw["is_error"] = m.is_error

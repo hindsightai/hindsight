@@ -60,6 +60,10 @@ export type AssistantTurn = {
    * Tool Calls
    */
   tool_calls?: Array<ToolCall>;
+  /**
+   * The model call that wrote it, when the client said.
+   */
+  model_call?: ModelCall | null;
 };
 
 /**
@@ -6493,6 +6497,48 @@ export type MinScores = {
 };
 
 /**
+ * SessionModelCall
+ *
+ * The model call that wrote an assistant message, as the client's transcript records it. One call
+ * can be several messages (its text, then each tool call): they share its ``id`` and its usage, which
+ * is counted once.
+ */
+export type ModelCall = {
+  /**
+   * Id
+   *
+   * The call's id, shared by its messages.
+   */
+  id?: string | null;
+  /**
+   * Model
+   */
+  model?: string | null;
+  /**
+   * Input Tokens
+   *
+   * Prompt tokens not read from the cache.
+   */
+  input_tokens?: number;
+  /**
+   * Output Tokens
+   */
+  output_tokens?: number;
+  /**
+   * Cache Read Tokens
+   *
+   * Prompt tokens read from the cache.
+   */
+  cache_read_tokens?: number;
+  /**
+   * Cache Write Tokens
+   *
+   * Prompt tokens written to the cache.
+   */
+  cache_write_tokens?: number;
+};
+
+/**
  * NoteFeedback
  *
  * What the agent said a note did for its work, read from the line it writes about the note.
@@ -8683,6 +8729,10 @@ export type SessionMessage = {
    * On a `tool` message: the tool failed.
    */
   is_error?: boolean;
+  /**
+   * On an `assistant` message: the model call that wrote it, with its token usage.
+   */
+  model_call?: ModelCall | null;
   /**
    * Timestamp
    *

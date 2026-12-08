@@ -8292,6 +8292,8 @@ components:
           items:
             $ref: '#/components/schemas/ToolCall'
           type: array
+        model_call:
+          $ref: '#/components/schemas/ModelCall'
       required:
       - at
       - id
@@ -15613,6 +15615,51 @@ components:
           nullable: true
           type: number
       title: MinScores
+    ModelCall:
+      description: |-
+        The model call that wrote an assistant message, as the client's transcript records it. One call
+        can be several messages (its text, then each tool call): they share its ``id`` and its usage, which
+        is counted once.
+      example:
+        cache_write_tokens: 0
+        model: model
+        output_tokens: 0
+        id: id
+        cache_read_tokens: 0
+        input_tokens: 0
+      properties:
+        id:
+          maxLength: 256
+          nullable: true
+          type: string
+        model:
+          maxLength: 256
+          nullable: true
+          type: string
+        input_tokens:
+          default: 0
+          description: Prompt tokens not read from the cache.
+          minimum: 0.0
+          title: Input Tokens
+          type: integer
+        output_tokens:
+          default: 0
+          minimum: 0.0
+          title: Output Tokens
+          type: integer
+        cache_read_tokens:
+          default: 0
+          description: Prompt tokens read from the cache.
+          minimum: 0.0
+          title: Cache Read Tokens
+          type: integer
+        cache_write_tokens:
+          default: 0
+          description: Prompt tokens written to the cache.
+          minimum: 0.0
+          title: Cache Write Tokens
+          type: integer
+      title: SessionModelCall
     NoteFeedback:
       description: "What the agent said a note did for its work, read from the line\
         \ it writes about the note."
@@ -17916,6 +17963,13 @@ components:
         ack: 0
         messages:
         - role: user
+          model_call:
+            cache_write_tokens: 0
+            model: model
+            output_tokens: 0
+            id: id
+            cache_read_tokens: 0
+            input_tokens: 0
           tool_call_id: tool_call_id
           tool_calls:
           - function:
@@ -17933,6 +17987,13 @@ components:
           content: Content_1
           timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
+          model_call:
+            cache_write_tokens: 0
+            model: model
+            output_tokens: 0
+            id: id
+            cache_read_tokens: 0
+            input_tokens: 0
           tool_call_id: tool_call_id
           tool_calls:
           - function:
@@ -17950,6 +18011,13 @@ components:
           content: Content_1
           timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
+          model_call:
+            cache_write_tokens: 0
+            model: model
+            output_tokens: 0
+            id: id
+            cache_read_tokens: 0
+            input_tokens: 0
           tool_call_id: tool_call_id
           tool_calls:
           - function:
@@ -17967,6 +18035,13 @@ components:
           content: Content_1
           timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
+          model_call:
+            cache_write_tokens: 0
+            model: model
+            output_tokens: 0
+            id: id
+            cache_read_tokens: 0
+            input_tokens: 0
           tool_call_id: tool_call_id
           tool_calls:
           - function:
@@ -17984,6 +18059,13 @@ components:
           content: Content_1
           timestamp: 2000-01-23T04:56:07.000+00:00
         - role: user
+          model_call:
+            cache_write_tokens: 0
+            model: model
+            output_tokens: 0
+            id: id
+            cache_read_tokens: 0
+            input_tokens: 0
           tool_call_id: tool_call_id
           tool_calls:
           - function:
@@ -18425,6 +18507,13 @@ components:
         messages it already has as they are.
       example:
         role: user
+        model_call:
+          cache_write_tokens: 0
+          model: model
+          output_tokens: 0
+          id: id
+          cache_read_tokens: 0
+          input_tokens: 0
         tool_call_id: tool_call_id
         tool_calls:
         - function:
@@ -18474,6 +18563,8 @@ components:
           description: "On a `tool` message: the tool failed."
           title: Is Error
           type: boolean
+        model_call:
+          $ref: '#/components/schemas/ModelCall'
         timestamp:
           format: date-time
           nullable: true

@@ -32,6 +32,7 @@ type AssistantTurn struct {
 	Content *string `json:"content,omitempty"`
 	Role string `json:"role"`
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
+	ModelCall NullableModelCall `json:"model_call,omitempty"`
 }
 
 type _AssistantTurn AssistantTurn
@@ -221,6 +222,48 @@ func (o *AssistantTurn) SetToolCalls(v []ToolCall) {
 	o.ToolCalls = v
 }
 
+// GetModelCall returns the ModelCall field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *AssistantTurn) GetModelCall() ModelCall {
+	if o == nil || IsNil(o.ModelCall.Get()) {
+		var ret ModelCall
+		return ret
+	}
+	return *o.ModelCall.Get()
+}
+
+// GetModelCallOk returns a tuple with the ModelCall field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *AssistantTurn) GetModelCallOk() (*ModelCall, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.ModelCall.Get(), o.ModelCall.IsSet()
+}
+
+// HasModelCall returns a boolean if a field has been set.
+func (o *AssistantTurn) HasModelCall() bool {
+	if o != nil && o.ModelCall.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetModelCall gets a reference to the given NullableModelCall and assigns it to the ModelCall field.
+func (o *AssistantTurn) SetModelCall(v ModelCall) {
+	o.ModelCall.Set(&v)
+}
+// SetModelCallNil sets the value for ModelCall to be an explicit nil
+func (o *AssistantTurn) SetModelCallNil() {
+	o.ModelCall.Set(nil)
+}
+
+// UnsetModelCall ensures that no value is present for ModelCall, not even an explicit nil
+func (o *AssistantTurn) UnsetModelCall() {
+	o.ModelCall.Unset()
+}
+
 func (o AssistantTurn) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
@@ -240,6 +283,9 @@ func (o AssistantTurn) ToMap() (map[string]interface{}, error) {
 	toSerialize["role"] = o.Role
 	if !IsNil(o.ToolCalls) {
 		toSerialize["tool_calls"] = o.ToolCalls
+	}
+	if o.ModelCall.IsSet() {
+		toSerialize["model_call"] = o.ModelCall.Get()
 	}
 	return toSerialize, nil
 }

@@ -180,6 +180,7 @@ from hindsight_client_api.models.mental_model_trace_tool_call import MentalModel
 from hindsight_client_api.models.mental_model_trigger_input import MentalModelTriggerInput
 from hindsight_client_api.models.mental_model_trigger_output import MentalModelTriggerOutput
 from hindsight_client_api.models.min_scores import MinScores
+from hindsight_client_api.models.model_call import ModelCall
 from hindsight_client_api.models.model_not import ModelNot
 from hindsight_client_api.models.not1 import Not1
 from hindsight_client_api.models.note_feedback import NoteFeedback

@@ -258,6 +258,7 @@ async def test_openai_style_messages_are_stored_as_typed_turns_and_a_turn_end_co
                 {"id": "c1", "type": "function", "function": {"name": "terminal", "arguments": '{"command": "ls"}'}},
                 {"id": "c2", "type": "function", "function": {"name": "write_file", "arguments": "not json"}},
             ],
+            "model_call": None,
         },
         {"seq": 3, "id": "m3", "role": "tool", "content": "pay.py", "tool_call_id": "c1", "is_error": False},
     ]
@@ -1639,3 +1640,24 @@ async def test_a_turn_is_open_until_its_turn_end(memory, request_context):
     assert not (await s.get(bank, "s1", request_context=request_context)).turn_open
     await s.append(bank, "s1", _req({"id": "2", "role": "user", "text": "and this"}), request_context=request_context)
     assert (await s.get(bank, "s1", request_context=request_context)).turn_open
+
+
+async def test_an_assistant_turn_keeps_the_model_call_that_wrote_it(memory, request_context):
+    """Token usage comes with the message, as the client's transcript records it; it is kept, not summed."""
+    from hindsight_api.engine.sessions.models import ModelCall
+
+    bank, s = _bank(), memory.sessions
+    call = ModelCall(id="msg_1", model="m", input_tokens=4, output_tokens=120, cache_read_tokens=900)
+    await s.append(
+        bank,
+        "s1",
+        SessionAppendRequest(
+            messages=[
+                SessionMessage(id="1", role="user", content="hi"),
+                SessionMessage(id="2", role="assistant", content="hello", model_call=call),
+            ]
+        ),
+        request_context=request_context,
+    )
+    page = await s.read_turns(bank, "s1", request_context=request_context)
+    assert page.items[1].model_call == call and not hasattr(page.items[0], "model_call")

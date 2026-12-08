@@ -22,6 +22,33 @@ export interface SessionMessage {
   /** When it was said, from the transcript: without it the server stamps arrival, and a tool call
    *  sent with its output would show as taking no time. */
   timestamp?: string;
+  /** On an assistant message: the model call that wrote it and its token usage. One call can be
+   *  several transcript lines (text, then each tool call); they share its id and usage. */
+  model_call?: ModelCall;
+}
+
+export interface ModelCall {
+  id?: string;
+  model?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
+}
+
+/** Claude's `message` of an assistant line → the model call, or nothing when it carries no usage. */
+function claudeModelCall(msg: Record<string, unknown> | undefined): ModelCall | undefined {
+  const usage = msg?.usage as Record<string, unknown> | undefined;
+  if (!usage || typeof usage !== "object") return undefined;
+  const n = (v: unknown) => (typeof v === "number" && v >= 0 ? v : 0);
+  return {
+    ...(typeof msg?.id === "string" ? { id: msg.id } : {}),
+    ...(typeof msg?.model === "string" ? { model: msg.model } : {}),
+    input_tokens: n(usage.input_tokens),
+    output_tokens: n(usage.output_tokens),
+    cache_read_tokens: n(usage.cache_read_input_tokens),
+    cache_write_tokens: n(usage.cache_creation_input_tokens),
+  };
 }
 
 /** How the session is set up (sent with the first append; see the server's SessionOptions). */
@@ -113,14 +140,21 @@ const toolCall = (
 export const claudeEventsOf: EventsOf = (line, offset) => {
   if (line.isMeta === true || line.isSidechain === true || line.isCompactSummary === true)
     return [];
-  const msg = line.message as { content?: unknown } | undefined;
+  const msg = line.message as { content?: unknown; usage?: unknown } | undefined;
   const content = msg && typeof msg === "object" ? msg.content : undefined;
   const base = typeof line.uuid === "string" && line.uuid ? line.uuid : `o${offset}`;
   const out: SessionMessage[] = [];
   const timestamp =
     typeof line.timestamp === "string" && line.timestamp ? line.timestamp : undefined;
+  const call =
+    line.type === "assistant" ? claudeModelCall(msg as Record<string, unknown>) : undefined;
   const push = (m: Omit<SessionMessage, "id">) =>
-    out.push({ id: `${base}:${out.length}`, ...m, ...(timestamp ? { timestamp } : {}) });
+    out.push({
+      id: `${base}:${out.length}`,
+      ...m,
+      ...(timestamp ? { timestamp } : {}),
+      ...(call && m.role === "assistant" ? { model_call: call } : {}),
+    });
   // A message that is only what Hindsight injected (its own thoughts, recalled memory) is empty
   // once that is stripped: it is not something the user said, so it is not sent at all. It used
   // to be sent as an empty user turn, thousands of them per long session.
