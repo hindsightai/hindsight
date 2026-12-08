@@ -186,8 +186,9 @@ keeps each message once, with no diffs, and replaced that buffer.
 - **A save never writes a turn twice.** Before saving, the session records the last turn the save
   covers and the operation id it will use. A retried save reuses both, and the server turns a repeated
   operation id into a no-op.
-- **Background work is queued, never threaded.** Checks, saves and the idle timer are async operations
-  run by the worker, at most one waiting and one running per session.
+- **Background work is queued, never threaded.** Checks and saves are async operations run by the
+  worker, at most one waiting and one running per session. A save that is not due yet waits in the
+  queue until the session goes idle; an append that makes it due moves it to now.
 - **A busy machine waits instead of piling on.** A check needs CPU for its search. When the host is
   overloaded, or three checks are already running, a check waits (up to five minutes) instead of
   timing out and adding to the load.

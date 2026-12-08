@@ -688,28 +688,35 @@ async def test_a_save_that_died_after_submitting_resubmits_the_same_operation(me
         return {}
 
     monkeypatch.setattr(memory, "submit_async_retain", submit_async_retain)
+
+    async def save() -> None:
+        # Saved now, not at idle; only here: an append's own queued save (run at once on this test
+        # backend) is not due and does nothing.
+        _env(monkeypatch, "HINDSIGHT_API_SESSION_IDLE_MS", "0")
+        try:
+            await s.run_save({"bank_id": bank, "session_id": "s1"})
+        finally:
+            _env(monkeypatch, "HINDSIGHT_API_SESSION_IDLE_MS", "600000")
+
     bank, s = _bank(), memory.sessions
     await s.append(
         bank, "s1", _req({"id": "1", "role": "user", "text": "hello"}, document=True), request_context=request_context
     )
     with pytest.raises(RuntimeError):
-        await s.run_save({"bank_id": bank, "session_id": "s1"})
+        await save()
     plan = await _column(memory, bank, "s1", "save_plan")
     assert plan["to_seq"] == 1 and plan["operation_id"] == submitted[0]["operation_id"]
-    # More arrived before the retry: the retried save still covers exactly the planned turns.
+    # More arrived before the retry: the retried save still covers exactly the planned turns, then
+    # queues a save of its own for the rest (it runs at once on this test backend).
     await s.append(bank, "s1", _req({"id": "2", "role": "user", "text": "later"}), request_context=request_context)
-    await s.run_save({"bank_id": bank, "session_id": "s1"})
-    assert len(submitted) == 2 and submitted[0] == submitted[1]
+    await save()
+    assert len(submitted) == 3 and submitted[0] == submitted[1]
     assert submitted[1]["lines"] == [("system", "REF-ID: session:s1"), ("user", "hello")]
-    summary = await s.get(bank, "s1", request_context=request_context)
-    assert (summary.saved_turns, summary.unsaved_turns) == (1, 1)
-    # The next save picks up from there.
-    await s.run_save({"bank_id": bank, "session_id": "s1"})
-    assert len(submitted) == 3 and submitted[2]["operation_id"] != submitted[0]["operation_id"]
+    assert submitted[2]["operation_id"] != submitted[0]["operation_id"]
     assert submitted[2]["lines"] == [("user", "later")]
     assert (await s.get(bank, "s1", request_context=request_context)).unsaved_turns == 0
     # Nothing left: a save finds nothing to do.
-    await s.run_save({"bank_id": bank, "session_id": "s1"})
+    await save()
     assert len(submitted) == 3
 
 
@@ -725,19 +732,19 @@ async def test_an_idle_session_saves_what_is_unsaved_and_document_off_never_does
     )
     await s.append(bank, "a", _req({"kind": "turn_end"}), request_context=request_context)
     assert submitted == []  # one turn end: under the server's every-10-turns save
-    # On a real queue the idle timer goes back for later: the session only just moved.
+    # On a real queue the save goes back for later: not due by turns, and the session only just moved.
     monkeypatch.setattr(memory._task_backend, "can_defer", True)
     with pytest.raises(DeferOperation) as deferred:
-        await s.run_idle({"bank_id": bank, "session_id": "a"})
+        await s.run_save({"bank_id": bank, "session_id": "a"})
     summary = await s.get(bank, "a", request_context=request_context)
     wait = (deferred.value.exec_date - summary.last_event_at).total_seconds()
     assert wait == 600 and submitted == []  # the default idle window, from the last message
-    # Once idle, it queues the save (it runs at once on this test backend).
+    # Once idle, it saves.
     _env(monkeypatch, "HINDSIGHT_API_SESSION_IDLE_MS", "0")
-    await s.run_idle({"bank_id": bank, "session_id": "a"})
+    await s.run_save({"bank_id": bank, "session_id": "a"})
     assert len(submitted) == 1 and "hello" in submitted[0]["contents"][0]["content"]
-    # Saved: a later timer finds nothing to do.
-    await s.run_idle({"bank_id": bank, "session_id": "a"})
+    # Saved: a later save finds nothing to do.
+    await s.run_save({"bank_id": bank, "session_id": "a"})
     assert len(submitted) == 1
     await s.append(
         bank, "b", _req({"id": "1", "role": "user", "text": "hello"}, document=False), request_context=request_context
@@ -746,38 +753,39 @@ async def test_an_idle_session_saves_what_is_unsaved_and_document_off_never_does
     assert len(submitted) == 1
 
 
-async def test_a_save_that_saves_everything_removes_the_waiting_idle_timer(memory, request_context, monkeypatch):
-    """Left in the queue, the timer read as unfinished work for ten minutes after every save."""
-    _record_retains(memory, monkeypatch)
+async def test_a_due_save_moves_the_waiting_one_to_now(memory, request_context):
+    """One save waits per session, maybe postponed to the idle time: a save that becomes due moves it
+    to now (queued again it would be dropped as a duplicate and wait out the idle time)."""
     bank, s = _bank(), memory.sessions
-    await s.append(
-        bank, "s1", _req({"id": "1", "role": "user", "text": "hello"}, document=True), request_context=request_context
-    )
+    await s.append(bank, "s1", _req({"id": "1", "role": "user", "text": "hi"}), request_context=request_context)
     backend = await memory._get_backend()
+    later = datetime.now(timezone.utc) + timedelta(minutes=10)
 
-    async def waiting_timers(session_id: str) -> int:
+    async def waits_until(session_id: str):
         async with backend.acquire() as conn:
-            return int(
-                await conn.fetchval(
-                    "SELECT count(*) FROM async_operations WHERE bank_id = $1 AND operation_type = 'session_idle' "
-                    "AND status = 'pending' AND task_payload->>'session_id' = $2",
-                    bank,
-                    session_id,
-                )
+            return await conn.fetchval(
+                "SELECT next_retry_at FROM async_operations WHERE bank_id = $1 AND operation_type = 'session_save' "
+                "AND status = 'pending' AND task_payload->>'session_id' = $2",
+                bank,
+                session_id,
             )
 
     async with backend.acquire() as conn:
+        await conn.execute("DELETE FROM async_operations WHERE bank_id = $1 AND operation_type = 'session_save'", bank)
         for sid in ("s1", "other"):
             await conn.execute(
-                "INSERT INTO async_operations (operation_id, bank_id, operation_type, status, task_payload) "
-                "VALUES ($1, $2, 'session_idle', 'pending', $3::jsonb)",
+                "INSERT INTO async_operations (operation_id, bank_id, operation_type, status, task_payload, "
+                "next_retry_at) VALUES ($1, $2, 'session_save', 'pending', $3::jsonb, $4)",
                 uuid.uuid4(),
                 bank,
-                json.dumps({"session_id": sid}),
+                json.dumps({"bank_id": bank, "session_id": sid}),
+                later,
             )
-    await s.run_save({"bank_id": bank, "session_id": "s1"})
-    assert await waiting_timers("s1") == 0
-    assert await waiting_timers("other") == 1  # another session's timer is its own
+    await s._queue_save(bank, "s1", request_context)
+    assert await waits_until("s1") == later  # not due: it keeps waiting
+    await s._queue_save(bank, "s1", request_context, now=True)
+    assert await waits_until("s1") is None
+    assert await waits_until("other") == later  # another session's save is its own
 
 
 async def test_sessions_are_bank_scoped_and_listed_newest_first(memory, request_context):
@@ -1379,7 +1387,8 @@ async def test_thoughts_work_without_a_document(memory, request_context, monkeyp
     )
     detail = await s.get(bank, "s1", request_context=request_context)
     assert [n.text for n in detail.notes] == ["K is 1024 here."] and detail.notes[0].turn_seq == 1
-    await s.run_idle({"bank_id": bank, "session_id": "s1"})
+    _env(monkeypatch, "HINDSIGHT_API_SESSION_IDLE_MS", "0")
+    await s.run_save({"bank_id": bank, "session_id": "s1"})
     assert submitted == [] and r.notes == []
     assert (await s.append(bank, "s1", _req(), request_context=request_context)).notes[0].text == "K is 1024 here."
 

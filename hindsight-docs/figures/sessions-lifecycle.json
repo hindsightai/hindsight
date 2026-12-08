@@ -100,7 +100,7 @@
       "content": [
         {
           "type": "title",
-          "text": "Idle timer"
+          "text": "Save waits for idle"
         },
         {
           "type": "subtitle",
@@ -582,7 +582,7 @@
         {
           "edges": {
             "edge": "q-idle",
-            "data": "session_idle"
+            "data": "session_save, postponed"
           },
           "show": {
             "idle": [
@@ -592,7 +592,7 @@
               }
             ]
           },
-          "say": "An append that leaves turns unsaved also starts an idle timer, one per session. When the session has been quiet for 10 minutes, the timer queues a save.",
+          "say": "An append that leaves turns unsaved queues a save too, one per session. Not due yet, it waits until the session has been quiet for 10 minutes; an append that makes it due moves it to now.",
           "ms": 3600
         },
         {
@@ -600,7 +600,7 @@
           "light": [
             "save"
           ],
-          "say": "There is no close: a session that finished and one that crashed end the same way. With retain: idle the session is saved only here, in one go; with off, never.",
+          "say": "There is no close: a session that finished and one that crashed end the same way. With document off, nothing is saved.",
           "ms": 4000
         }
       ]

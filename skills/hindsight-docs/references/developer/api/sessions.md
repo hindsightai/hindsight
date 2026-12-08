@@ -28,8 +28,8 @@ following along.
   1. The agent says its turn is over.
   2. With retain: turns (the default), every 10 turn ends (HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS) queue a save.
   3. The save appends the new turns to the session's document. Tool output and file lists are left out. Memories are extracted as from any retained document.
-  4. An append that leaves turns unsaved also starts an idle timer, one per session. When the session has been quiet for 10 minutes, the timer queues a save.
-  5. There is no close: a session that finished and one that crashed end the same way. With retain: idle the session is saved only here, in one go; with off, never.
+  4. An append that leaves turns unsaved queues a save too, one per session. Not due yet, it waits until the session has been quiet for 10 minutes; an append that makes it due moves it to now.
+  5. There is no close: a session that finished and one that crashed end the same way. With document off, nothing is saved.
 
 {/* Import raw source files */}
 

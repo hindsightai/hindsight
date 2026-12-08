@@ -39,8 +39,8 @@ see the [Sessions API](./api/sessions.md).
   1. The agent says its turn is over.
   2. With retain: turns (the default), every 10 turn ends (HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS) queue a save.
   3. The save appends the new turns to the session's document. Tool output and file lists are left out. Memories are extracted as from any retained document.
-  4. An append that leaves turns unsaved also starts an idle timer, one per session. When the session has been quiet for 10 minutes, the timer queues a save.
-  5. There is no close: a session that finished and one that crashed end the same way. With retain: idle the session is saved only here, in one go; with off, never.
+  4. An append that leaves turns unsaved queues a save too, one per session. Not due yet, it waits until the session has been quiet for 10 minutes; an append that makes it due moves it to now.
+  5. There is no close: a session that finished and one that crashed end the same way. With document off, nothing is saved.
 
 ---
 
@@ -201,8 +201,9 @@ keeps each message once, with no diffs, and replaced that buffer.
 - **A save never writes a turn twice.** Before saving, the session records the last turn the save
   covers and the operation id it will use. A retried save reuses both, and the server turns a repeated
   operation id into a no-op.
-- **Background work is queued, never threaded.** Checks, saves and the idle timer are async operations
-  run by the worker, at most one waiting and one running per session.
+- **Background work is queued, never threaded.** Checks and saves are async operations run by the
+  worker, at most one waiting and one running per session. A save that is not due yet waits in the
+  queue until the session goes idle; an append that makes it due moves it to now.
 - **A busy machine waits instead of piling on.** A check needs CPU for its search. When the host is
   overloaded, or three checks are already running, a check waits (up to five minutes) instead of
   timing out and adding to the load.

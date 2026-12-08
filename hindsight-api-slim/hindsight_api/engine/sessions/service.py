@@ -16,10 +16,12 @@ The protocol is plain request/response, so any server instance can take any requ
   document every ``session_save_every_turns`` turns and when the session goes idle, as lines of what
   was said and one line per tool call (tool output is left out). Memories are extracted from the
   document as from any retained one. With ``drop_saved_turns`` the saved turns are then deleted.
-- **idle** (worker): a timer, not a save. Queued by an append that leaves turns unsaved, it waits in
-  the queue until the session has been quiet for ``session_idle_ms`` and then queues a save. There is
-  no "close": a client that stops sending (finished, or crashed mid-turn) is the same thing, and its
-  last turns are saved either way.
+  Every append that leaves turns unsaved queues it (one waits per session); it decides when it runs:
+  a save that is not due yet postpones itself until the session has been quiet for
+  ``session_idle_ms``, and an append that makes it due moves it to now. There is no "close": a client
+  that stops sending (finished, or crashed mid-turn) is the same thing, and its last turns are saved
+  either way. The idle wait used to be its own operation (``session_idle``) that queued a save: two
+  operations per save, and a bank's queue showed a timer next to every session.
 
 The session row keeps no log: the turns are in their own table, and a check only counts its outcome.
 A per-event log in the row came first; in beta it grew to 1.4 GB in six weeks, two thirds of it diff
@@ -90,7 +92,6 @@ _TURN: TypeAdapter[SessionTurn] = TypeAdapter(SessionTurn)
 
 CHECK_TASK = "session_check"
 SAVE_TASK = "session_save"
-IDLE_TASK = "session_idle"
 # Moments one check takes before it hands over: a session that keeps producing moments still gets
 # its notes written, and the next queued check carries on.
 MAX_ROUNDS = 4
@@ -283,6 +284,11 @@ def _json_text(conn: Any, column: str, key: str) -> str:
     if _oracle(conn):
         return f"JSON_VALUE({column}, '$.{key}' RETURNING CLOB)"
     return f"{column}->>'{key}'"
+
+
+def _save_due(turns_since_save: int, unsaved: int) -> bool:
+    """Saved now rather than at idle: enough turns ended since the last save, or many turns wait."""
+    return turns_since_save >= get_config().session_save_every_turns or unsaved >= SAVE_AT_TURNS
 
 
 def _now() -> datetime:
@@ -621,12 +627,8 @@ class SessionService:
         if fresh and settings.thoughts and state.pending is not None:
             await self._queue(CHECK_TASK, "session", bank_id, session_id, request_context)
         unsaved = last_seq - int(row["saved_seq"])
-        due = turns_since_save >= get_config().session_save_every_turns or unsaved >= SAVE_AT_TURNS
-        if settings.document and unsaved and due:
-            await self._queue_save(bank_id, session_id, request_context)
-        elif turns and settings.document:
-            # At most one idle timer waits per session (dedupe): it covers every append after it.
-            await self._queue(IDLE_TASK, "session-idle", bank_id, session_id, request_context)
+        if settings.document and unsaved and (turns or _save_due(turns_since_save, unsaved)):
+            await self._queue_save(bank_id, session_id, request_context, now=_save_due(turns_since_save, unsaved))
         return SessionAppendResponse(notes=out, checking=checking)
 
     @staticmethod
@@ -775,39 +777,29 @@ class SessionService:
         except Exception as e:
             logger.warning(f"could not queue {task} for {bank_id}/{session_id}: {e}")
 
-    async def _queue_save(self, bank_id: str, session_id: str, request_context: RequestContext) -> None:
-        # Its own serialization key: a save does not wait behind a check's reflect, nor a check
-        # behind a save.
+    async def _queue_save(
+        self, bank_id: str, session_id: str, request_context: RequestContext, *, now: bool = False
+    ) -> None:
+        """Queue the session's save; it decides when it runs whether it is due or waits for idle.
+
+        One save waits per session (dedupe), and it may be postponed to the idle time already. ``now``
+        (the save is due) moves a waiting one to now: queued again it would be dropped as a duplicate
+        and the due save would wait out the idle time. Its own serialization key: a save does not
+        wait behind a check's reflect, nor a check behind a save."""
         await self._queue(SAVE_TASK, "session-save", bank_id, session_id, request_context)
-
-    async def run_idle(self, task: dict[str, Any]) -> None:
-        """Queue a save once the session has gone quiet with turns not yet saved.
-
-        Not a save itself: a save queued every few turns must not wait behind this timer, so the timer
-        is its own operation and hands over to the save job. Measured by the database's clock, like
-        the check's settle wait."""
-        bank_id: str = task["bank_id"]
-        session_id: str = task["session_id"]
+        if not now:
+            return
         backend = await self._engine._get_backend()
         async with acquire_with_retry(backend) as conn:
-            row = await conn.fetchrow(
+            await conn.execute(
                 f"""
-                SELECT last_event_at, last_seq - saved_seq AS unsaved, settings, now() AS db_now
-                FROM {fq_table("sessions")} WHERE bank_id = $1 AND session_id = $2
+                UPDATE {fq_table("async_operations")} SET next_retry_at = NULL
+                WHERE bank_id = $1 AND operation_type = '{SAVE_TASK}' AND status = 'pending'
+                  AND task_payload->>'session_id' = $2 AND next_retry_at IS NOT NULL
                 """,
                 bank_id,
                 session_id,
             )
-            if row is None or not row["unsaved"] or row["last_event_at"] is None:
-                return
-            if not _settings_of(None, conn.parse_json(row["settings"])).document:
-                return
-        idle_at = row["last_event_at"] + timedelta(milliseconds=get_config().session_idle_ms)
-        if idle_at > row["db_now"]:
-            if not self._engine._task_backend.can_defer:
-                return  # the in-process test backend: turn-count saves still happen
-            raise DeferOperation(exec_date=idle_at, reason="waiting for the session to go idle")
-        await self._queue_save(bank_id, session_id, self._task_context(task))
 
     @staticmethod
     def _task_context(task: dict[str, Any]) -> RequestContext:
@@ -1231,7 +1223,8 @@ class SessionService:
             async with conn.transaction():
                 row = await conn.fetchrow(
                     f"""
-                    SELECT document_id, settings, metadata, created_at, saved_turns, saved_seq, last_seq, save_plan
+                    SELECT document_id, settings, metadata, created_at, saved_turns, saved_seq, last_seq, save_plan,
+                           turns_since_save, last_event_at, now() AS db_now
                     FROM {fq_table("sessions")} WHERE bank_id = $1 AND session_id = $2 FOR UPDATE
                     """,
                     bank_id,
@@ -1245,8 +1238,18 @@ class SessionService:
                 if stored:
                     plan = SavePlan.model_validate(stored)
                 else:
-                    if not settings.document or int(row["last_seq"]) <= saved_seq:
+                    unsaved = int(row["last_seq"]) - saved_seq
+                    if not settings.document or unsaved <= 0:
                         return
+                    # Not due by turns: wait until the session has been quiet for the idle time, by the
+                    # database's clock (like the check's settle wait). An append that makes it due
+                    # moves this wait to now.
+                    if not _save_due(int(row["turns_since_save"]), unsaved) and row["last_event_at"] is not None:
+                        idle_at = row["last_event_at"] + timedelta(milliseconds=get_config().session_idle_ms)
+                        if idle_at > row["db_now"]:
+                            if not self._engine._task_backend.can_defer:
+                                return  # the in-process test backend: turn-count saves still happen
+                            raise DeferOperation(exec_date=idle_at, reason="waiting for the session to go idle")
                     plan = SavePlan(
                         to_seq=min(int(row["last_seq"]), saved_seq + SAVE_MAX_TURNS), operation_id=str(uuid.uuid4())
                     )
@@ -1316,28 +1319,15 @@ class SessionService:
                 )
                 left = int(current["last_seq"]) > plan.to_seq
                 # A save capped at SAVE_MAX_TURNS hands the rest to the next one at once; turns that came
-                # after the plan wait for the usual turn count or the idle timer.
+                # after the plan get a save of their own, which waits for the turn count or idle. An
+                # append during this save could not queue it: this one was running, not waiting.
                 more = left and plan.to_seq - saved_seq >= SAVE_MAX_TURNS
-                # All saved: the idle timer waiting on this session has nothing left to do. Left in the
-                # queue it reads as unfinished work for ten minutes after every save (a bank that never
-                # settles), so it goes now. Under the session lock: an append that brings new turns
-                # either committed before (they are unsaved, the timer stays) or queues a new timer after.
-                if not left:
-                    await conn.execute(
-                        f"""
-                        DELETE FROM {fq_table("async_operations")}
-                        WHERE bank_id = $1 AND operation_type = '{IDLE_TASK}' AND status = 'pending'
-                          AND task_payload->>'session_id' = $2
-                        """,
-                        bank_id,
-                        session_id,
-                    )
             # Read again: a PATCH may have turned it on or off while the retain was submitted.
             drop = _settings_of(None, conn.parse_json(current["settings"])).drop_saved_turns
         if drop:
             await self.turns.delete_up_to(bank_id, session_id, plan.to_seq)
-        if more:
-            await self._queue_save(bank_id, session_id, rc)
+        if left:
+            await self._queue_save(bank_id, session_id, rc, now=more)
 
     # ------------------------------------------------------------------ reads
 
@@ -1473,7 +1463,7 @@ class SessionService:
             )
             summary = self._summary(conn, r)
         if settings.document and summary.unsaved_turns:
-            await self._queue(IDLE_TASK, "session-idle", bank_id, session_id, request_context)
+            await self._queue_save(bank_id, session_id, request_context)
         return summary
 
     async def list(
