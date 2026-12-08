@@ -918,8 +918,8 @@ async def create_retain_links(
     bank_id: str,
     unit_ids: list[str],
     *,
-    embeddings: Sequence[EmbeddingLike] | None,
-    threshold: float,
+    embeddings: Sequence[EmbeddingLike],
+    semantic_threshold: float | None,
     pre_computed_ann_links: list[tuple] | None,
     causal_relations_per_fact: list[list[CausalRelation]],
     ops: DataAccessOps | None = None,
@@ -929,18 +929,18 @@ async def create_retain_links(
     One insert, not one per link type, so the memories they link to are locked in a
     single ascending pass. Written type by type, the temporal insert could lock a
     neighbour above one the semantic insert locks next; against a document replace
-    deleting both in id order, that is a deadlock (#7217). ``embeddings`` is None when
-    the semantic links are deferred to the final ANN pass. Retain writes only the
+    deleting both in id order, that is a deadlock (#7217). ``semantic_threshold`` is None
+    when the semantic links are deferred to the final ANN pass. Retain writes only the
     canonical ``caused_by`` causal form; historical types come only from
     :func:`restore_legacy_causal_links_batch`.
     """
     temporal = await temporal_links_for_new_units(conn, bank_id, unit_ids, log_buffer=[], ops=ops)
     semantic = (
-        semantic_links_for_new_units(
-            unit_ids, embeddings, threshold=threshold, pre_computed_ann_links=pre_computed_ann_links
+        []
+        if semantic_threshold is None
+        else semantic_links_for_new_units(
+            unit_ids, embeddings, threshold=semantic_threshold, pre_computed_ann_links=pre_computed_ann_links
         )
-        if embeddings is not None
-        else []
     )
     causal = _causal_links(unit_ids, causal_relations_per_fact, CANONICAL_CAUSAL_LINK_TYPES)
     await _bulk_insert_links(conn, temporal + semantic + causal, bank_id=bank_id, ops=ops)

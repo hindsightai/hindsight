@@ -58,8 +58,8 @@ async def create_links_batch(
         ops=ops,
         bank_id=bank_id,
         unit_ids=unit_ids,
-        embeddings=None if semantic_threshold is None else [fact.embedding for fact in facts],
-        threshold=semantic_threshold or 0.0,
+        embeddings=[fact.embedding for fact in facts],
+        semantic_threshold=semantic_threshold,
         pre_computed_ann_links=pre_computed_ann_links,
         causal_relations_per_fact=[fact.causal_relations or [] for fact in facts],
     )

@@ -379,8 +379,10 @@ class PostgreSQLOps(DataAccessOps):
         # concurrent DELETE until our transaction commits and is held through the
         # deferred check, and the INSERT only takes links whose endpoints are in
         # the locked set, so rows that already vanished are dropped. Folding it
-        # into the one INSERT keeps this to a single round-trip — no extra query
-        # and no surrounding transaction needed. (Oracle's FK is immediate, so its
+        # into the one INSERT keeps a batch of up to chunk_size links to a single
+        # round-trip. A larger batch takes all its locks first (below), which only
+        # holds across its statements inside the caller's transaction — every
+        # caller runs in one. (Oracle's FK is immediate, so its
         # own bulk_insert_links drops a vanished endpoint's link at insert time.)
         from ..schema import fq_store_table
 

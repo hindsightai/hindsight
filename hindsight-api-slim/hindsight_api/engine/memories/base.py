@@ -4128,13 +4128,14 @@ class MemoriesExtension(Extension, ABC):
         ops,
         bank_id: str,
         unit_ids: list[str],
-        embeddings: Sequence[EmbeddingLike] | None,
-        threshold: float,
+        embeddings: Sequence[EmbeddingLike],
+        semantic_threshold: float | None,
         pre_computed_ann_links: list[tuple] | None,
         causal_relations_per_fact: list[list[CausalRelation]],
     ) -> RetainLinkCounts:
         """Link the new memories: to those close in time, to similar ones (within the batch, plus
-        the precomputed ANN neighbours; skipped when ``embeddings`` is None) and along their
+        the precomputed ANN neighbours; skipped when ``semantic_threshold`` is None, which leaves
+        them to the final ANN pass) and along their
         ``caused_by`` edges. How many of each were written."""
         return RetainLinkCounts()
 

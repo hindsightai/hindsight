@@ -279,7 +279,7 @@ class TestSemanticLinkThresholdPropagation:
         captured_thresholds: list[float] = []
 
         async def fake_create_retain_links(*_args, **kwargs):
-            captured_thresholds.append(kwargs["threshold"])
+            captured_thresholds.append(kwargs["semantic_threshold"])
             return RetainLinkCounts()
 
         monkeypatch.setattr(link_utils, "create_retain_links", fake_create_retain_links)

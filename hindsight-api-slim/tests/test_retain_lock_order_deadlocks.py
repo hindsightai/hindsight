@@ -210,7 +210,7 @@ async def test_retain_writes_all_its_links_in_one_insert(monkeypatch):
         "bank",
         ["new-0", "new-1"],
         embeddings=[[1.0, 0.0], [0.0, 1.0]],  # orthogonal: no within-batch semantic link
-        threshold=0.5,
+        semantic_threshold=0.5,
         pre_computed_ann_links=[("new-1", "old-a", "semantic", 0.9, None)],
         causal_relations_per_fact=[[SimpleNamespace(target_fact_index=1, relation_type="caused_by")], []],
     )
