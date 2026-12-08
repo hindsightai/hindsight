@@ -62,8 +62,10 @@ def test_populated_kb_passages_refuse_a_vector_backend_switch(fresh_db_url):
         run_migrations(fresh_db_url, schema=schema)
         _kb_on_ivfflat(engine, schema, rows=2)
 
-        with pytest.raises(RuntimeError, match=r"(?s)kb_passages\(2 rows\).*repair-knowledge-bank"):
+        with pytest.raises(RuntimeError, match=r"(?s)kb_passages\(2 rows\).*repair-knowledge-bank --all") as refused:
             ensure_vector_extension(fresh_db_url, vector_extension="pgvector", schema=schema)
+        # Only knowledge banks are off: deleting memories or moving the server back would not help (#7264).
+        assert "DELETE FROM" not in str(refused.value) and "HINDSIGHT_API_VECTOR_EXTENSION" not in str(refused.value)
     finally:
         _reset(engine, schema)
         engine.dispose()
@@ -119,7 +121,8 @@ def test_convert_knowledge_backends_lets_a_refused_switch_start(fresh_db_url):
         with engine.connect() as conn:
             matches = conn.execute(
                 text(
-                    f"SELECT COUNT(*) FROM \"{schema}\".kb_passages WHERE search_vector @@ to_tsquery('simple', 'hello')"
+                    f'SELECT COUNT(*) FROM "{schema}".kb_passages '
+                    "WHERE search_vector @@ to_tsquery('simple', 'hello')"
                 )
             ).scalar()
         assert matches == 2  # every stored passage is searchable again
@@ -286,7 +289,8 @@ def test_repair_knowledge_bank_command_converts_and_builds_the_banks_indexes(fre
         monkeypatch.setenv("HINDSIGHT_API_VECTOR_EXTENSION", "pgvector")
 
         def run(*args: str):
-            # Logging off: a record logged inside CliRunner.invoke closes its stream (see test_hnsw_indexes_store_owned).
+            # Logging off: a record logged inside CliRunner.invoke closes its stream
+            # (see test_hnsw_indexes_store_owned).
             logging.disable(logging.CRITICAL)
             try:
                 return CliRunner().invoke(

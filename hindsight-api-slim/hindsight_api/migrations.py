@@ -843,9 +843,21 @@ def ensure_embedding_dimension(
 
 #: Appended to a refused backend switch when knowledge-bank passages are among the populated tables.
 _KB_CLEAR_HINT = (
-    "\n  Knowledge banks hold passages too: with the server stopped, run `hindsight-admin repair-knowledge-bank` "
-    "to move them onto the configured extension (no re-embedding), or keep the current extension."
+    "\n  Knowledge banks hold passages too: with the server stopped, run "
+    "`hindsight-admin repair-knowledge-bank --all` to move them onto the configured extension "
+    "(no re-embedding), or keep the current extension."
 )
+
+
+def _kb_only_refusal(what: str, current: str, target: str, table_list: str) -> str:
+    """The refusal when only knowledge-bank tables sit on another backend — every deployment from before
+    1.3.1 on a non-default backend (#7264). The memory tables already match, so neither deleting memories
+    nor moving the whole server back to ``current`` would help: the repair is the one way through."""
+    return (
+        f"Cannot start: knowledge-bank passages are on {what} {current}, but {target} is configured: "
+        f"{table_list}. With the server stopped, run `hindsight-admin repair-knowledge-bank --all` with the "
+        f"same settings to move them onto {target} (nothing is re-embedded), then start the server."
+    )
 
 
 @dataclass(frozen=True)
@@ -1076,6 +1088,8 @@ def ensure_vector_extension(
                 "scann": "scann",
             }.get(current_index_type, current_index_type)
 
+            if all(table.startswith("kb_") for table, _, _ in tables_with_data):
+                raise RuntimeError(_kb_only_refusal("vector index", current_index_type, target_ext, table_list))
             raise RuntimeError(
                 f"Cannot change vector extension from {current_index_type} to {target_index_type}: "
                 f"the following tables contain data: {table_list}. "
@@ -1298,11 +1312,12 @@ def _create_text_search_index(
 
 
 def _add_kb_passages_search_column(conn: Connection, schema_name: str, text_search_extension: str) -> None:
-    """``kb_passages.search_vector`` for the backend, on an empty table (a populated one refuses the
-    switch, as the memory tables do). Native and vchord columns are filled by the store's writes
-    (knowledge/store.py, ``_search_vector_sql``). pg_search's column is generated: the row key the BM25
-    index needs (``kb_passages_search_key``). pg_textsearch and pgroonga index ``text`` itself and keep a
-    dummy column, as on the memory tables.
+    """``kb_passages.search_vector`` for the backend: on an empty table at startup (a populated one refuses
+    the switch, as the memory tables do), or on a populated one by ``convert_knowledge_backends``
+    (``hindsight-admin repair-knowledge-bank``). Native and vchord columns are filled by the store's
+    writes (knowledge/store.py, ``kb_search_vector_sql``), and by the repair's own pass over the rows.
+    pg_search's column is generated: the row key the BM25 index needs (``kb_passages_search_key``).
+    pg_textsearch and pgroonga index ``text`` itself and keep a dummy column, as on the memory tables.
     """
     table = f"{schema_name}.kb_passages"
     if text_search_extension == "native":
@@ -1362,7 +1377,8 @@ def convert_knowledge_backends(
     stopped. Nothing is re-embedded: the vectors stay, and every text-search shape derives from the
     passage ``text``. Vector indexes of another type are dropped here; the command then builds the
     configured ones (``PostgresKnowledgeStore.build_vector_indexes``). The text-search column and
-    index are rebuilt here. A schema without knowledge-bank tables (migrations not run) is skipped. It is also how a deployment from before 1.3.1 boots on a
+    index are rebuilt here. A schema without knowledge-bank tables (migrations not run) is skipped.
+    It is also how a deployment from before 1.3.1 boots on a
     non-default backend: knowledge banks always used HNSW and native text search then (#7264).
     """
     from .knowledge.store import kb_search_vector_sql
@@ -1646,6 +1662,8 @@ def ensure_text_search_extension(
                 current_ext = "pg_search" if first_is_pg_search else "pg_textsearch"
             else:
                 current_ext = "unknown"
+            if all(table == "kb_passages" for table, _ in tables_with_data):
+                raise RuntimeError(_kb_only_refusal("text search", current_ext, text_search_extension, table_list))
             raise RuntimeError(
                 f"Cannot change text search extension from {current_ext} to {text_search_extension}: "
                 f"the following tables contain data: {table_list}. "

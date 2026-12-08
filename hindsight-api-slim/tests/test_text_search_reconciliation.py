@@ -389,8 +389,10 @@ def test_populated_kb_passages_refuse_a_backend_switch(monkeypatch, extension):
         {**_memory_on(extension), "kb_passages": _TableState(column="tsvector", index="gin", rows=50)},
     )
 
-    with pytest.raises(RuntimeError, match=r"(?s)kb_passages\(50 rows\).*repair-knowledge-bank"):
+    with pytest.raises(RuntimeError, match=r"(?s)kb_passages\(50 rows\).*repair-knowledge-bank --all") as refused:
         migrations.ensure_text_search_extension("postgresql://unused", text_search_extension=extension)
+    # Only knowledge banks are off: deleting memories or moving the server back would not help (#7264).
+    assert "DELETE FROM" not in str(refused.value)
 
     _assert_no_schema_changes(conn)
 
