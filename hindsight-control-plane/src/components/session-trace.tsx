@@ -14,7 +14,10 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 const OUTPUT_CAP = 4000;
 
 function duration(ms: number) {
-  if (ms < 1000) return `${Math.max(ms, 0)} ms`;
+  // No time between a call and its output is a call stamped on arrival with its output (turns sent
+  // before clients sent the time they were said), not a tool that took no time.
+  if (ms <= 0) return "—";
+  if (ms < 1000) return `${ms} ms`;
   const s = ms / 1000;
   if (s < 60) return `${s.toFixed(1)} s`;
   const m = Math.floor(s / 60);
