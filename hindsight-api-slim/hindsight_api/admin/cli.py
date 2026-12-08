@@ -1975,7 +1975,7 @@ def repair_knowledge_bank(
     if dry_run:
         typer.echo("Without --dry-run, every knowledge bank's missing vector index would then be built.")
     else:
-        typer.echo("Done. Knowledge-bank vector indexes are built; start the server.")
+        typer.echo("Done. Knowledge banks are on the configured backends; start the server.")
 
 
 @app.command(

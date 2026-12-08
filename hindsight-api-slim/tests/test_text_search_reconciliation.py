@@ -430,3 +430,19 @@ def test_store_owned_memories_still_reconciles_kb_passages(monkeypatch):
     assert conn.ddl[-1].startswith(
         "CREATE INDEX IF NOT EXISTS idx_kb_passages_search ON public.kb_passages USING pgroonga"
     )
+
+
+def test_a_knowledge_only_refusal_names_the_passages_own_backend(monkeypatch):
+    """The empty memory tables may sit on yet another shape: the message names what kb_passages is on."""
+    empty_elsewhere = _TableState(column="text", index="bm25", rows=0)
+    conn = _connect(
+        monkeypatch,
+        {
+            "memory_units": empty_elsewhere,
+            "mental_models": empty_elsewhere,
+            "kb_passages": _TableState(column="tsvector", index="gin", rows=50),
+        },
+    )
+
+    with pytest.raises(RuntimeError, match="passages are on text search native, but pgroonga is configured"):
+        migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="pgroonga")

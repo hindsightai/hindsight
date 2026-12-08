@@ -1508,6 +1508,21 @@ def convert_knowledge_backends(
     return KnowledgeBackendConversion(schema_name, dropped, not text_search_matches)
 
 
+def _text_search_backend_of(column_type: str | None, index_type: str | None, is_pg_search: bool) -> str:
+    """The text-search backend a table is on, from its column type, index type and (for the text/bm25
+    ambiguity) the key_field reloption. tsvector is unambiguous; text could be pg_textsearch, pgroonga,
+    or pg_search."""
+    if column_type == "tsvector":
+        return "native"
+    if column_type == "bm25vector":
+        return "vchord"
+    if column_type == "text" and index_type == "pgroonga":
+        return "pgroonga"
+    if column_type == "text":
+        return "pg_search" if is_pg_search else "pg_textsearch"
+    return "unknown"
+
+
 def ensure_text_search_extension(
     database_url: str,
     text_search_extension: str = "native",
@@ -1683,24 +1698,12 @@ def ensure_text_search_extension(
         # If there's data in any mismatched table, raise error
         if tables_with_data:
             table_list = ", ".join([f"{table}({count} rows)" for table, count in tables_with_data])
-            # Detect current extension from column type, index type, and (for the
-            # text/bm25 ambiguity) the key_field reloption. tsvector is
-            # unambiguous; text could be pg_textsearch, pgroonga, or pg_search.
-            current_col_type = mismatched_tables[0][1]
-            current_idx_type = mismatched_tables[0][2]
-            first_is_pg_search = mismatched_tables[0][3]
-            if current_col_type == "tsvector":
-                current_ext = "native"
-            elif current_col_type == "bm25vector":
-                current_ext = "vchord"
-            elif current_col_type == "text" and current_idx_type == "pgroonga":
-                current_ext = "pgroonga"
-            elif current_col_type == "text":
-                current_ext = "pg_search" if first_is_pg_search else "pg_textsearch"
-            else:
-                current_ext = "unknown"
+            current_ext = _text_search_backend_of(*mismatched_tables[0][1:])
             if all(table == "kb_passages" for table, _ in tables_with_data):
-                raise RuntimeError(_kb_only_refusal("text search", current_ext, text_search_extension, table_list))
+                # Named from kb_passages itself: the first mismatch may be an empty memory table.
+                kb = next(m for m in mismatched_tables if m[0] == "kb_passages")
+                kb_ext = _text_search_backend_of(*kb[1:])
+                raise RuntimeError(_kb_only_refusal("text search", kb_ext, text_search_extension, table_list))
             raise RuntimeError(
                 f"Cannot change text search extension from {current_ext} to {text_search_extension}: "
                 f"the following tables contain data: {table_list}. "
