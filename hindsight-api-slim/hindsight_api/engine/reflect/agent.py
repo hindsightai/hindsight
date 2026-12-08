@@ -1069,6 +1069,7 @@ async def _run_reflect_agent_inner(
                 max_context_tokens=max_context_tokens,
                 max_tokens=max_tokens,
                 llm_output_language=llm_output_language,
+                as_document=answer_as_document,
             )
             answer = await _tracked_llm_call(
                 prompt, "final", final_system, synthesis_max_completion_tokens, pictures=knowledge_pictures
@@ -1100,6 +1101,7 @@ async def _run_reflect_agent_inner(
                 context,
                 max_tokens=max_tokens,
                 llm_output_language=llm_output_language,
+                as_document=answer_as_document,
             )
             answer = await _tracked_llm_call(
                 prompt, "final", final_system, synthesis_max_completion_tokens, pictures=knowledge_pictures
