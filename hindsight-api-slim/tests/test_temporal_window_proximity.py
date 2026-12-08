@@ -60,20 +60,20 @@ async def test_recall_for_a_day_does_not_penalise_its_date_only_facts(memory, re
     day scored fully on time, whatever hour it is stored at."""
     bank_id = f"test_temporal_window_proximity_{uuid.uuid4().hex[:8]}"
     await memory.ensure_bank_profile(bank_id, request_context=request_context)
-    texts = {
-        "date-only": ("Alice adopted a grey cat named Miso", DAY_START + timedelta(microseconds=10)),
-        "timed": ("Alice bought a scratching post for her cat", DAY_START + timedelta(hours=11)),
-    }
-    embeddings = await generate_embeddings_batch(memory.embeddings, [t for t, _ in texts.values()])
-    # Seeded in SQL, not via store_seed or a retain: the test needs each fact's exact
-    # timestamp, which store_seed leaves unset and a retain leaves to the LLM.
-    ids = {}
-    pool = await memory._get_pool()
-    async with pool.acquire() as conn:
-        for (key, (text, when)), emb in zip(texts.items(), embeddings):
-            ids[key] = await _insert_unit(conn, bank_id, text, when, embedding=str(emb))
-
     try:
+        texts = {
+            "date-only": ("Alice adopted a grey cat named Miso", DAY_START + timedelta(microseconds=10)),
+            "timed": ("Alice bought a scratching post for her cat", DAY_START + timedelta(hours=11)),
+        }
+        embeddings = await generate_embeddings_batch(memory.embeddings, [t for t, _ in texts.values()])
+        # Seeded in SQL, not via store_seed or a retain: the test needs each fact's exact
+        # timestamp, which store_seed leaves unset and a retain leaves to the LLM.
+        ids = {}
+        pool = await memory._get_pool()
+        async with pool.acquire() as conn:
+            for (key, (text, when)), emb in zip(texts.items(), embeddings):
+                ids[key] = await _insert_unit(conn, bank_id, text, when, embedding=str(emb))
+
         result = await memory.recall_async(
             bank_id=bank_id,
             query="What did Alice do on June 22, 2025?",
