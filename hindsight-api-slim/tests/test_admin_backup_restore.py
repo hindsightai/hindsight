@@ -13,7 +13,9 @@ import tempfile
 import tracemalloc
 import uuid
 import zipfile
+from collections.abc import Coroutine
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, call
 
 import asyncpg
@@ -725,7 +727,7 @@ async def test_backup_and_restore_memory_does_not_grow_with_table_size(backup_te
     finally:
         await conn.close()
 
-    async def peak_bytes(operation) -> int:
+    async def peak_bytes(operation: Coroutine[Any, Any, object]) -> int:
         tracemalloc.start()
         try:
             await operation
@@ -748,12 +750,11 @@ async def test_backup_and_restore_memory_does_not_grow_with_table_size(backup_te
 
         conn = await asyncpg.connect(db_url)
         try:
-            restored = await conn.fetchval(
-                f"SELECT count(*) FROM {_fq('documents')} WHERE length(original_text) = $1", row_bytes
-            )
+            # Lengths checked in Python, not SQL: length() counts bytes on SQL_ASCII databases.
+            texts = await conn.fetch(f"SELECT original_text FROM {_fq('documents')}")
         finally:
             await conn.close()
-        assert restored == row_count
+        assert [len(row["original_text"]) for row in texts] == [row_bytes] * row_count
     finally:
         backup_path.unlink(missing_ok=True)
 
