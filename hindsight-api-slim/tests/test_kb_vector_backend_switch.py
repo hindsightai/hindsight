@@ -211,8 +211,10 @@ class _NativeKbConnection:
             return _Result(rows=[("gin", "CREATE INDEX idx_kb_passages_search ON public.kb_passages USING gin")])
         if "pg_get_indexdef" in sql:
             return _Result(rows=[])  # no knowledge vector index
-        if "pg_extension" in sql:
+        if "extname = 'pgroonga'" in sql:
             return _Result(rows=[(1,)])
+        if "pg_extension" in sql:
+            return _Result(rows=[])  # no extension stranded outside the search path
         self.ddl.append(sql)
         return _Result()
 
@@ -269,6 +271,8 @@ def test_convert_knowledge_backends_rebuilds_text_search_for_each_backend(
     ]
     assert any(column_ddl in s for s in conn.ddl if s.startswith("ALTER TABLE public.kb_passages ADD COLUMN"))
     updates = [s for s in conn.ddl if s.startswith("UPDATE")]
+    if fill:  # tokenize() resolves only with vchord's schemas on the path, as on the server's connections
+        assert conn.ddl[conn.ddl.index(updates[0]) - 1].startswith('SET LOCAL search_path TO "$user", "public"')
     assert [u.startswith(fill) for u in updates] == ([True] if fill else [])
     assert index_ddl in conn.ddl[-1]
 

@@ -36,10 +36,13 @@ from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.pool import NullPool
 
 from ._pg_extensions import (
+    VCHORD_SEARCH_SCHEMAS,
     create_extension,
     ensure_extensions_in_public,
     extension_schema,
     relocate_extension_to_public,
+    stranded_extension_schemas,
+    vchord_search_path,
 )
 from ._pg_search import normalize_pg_search_tokenizer, pg_search_bm25_columns
 from ._text_search import kb_passages_search_key, mental_models_text_document, text_search_index_name
@@ -1461,6 +1464,11 @@ def convert_knowledge_backends(
                 _add_kb_passages_search_column(conn, schema_name, text_search_extension)
                 # Native and vchord columns hold per-row values: fill them as the store writes them.
                 fill = kb_search_vector_sql(config, "text")
+                if text_search_extension == "vchord":
+                    # tokenize() lives in tokenizer_catalog, off the role's default path on most installs:
+                    # the server's own connections add it the same way (memory_engine.py).
+                    search_path = vchord_search_path(stranded_extension_schemas(conn, VCHORD_SEARCH_SCHEMAS))
+                    conn.execute(text(f"SET LOCAL search_path TO {search_path}"))
                 if fill is not None:
                     conn.execute(text(f"UPDATE {table} SET search_vector = {fill}"))
                 _create_text_search_index(
