@@ -37,7 +37,7 @@ import type {
   SessionOptions,
 } from "./session-events";
 import { sleep } from "./util";
-import { renderNote, sourceFiles, toolFamily } from "./live";
+import { renderNote, sourceFiles } from "./live";
 
 /** A crashed or killed holder leaves its lock behind; past this age anyone may take it. */
 const STALE_LOCK_MS = 60_000;
@@ -246,10 +246,11 @@ export async function syncSession(args: {
         content: args.prompt.text,
       });
     }
-    // The files changed so far ride along whenever a tool that can change them (an edit, a shell
-    // command; not a read or a search) just ran and they moved: the server checks an edit against them.
+    // The files changed so far ride along whenever any tool just ran and they moved: the server reads
+    // them with the agent's work. Any tool, not the ones whose names say edit or shell (until
+    // 2026-12-08): a harness names its tools as it likes, and the hash keeps an unchanged list unsent.
     let filesState: { files: FileChange[] } | undefined;
-    if (messages.some((m) => m.tool_calls?.some((c) => toolFamily(c.function.name) !== "other"))) {
+    if (messages.some((m) => m.tool_calls?.length)) {
       const files = (args.files ?? sourceFiles)(args.cwd);
       const h = hash(JSON.stringify(files));
       if (h !== state.filesHash) {

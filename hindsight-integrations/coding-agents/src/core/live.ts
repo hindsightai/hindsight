@@ -147,32 +147,6 @@ export function sourceFiles(cwd: string): FileChange[] {
   return files.slice(0, 500);
 }
 
-/** A tool's kind by the whole words of its name, as the server reads it (sessions/watch.py
- *  `tool_family`): `str_replace_editor` and `apply_patch` edit, `Bash` runs a command. */
-export function toolFamily(name: string): "edit" | "command" | "other" {
-  const words =
-    name
-      .replace(/([a-z])([A-Z])/g, "$1_$2")
-      .toLowerCase()
-      .match(/[a-z]+/g) ?? ([] as string[]);
-  if (words.includes("todo")) return "other";
-  if (words.some((w) => EDIT_WORDS.some((e) => w.startsWith(e)))) return "edit";
-  if (words.some((w) => COMMAND_WORDS.has(w))) return "command";
-  return "other";
-}
-const EDIT_WORDS = ["edit", "write", "patch", "replace", "insert", "multiedit", "notebookedit"];
-const COMMAND_WORDS = new Set([
-  "bash",
-  "shell",
-  "sh",
-  "terminal",
-  "exec",
-  "execute",
-  "run",
-  "command",
-  "cmd",
-]);
-
 /**
  * Late notes as the user reads them at the end of a turn: what each note says, without the
  * instructions written for the agent (where to check it, how to credit it).

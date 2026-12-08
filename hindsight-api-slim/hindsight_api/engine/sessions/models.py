@@ -306,7 +306,10 @@ class NoteLog(BaseModel):
     seq: int = Field(description="Its position among the session's notes, from 1.")
     number: int = Field(description="Its number in the bank.")
     text: str
-    trigger: str = Field(description="What it answered: task, plan, command, edit or failure.")
+    trigger: str = Field(
+        description="What it answered: task (a request) or work (a batch of the agent's work); older notes may "
+        "say plan, command, edit or failure."
+    )
     moment: str = Field(default="", description="The moment the check judged, in short (never code).")
     turn_seq: int | None = Field(default=None, description="The `seq` of the turn that made the moment it judged.")
     gate: float | None = Field(

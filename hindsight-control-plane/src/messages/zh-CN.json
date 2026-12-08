@@ -2959,7 +2959,8 @@
       "plan": "计划",
       "command": "命令",
       "edit": "编辑",
-      "failure": "失败"
+      "failure": "失败",
+      "work": "工作"
     },
     "outcome": {
       "note": "想法",
@@ -3007,7 +3008,7 @@
       "notMoment": "不是检查时刻",
       "checked": "看到的时刻",
       "skipped": "跳过",
-      "silent": "记忆中没有",
+      "silent": "没有补充",
       "failed": "失败",
       "spoke": "记忆有内容",
       "repeat": "已说过",
@@ -3101,7 +3102,8 @@
       "command": "{text, select, none {代理运行了命令。} other {代理运行了：“{text}”。}}",
       "edit": "{text, select, none {代理编辑了文件。} other {代理编辑了 {text}。}}",
       "failure": "{text, select, none {一个命令失败了。} other {命令失败：“{text}”。}}",
-      "other": "{text, select, none {发生了一些事。} other {“{text}”。}}"
+      "other": "{text, select, none {发生了一些事。} other {“{text}”。}}",
+      "work": "{text, select, none {代理做了一些工作。} other {代理：“{text}”。}}"
     },
     "sumVerdict": {
       "used": "{reason, select, none {代理用上了它。} other {代理用上了它：{reason}。}}",
@@ -3163,6 +3165,20 @@
     "cycleAllSteps": "所有步骤",
     "cycleNotMoment": "不是时刻：Hindsight 没有检查这一步。带标记的步骤才是时刻。",
     "cycleGate": "门槛 {percent}%",
-    "traceRawCount": "已加载 {count} 个回合（原样）"
+    "traceRawCount": "已加载 {count} 个回合（原样）",
+    "pillNote": "想法 #{number}",
+    "cycleWhat": {
+      "task": "这个请求",
+      "work": "代理的工作"
+    },
+    "cycleSays": {
+      "note": "Hindsight 将{what}与记忆核对，并发送了想法 #{number}。",
+      "silent": "Hindsight 将{what}与记忆核对，没有可补充的。",
+      "repeat": "Hindsight 为{what}找到了内容，但之前已经说过。",
+      "dropped": "Hindsight 为{what}找到了内容，但没有发送。",
+      "skipped": "Hindsight 跳过了{what}：{reason}。",
+      "notChecked": "Hindsight 没有检查{what}：{reason}。",
+      "error": "检查{what}失败。"
+    }
   }
 }

@@ -5,16 +5,21 @@ they return). The watcher reads those events as steps and keeps a small running 
 last steps, the request it is working on, and the moment waiting to be checked. A moment is one of:
 
 - ``task``: a new request (checked for a heads-up: a recorded decision the request does not state);
-- ``plan``: the agent saying what it will do;
-- ``command``: a command that changes things (reads, searches and test runs are only context);
-- ``edit``: a change to a file;
-- ``failure``: a command or tool that failed.
+- ``work``: what the agent did since the last check, as one batch: what it said, each tool it called
+  (by its name and arguments as sent), and each call that failed. The batch is checked once the agent
+  says something, or after ``ACTIONS_PER_CHECK`` actions, and takes the steps that arrive until its
+  check starts.
 
-Each checked moment is ONE reflect call with ``abstain``: the decision model settles most moments
-silently with no LLM call, and a note is written from the memory it picked otherwise. A written note
-then goes to the decision model once more (``GATE_QUESTION``): is it worth interrupting the agent for?
-The fixed rules around those calls are exact ones, not judgement: never the same note or the same
-memory twice, at most ``MAX_NOTES`` per request, the same situation never judged twice, no credential.
+Steps are never told apart by what a tool's name suggests: a harness names its tools as it likes, and
+a command line that starts like a read can still write. (Commands, edits and failures were moments of
+their own, found by name words and read-only patterns, until 2026-12-08.)
+
+Each checked moment is ONE reflect call with ``abstain``: reflect picks its own searches, the decision
+model settles most moments silently with no LLM call, and a note is written from the memory it picked
+otherwise. Whether a note is worth interrupting for, or repeats one the agent already had, is reflect's
+to judge from the context it is given (what the agent was told and set aside); a second decision call
+on the written note was dropped as too costly. The fixed rules left are exact ones: never the same note
+word for word, the same situation never judged twice.
 
 Pure functions over plain data: no I/O, so the same code runs in the append request (reading new
 events into the state) and in the worker (checking the moment). Ported from the coding-agents
@@ -25,15 +30,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .models import FileChange
 
-Trigger = Literal["task", "plan", "command", "edit", "failure"]
+Trigger = Literal["task", "work"]
 
 # A heads-up needs a request that says what it is about. "/ship-it", "obs cleanup?" or a bare issue link
 # searched memory by the command's own words and got a note about whatever shared them: 10 of 37
@@ -55,25 +59,12 @@ REQUEST_FILE_CAP = 8000
 # JOB.md came through cut at line 21, its linking rule (line 59) missing, and a note then contradicted
 # that rule; a failure's tail, where the error is, was cut off the same way. Never stored in the state.
 RESULT_CAP = 8000
-# A session's commands and plans are checked at most this often; the latest one waits for the next
-# turn (heaviest, then latest, wins the pending slot). In beta command checks were ~85% of all checks,
-# 6 of 35 command notes changed the work and 25 were irrelevant or wrong, and on a laptop their
-# reranks queued behind each other into timeouts. Edits, failures and requests are not held back.
-COMMAND_CHECK_EVERY_S = 60
-# At most this many checks run at once, across sessions: in beta a fan-out of 11 sessions at once
-# queued their checks behind the one reranker slot, and 12 of 38 timed out in 8 minutes. A command,
-# plan or failure check waits while that many run (its session's latest moment then takes its
-# place); an edit or a new request is never held back.
-MAX_RUNNING_CHECKS = 3
-BUSY_RETRY_S = 10
-# How long a check waits on a loaded host (host_busy) before it looks again.
-BUSY_HOST_RETRY_S = 30
-# ...for at most this long since the moment was made; then the check runs on the loaded host.
-BUSY_HOST_MAX_WAIT_S = 300
-# Per user request, not per session: a benchmark session is one task, but a real one runs for days
-# across many requests, and a per-session cap left a session silent for hours after three notes
-# (two of them wrong) — 49 checks an hour skipped as "note limit reached" (beta, 2026-10-22).
-MAX_NOTES = 3
+# A batch of the agent's work is checked after this many actions even when the agent says nothing.
+ACTIONS_PER_CHECK = 5
+# How much of a batch a check reads: its newest part, where the work is now.
+BATCH_CAP = 6000
+# An action's arguments, as the batch shows them.
+ACTION_CAP = 600
 RECENT_STEPS = 12
 JUDGED_KEYS = 200
 # Tool calls waiting for their result. Bounded: a client that never sends results must not grow
@@ -81,9 +72,6 @@ JUDGED_KEYS = 200
 OPEN_TOOL_CALLS = 64
 # The files changed so far, as the client last sent them: names and line counts, never code.
 FILES_KEPT = 200
-
-# A moment's weight when several arrive before the watcher is free: the heaviest, latest one wins.
-PRIORITY: dict[str, int] = {"task": 0, "plan": 1, "failure": 2, "command": 3, "edit": 3}
 
 # What counts as a decision, for both questions. In beta the check noted one run's own choice ("no new
 # article this run"), the folder a past session ran a command in, and a past status ("not shipped") as
@@ -137,47 +125,17 @@ HEADSUP_Q = (
 )
 
 CONFLICT_Q = (
-    "Does what I am doing right now (my plan, command or code change) contradict a project decision recorded "
+    "Does what I did since the last check (what I said, the tools I called) contradict a project decision recorded "
     "in memory, miss one, or repeat an option recorded as rejected? If so, tell me in at most 50 words the "
     "recorded value or rule (exact literals verbatim) and what in my work disagrees. How I run, install or "
-    "check tests is never a conflict. Judge only the code or files this step changes: a rule about other "
+    "check tests is never a conflict. Judge only the code or files this work changes: a rule about other "
     "code is not a conflict here, even when my request is about it. A rule about one component (a "
     "service, a model, a scan, a queue) is not a rule for a similar one with a shared name. If nothing "
     "conflicts, reply with "
-    "nothing. " + DECISION
+    "nothing. Only what is new to me: never what I was already told or set aside, nor a rule that comes "
+    "only from this same session's own messages; then reply with nothing. " + DECISION
 )
 
-# A tool is known by what its name says, not by one agent's names: Claude Code's Edit/Write/Bash,
-# Codex's apply_patch/shell and Hermes's write_file/patch/terminal read the same. (A fixed list of
-# Claude Code's names came first; every other client had to rename its tools to be watched.)
-EDIT_WORDS = ("edit", "write", "patch", "replace", "insert", "multiedit", "notebookedit")
-COMMAND_WORDS = frozenset({"bash", "shell", "sh", "terminal", "exec", "execute", "run", "command", "cmd"})
-# Keys a tool's arguments name its target with, across agents.
-TARGET_KEYS = ("command", "cmd", "file_path", "path", "notebook_path", "filename", "pattern", "query", "url")
-# Keys that carry the new text of an edit, when the client sends no diff.
-EDIT_TEXT_KEYS = ("new_string", "content", "patch", "diff", "new_str", "file_text", "input")
-# Commands that change nothing, or only run checks: no moment.
-# A `cd` may end its line instead of `&&`/`;` (beta: 11 of a session's 14 checks were `cd <repo>` then
-# `git grep` / `gh run view` on the next line, each a reflect that found nothing).
-# Waiting and polling (`sleep`, `until …`, `ps`, `pgrep`, `stat`, `date`) joined on 2026-11-18: in a week
-# of rated notes none from such a command was used, and command notes overall were used 7 times in 51.
-# `du`/`df` stay watched: disk cleanups started with them, and those notes were used.
-READ_ONLY_CMD = re.compile(
-    r"^\s*(cd [^;&|\n]+(&&|;|\n)\s*)?(cat|ls|find|grep|rg|head|tail|wc|tree|file|which|pwd|echo|sed -n|awk|"
-    r"sleep|until|ps|pgrep|stat|date|"
-    r"command -v|git (status|diff|log|show|blame|grep|fetch|rev-parse|ls-files)|"
-    r"gh (run (view|list)|pr (view|list|diff|checks)|issue (view|list))|python3? -m pytest|pytest|"
-    r"python3? -c|python3? -I -c|pip3? install|npm (test|run test)|npx (vitest|jest))\b"
-)
-# The sandbox failing, not the project: no moment.
-# So is the harness refusing or questioning a command before it ran (approval prompts, quoting
-# checks, a browser tool that lost its tab): in beta 55 failure checks in a week, none with a note.
-ENV_TROUBLE = re.compile(
-    r"command not found|No module named (pytest|pip)|require approval|requires approval"
-    r"|can't be checked before it runs|Couldn't determine which page|^Brace expansion"
-    r"|Newline followed by # inside a quoted argument"
-)
-FAILED = re.compile(r"\b\d+ failed\b|Traceback \(most recent call last\)|\bFAILED\b|\bError:")
 # How a delivered note reads when the agent's transcript carries it back.
 # Notes are numbered since the client names the one it credits ("Note #12 from this project's memory"):
 # the plain substring missed every numbered note, leaving only the sent-text match to catch them.
@@ -189,6 +147,12 @@ class Pending(BaseModel):
     text: str = ""
     seq: int = 0  # the seq of the turn that made the moment
     at: str = ""  # when the watcher saw it (ISO)
+
+    @field_validator("trigger", mode="before")
+    @classmethod
+    def _work_of_old_kinds(cls, v: object) -> object:
+        # States saved before batches hold a plan, command, edit or failure moment: work now.
+        return v if v == "task" else "work"
 
 
 class Passed(BaseModel):
@@ -214,13 +178,10 @@ class WatchState(BaseModel):
     earlier_goals: list[str] = Field(default_factory=list)
     files: list[FileChange] = Field(default_factory=list)
     sent: list[str] = Field(default_factory=list)
-    evidence_sent: list[str] = Field(default_factory=list)
     judged: list[str] = Field(default_factory=list)
     # The notes (by seq) the agent told the user it used, and the ones it said it did not need.
     credited: list[int] = Field(default_factory=list)
     dismissed: list[int] = Field(default_factory=list)
-    # Notes sent since the user's latest request: what MAX_NOTES caps.
-    request_notes: int = 0
     # The notes the agent set aside (their text): the check and the gate are told not to raise them
     # again. In beta one rule the agent had set aside twice ("only my suggestion") came back a third
     # time, reworded each time.
@@ -231,8 +192,11 @@ class WatchState(BaseModel):
     # The file the request points to, as the agent read it ("Read JOB.md and do what it says"): a
     # scheduled job's request is one line, so its rules, and the exceptions they make, live there.
     request_file: str = ""
-    # When this session's last command or plan was checked (database time, ISO): see COMMAND_CHECK_EVERY_S.
-    last_command_check: str = ""
+    # The agent's work since the last batch closed (its lines), and how many actions it holds.
+    batch: list[str] = Field(default_factory=list)
+    batch_actions: int = 0
+    # Whether the agent said something worth a check in it: then it closes as soon as it may.
+    batch_ready: bool = False
     # Whether the notes earlier runs of the same request set aside were taken over (see the service).
     inherited: bool = False
 
@@ -288,54 +252,38 @@ def step_of(kind: str, role: str, event: dict[str, Any]) -> Step | None:
     return None
 
 
-def tool_family(name: str) -> Literal["edit", "command", "other"]:
-    # Whole words of the name (`str_replace_editor`, `TodoWrite`, `write_file`), so `dispatch` is no patch.
-    words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1_\2", name).lower())
-    if "todo" in words:  # a to-do list the agent writes is not the project's code
-        return "other"
-    if any(w.startswith(EDIT_WORDS) for w in words):
-        return "edit"
-    if COMMAND_WORDS.intersection(words):
-        return "command"
-    return "other"
-
-
-def _file_the_request_names(goal: str, target: str) -> str:
-    """The file the request names that this tool call read, or ""."""
+def _file_the_request_names(goal: str, inp: dict[str, Any]) -> str:
+    """The file the request names that this tool call read (any of its arguments names it), or ""."""
+    values = [v for v in inp.values() if isinstance(v, str)]
     for path in REQUEST_FILE.findall(goal):
-        if path in target or path.rsplit("/", 1)[-1] in target:
+        if any(path in v or path.rsplit("/", 1)[-1] in v for v in values):
             return path
     return ""
-
-
-def _target(inp: dict[str, Any]) -> str:
-    return str(next((inp[k] for k in TARGET_KEYS if inp.get(k)), ""))
-
-
-def _edit_text(inp: dict[str, Any]) -> str:
-    """An edit in words: the file and its new text, as the edit call carries it. Judged in the moment
-    and never stored: the session keeps no code."""
-    new = next((inp[k] for k in EDIT_TEXT_KEYS if isinstance(inp.get(k), str) and inp[k].strip()), "")
-    return f"Change to {_target(inp)}:\n{new}"[:3000] if new else ""
 
 
 def _is_own_note(state: WatchState, text: str) -> bool:
     return bool(OWN_NOTE_MARK.search(text)) or any(s[:80] in text for s in state.sent if len(s) >= 40)
 
 
+def _remember(state: WatchState, line: str) -> None:
+    state.recent = [*state.recent, line][-RECENT_STEPS:]
+
+
+def _tail(text: str) -> str:
+    return text if len(text) <= BATCH_CAP else text[-BATCH_CAP:]
+
+
 def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list[Passed]:
-    """One step into the state: the recent-steps line, and the moment it makes (if any) as pending.
-    Returns the moments this step leaves unchecked (its own, or the pending one it replaces)."""
-    said = ""
-    trigger: Trigger | None = None
-    text = ""
+    """One step into the state: the recent-steps line, and the moment it makes or joins. A request is a
+    moment of its own; everything after it goes into the batch of work (see the module docstring).
+    Returns the moments this step leaves unchecked."""
     if step.kind == "end":
         # The turn is over, so the assistant's last words describe work it has finished ("All tests
         # pass. I changed..."): there is nothing left for a note to change before the next turn, and
         # the sde-bench measurements showed these closing checks to be most of a session's wasted
-        # ones (13 of 77 reflects). A pending edit, command or failure is still checked: its note
-        # can be handed over at the end of the turn.
-        if state.pending is not None and state.pending.trigger == "plan":
+        # ones (13 of 77 reflects). The work not checked by then is dropped with it.
+        state.batch, state.batch_actions, state.batch_ready = [], 0, False
+        if state.pending is not None and state.pending.trigger == "work":
             p, state.pending = state.pending, None
             return [
                 Passed(
@@ -347,77 +295,61 @@ def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list
         # A system reminder or our own note rides in the user's turn too: neither is a new request.
         if _is_own_note(state, step.text) or step.text.startswith("<"):
             return []
-        said = f"the user asked: {_clip(step.text, 200)}"
-        trigger, text = "task", step.text
+        _remember(state, f"the user asked: {_clip(step.text, 200)}")
         if state.goal:
             state.earlier_goals = [*state.earlier_goals, _clip(state.goal, 1000)][-2:]
         state.goal = step.text
-        state.request_notes = 0
         state.request_file = ""
-    elif step.kind == "say":
+        state.batch, state.batch_actions, state.batch_ready = [], 0, False
+        # A new request is never pushed out (its heads-up must come before the work starts); the work
+        # still waiting from the last one is, unchecked.
+        replaced = state.pending
+        state.pending = Pending(trigger="task", text=step.text, seq=seq, at=at)
+        if replaced is None:
+            return []
+        reason = "replaced by a newer request" if replaced.trigger == "task" else "a new request came first"
+        return [Passed(trigger=replaced.trigger, text=replaced.text, at=replaced.at, seq=replaced.seq, reason=reason)]
+    if step.kind == "say":
         # A list the agent proposes is what the user's "close all of them" approves: at 300 characters
         # the list was cut before #696, and a check then called closing it a conflict (beta).
-        said = f"agent said: {_clip(step.text, 1500)}"
-        if len(step.text) >= 60:
-            trigger, text = "plan", step.text
+        line = f"agent said: {_clip(step.text, 1500)}"
+        # A short aside ("Let me look.") says nothing a check could hold against a decision.
+        state.batch_ready = state.batch_ready or len(step.text) >= 60
     elif step.kind == "tool":
-        tool = step.tool.lower()
-        state.tools[step.id] = (tool, step.input)
+        state.tools[step.id] = (step.tool, step.input)
         if len(state.tools) > OPEN_TOOL_CALLS:
             state.tools = dict(list(state.tools.items())[-OPEN_TOOL_CALLS:])
-        what = _target(step.input)
-        if tool_family(tool) == "command" and not READ_ONLY_CMD.match(what):
-            # Claude Code backgrounds a command by a flag, not a trailing `&`: without it a check read
-            # `index_check.py > out.txt 2>&1` as a foreground run against a job rule to background it
-            # (beta: twice, on two runs that had backgrounded it from the start).
-            if step.input.get("run_in_background"):
-                what += "  # started in the background"
-            said = f"agent runs: {_clip(what, 300)}"
-            trigger, text = "command", what
-        else:
-            said = f"agent {tool}: {_clip(what, 200)}"
+        args = json.dumps(step.input, ensure_ascii=False, default=str)
+        line = f"agent called {step.tool}: {_clip(args, ACTION_CAP)}"
+        state.batch_actions += 1
     else:
         tool, inp = state.tools.pop(step.id, ("", {}))
-        named = _file_the_request_names(state.goal, _target(inp))
+        named = _file_the_request_names(state.goal, inp)
         # The longest read wins and a failed one never counts: in beta the first try was a `cat` the
         # harness refused for approval, and its refusal was kept as the job's file over the real Read.
         read = f"{named}:\n{step.text[:REQUEST_FILE_CAP]}"
-        if named and not step.error and tool_family(tool) != "edit" and len(read) > len(state.request_file):
+        if named and not step.error and len(read) > len(state.request_file):
             state.request_file = read
         if _is_own_note(state, step.text):
-            said = "the agent was given the watcher's note"
-        elif tool_family(tool) == "edit":
-            said = f"agent edited {_target(inp)}"
-            # Judged by the edit's own text. A client's full `git diff` came first; it was 64% of the
-            # sessions' storage in beta and is no longer sent (the client sends file names and counts).
-            trigger, text = "edit", _edit_text(inp)
-        elif (step.error or FAILED.search(step.text)) and not ENV_TROUBLE.search(step.text):
-            said = f"it failed: {step.text[-300:]}"
-            trigger, text = "failure", step.text[-2000:]
-    if said:
-        state.recent = [*state.recent, said][-RECENT_STEPS:]
-    # A new request is never pushed out: read in one pass with the agent's first "I'll check..." (a
-    # plan, heavier), it used to be replaced, and the heads-up for the request was never given.
-    keep = state.pending is not None and state.pending.trigger == "task" and trigger != "task"
-    # A request that has had its notes makes no moment until the next request (which resets the count):
-    # each one was still queued as a check and skipped as "note limit reached", 153 checks an hour in
-    # one long memlake session (beta, 2026-11-06).
-    spent = state.request_notes >= MAX_NOTES and trigger != "task"
-    if not trigger:
+            _remember(state, "the agent was given the watcher's note")
+            return []
+        # A result is the work's context only when its call failed, as the harness says: a failure is
+        # the harness's to fix, so it is never a moment of its own.
+        if not step.error:
+            return []
+        line = f"{tool or 'a tool'} failed: {step.text[-300:]}"
+    _remember(state, line)
+    if state.pending is not None and state.pending.trigger == "work":
+        # Waiting for its check: it takes the newest steps too, so the check reads the work as it is.
+        state.pending.text = _tail(f"{state.pending.text}\n{line}")
+        state.pending.seq = seq
         return []
-    seen = Pending(trigger=trigger, text=text, seq=seq, at=at)
-
-    def passed(p: Pending, reason: str) -> list[Passed]:
-        return [Passed(trigger=p.trigger, text=p.text, at=p.at, seq=p.seq, reason=reason)]
-
-    if spent:
-        return passed(seen, "this request already had its thoughts")
-    if keep:
-        return passed(seen, "a new request waits to be checked first")
-    if state.pending is not None and PRIORITY[trigger] < PRIORITY[state.pending.trigger]:
-        return passed(seen, "a more important moment waits to be checked")
-    replaced, state.pending = state.pending, seen
-    return passed(replaced, f"replaced by a newer {trigger}") if replaced else []
+    state.batch.append(line)
+    # Held while a request waits for its heads-up: the work after it is checked next.
+    if state.pending is None and (state.batch_ready or state.batch_actions >= ACTIONS_PER_CHECK):
+        state.pending = Pending(trigger="work", text=_tail("\n".join(state.batch)), seq=seq, at=at)
+        state.batch, state.batch_actions, state.batch_ready = [], 0, False
+    return []
 
 
 def take_moment(state: WatchState) -> Moment | None:
@@ -437,42 +369,16 @@ def read_files(state: WatchState, files: list[FileChange]) -> None:
 
 
 def moment_label(trigger: str, text: str) -> str:
-    """A moment in short, as the session's record of its checks keeps it: never an edit's code."""
-    if trigger == "edit":
-        return text.split("\n", 1)[0].removeprefix("Change to ").rstrip(": ")[:200]
-    if trigger == "failure":
-        return text.strip().splitlines()[-1][:200] if text.strip() else ""
-    return text.strip()[:200]
+    """A moment in short, as the session's record of its checks keeps it: a request's start, or the
+    newest line of a batch of work."""
+    lines = text.strip().splitlines()
+    if trigger == "task" or not lines:
+        return text.strip()[:200]
+    return lines[-1][:200]
 
 
 def files_line(files: list[FileChange]) -> str:
     return ", ".join(f"{f.path} (+{f.added} -{f.removed})" for f in files[:40])
-
-
-# A command or plan is searched by its first 300 chars: the program and its target. At 1500 chars a
-# long shell line filled every reranker pair to the model's limit, and reranking 95 candidates took
-# 30-58 s on a busy laptop — 8 of 19 checks hit the 60 s limit (beta, 2026-10-22).
-COMMAND_QUERY_CAP = 300
-
-
-def search_queries(m: Moment) -> list[str]:
-    """What the moment searches. A request is searched by its sentences naming code, then its
-    paragraphs: as one query, a harness's boilerplate (role, rules, "work efficiently") outweighed the
-    request and the heads-up never saw the decision. An edit is searched by its file and new text,
-    anything else by its own text."""
-    if m.trigger == "edit":
-        return [m.text[:1500]]
-    if m.trigger != "task":
-        return [m.text[:COMMAND_QUERY_CAP]]
-    paras = [p.strip() for p in re.split(r"\n\s*\n", m.text) if len(p.strip()) >= 40]
-    named = [
-        s.strip()
-        for s in re.split(r"(?<=[.!?])\s+", m.text)
-        if re.search(r"\b[a-z]+_[a-z_]+\b|\w\(\)|`[^`]+`", s) and not re.search("test", s, re.I)
-    ]
-    # A one-paragraph request that names code is both; searching it twice finds nothing new.
-    queries = list(dict.fromkeys(q[:1500] for q in (named[:3] + paras)[:8]))
-    return queries or [m.text[:1500]]
 
 
 def question(m: Moment) -> str:
@@ -493,7 +399,7 @@ def situation(
         # Not for a heads-up: it is about the new request alone.
         if earlier_goals:
             parts.insert(0, "EARLIER IN THIS SESSION I ASKED (still part of my request):\n" + "\n".join(earlier_goals))
-        parts.append(f"WHAT I JUST DID ({m.trigger}):\n{m.text[:3000]}")
+        parts.append(f"WHAT I DID SINCE THE LAST CHECK:\n{m.text}")
         if m.recent:
             parts.append("MY RECENT STEPS:\n" + "\n".join(m.recent[-8:]))
         # Which files the work changed, not how: an edit is judged by its own text when it is made.
@@ -520,28 +426,8 @@ def moment_key(m: Moment) -> str:
     return hashlib.sha1(json.dumps([m.trigger, m.text.strip()]).encode(), usedforsecurity=False).hexdigest()
 
 
-# A check needs CPU for its search and rerank. On an overloaded host it times out anyway (beta: 75 of
-# 115 checks in an hour at load 98 on 14 cores), and each one still spent CPU before giving up, adding
-# to the load it was stuck behind. Above this 1-minute load per CPU, checks wait it out. 4.0 came first;
-# checks still timed out at 3-3.5 per CPU (load 40-48 on 14 cores), so it is 3.0.
-BUSY_LOAD_PER_CPU = 3.0
-
-
-def host_busy() -> bool:
-    """Whether the host is too loaded for a check to finish in time. Unknown (no load average) -> not busy."""
-    try:
-        return os.getloadavg()[0] / (os.cpu_count() or 1) > BUSY_LOAD_PER_CPU
-    except OSError:
-        return False
-
-
-def skip_reason(state: WatchState, m: Moment, *, busy_ok: bool = False) -> str | None:
-    """Why the moment is not worth a reflect call, or None (and then it is recorded as judged).
-    ``busy_ok``: the moment already waited out a loaded host as long as it may (BUSY_HOST_MAX_WAIT_S)."""
-    if not busy_ok and host_busy():
-        return "host busy"
-    if state.request_notes >= MAX_NOTES:
-        return "note limit reached"
+def skip_reason(state: WatchState, m: Moment) -> str | None:
+    """Why the moment is not worth a reflect call, or None (and then it is recorded as judged)."""
     if m.trigger == "task" and len(_WORK_WORD.findall(_SLASH_OR_URL.sub(" ", m.text))) < MIN_REQUEST_WORDS:
         return "request names no work"
     if not m.text.strip():
@@ -562,84 +448,15 @@ def strip_refs(text: str) -> str:
     return _REF_ID.sub("", text).strip()
 
 
-# A note must never carry a credential: in beta a memory of a past session handed the agent an app
-# password in plain text ("The sheepit password is ..."), twice in the same bank. The value must look
-# like one (a digit or symbol, no spaces), so "the token is refreshed" still passes.
-_SECRET = re.compile(
-    r"\b(password|passwd|passphrase|api[_ -]?key|secret|token)\b[^.\n]{0,20}?\b(is|was|=|:)\s*[`'\"]?"
-    r"(?=\S*[\d!@#$%^&*_+=])\S{6,}",
-    re.I,
-)
+def is_repeat(state: WatchState, text: str) -> bool:
+    """The same words already sent. Whether a reworded note says the same thing is reflect's to judge:
+    it reads what the agent was already told. (A conflict built only from memories an earlier one used
+    was held back too, until 2026-12-08: the same memory can back a different point.)"""
+    return text.strip() in state.sent
 
 
-def carries_secret(text: str) -> bool:
-    return bool(_SECRET.search(text))
-
-
-def is_repeat(state: WatchState, m: Moment, text: str, memory_ids: list[str]) -> bool:
-    """Exact repeats only, never a guess: the same words already sent, or a conflict built only from
-    memories an earlier conflict used. A heads-up does not use its memory up: going against it later
-    is still worth saying. Whether a reworded note says the same thing is the gate's to judge."""
-    if text.strip() in state.sent:
-        return True
-    return m.trigger != "task" and bool(memory_ids) and all(i in state.evidence_sent for i in memory_ids)
-
-
-def record_note(state: WatchState, m: Moment, text: str, memory_ids: list[str]) -> None:
+def record_note(state: WatchState, text: str) -> None:
     state.sent.append(text.strip())
-    state.request_notes += 1
-    if m.trigger != "task":
-        state.evidence_sent = list(dict.fromkeys([*state.evidence_sent, *memory_ids]))
-
-
-# The decision model's last word on a written note: one choice, send or drop. It replaced a dozen
-# hand-written filters (phrase lists for "no conflict" and "this agrees with the rule", word-overlap
-# thresholds against earlier and set-aside notes, a minimum of prose words, path matching, whether the
-# quoted code was still in the diff, whether the note's memories came only from this session): each
-# was tuned on a few beta cases and missed the next wording.
-GATE_QUESTION = (
-    "A memory watcher wrote the NOTE below for a coding agent in the middle of its work. Should the agent "
-    "be interrupted with it now? Send it only when it states a project decision recorded in memory (a "
-    "value, a rule, an exception, a rejected option) that the agent's current step breaks, or that a new "
-    "request must respect and does not state itself, and its source backs it."
-)
-GATE_OPTIONS: dict[str, str | None] = {
-    "send": "Send: a recorded decision this work breaks or must respect, new to the agent, backed by its source",
-    "drop": "Drop: it agrees with the work, says nothing, is about other code than this step, repeats or "
-    "rewords a note the agent already got or set aside, comes only from this same session's own messages, "
-    "or its source does not say it",
-}
-# The decision model's probability for "send" a note needs to go out.
-GATE_SEND_AT = 0.5
-
-
-def gate_context(
-    goal: str,
-    m: Moment,
-    note: str,
-    quote: str,
-    own_source: bool,
-    sent: list[str],
-    set_aside: list[str],
-) -> str:
-    """What the gate reads: the work, the note, its source, and what the agent already had."""
-    parts = [f"THE AGENT'S REQUEST:\n{goal[:3000]}"]
-    if m.trigger != "task":
-        parts.append(f"WHAT IT JUST DID ({m.trigger}):\n{m.text[:3000]}")
-        if m.files:
-            parts.append("FILES IT CHANGED SO FAR: " + files_line(m.files))
-    else:
-        parts.append("MOMENT: a new request, before any work on it")
-    parts.append(f"NOTE:\n{note}")
-    source = f'"{quote}"' if quote else "(no sentence of the source states it)"
-    if own_source:
-        source += " (from this same session's own earlier messages)"
-    parts.append(f"ITS SOURCE: {source}")
-    if sent:
-        parts.append("NOTES ALREADY SENT:\n" + "\n".join(sent[-10:]))
-    if set_aside:
-        parts.append("NOTES THE AGENT SET ASIDE OR CALLED WRONG:\n" + "\n".join(set_aside[-10:]))
-    return "\n\n".join(parts)
 
 
 def readable(text: str) -> str:

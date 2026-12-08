@@ -229,16 +229,17 @@ describe("syncSession", () => {
     expect(appends.map((a) => a.session)).toEqual([{ thoughts: true }, undefined, undefined]);
   });
 
-  it("looks at the changed files only after a tool that can change them", async () => {
+  it("looks at the changed files after any tool call, and sends them only when they moved", async () => {
     const s = session();
     const { client, appends } = server();
     const files = vi.fn(() => [{ path: "units.py", added: 1, removed: 0 }]);
-    appendFileSync(s.transcript, edit("u1", "t1", "Read") + edit("u2", "t2", "Grep"));
+    appendFileSync(s.transcript, prompt("u0", "Fix units."));
     await syncSession({ ...base(s, client), files });
     expect(files).not.toHaveBeenCalled();
-    appendFileSync(s.transcript, edit("u3", "t3", "Bash"));
+    // Whatever the tool is called: a harness names its tools as it likes.
+    appendFileSync(s.transcript, edit("u1", "t1", "do_it"));
     await syncSession({ ...base(s, client), files });
-    appendFileSync(s.transcript, edit("u4", "t4", "Write"));
+    appendFileSync(s.transcript, edit("u2", "t2", "Read"));
     await syncSession({ ...base(s, client), files });
     // Unchanged since the last send: not sent again.
     expect(appends.map((a) => a.state)).toEqual([

@@ -57,8 +57,9 @@ def _req(*steps: dict, ack: int | None = None, **session) -> SessionAppendReques
     )
 
 
-def _edit(n: str, new_text: str) -> tuple[dict, dict]:
-    """An edit call and its result: the moment is judged by the call's own new text."""
+def _edit(n: str, new_text: str) -> tuple[dict, dict, dict]:
+    """An edit call, its result, and the agent saying what it did: that closes the batch of work, so
+    the edit is checked with it."""
     return (
         {
             "id": f"e{n}",
@@ -69,6 +70,11 @@ def _edit(n: str, new_text: str) -> tuple[dict, dict]:
             "input": {"file_path": "p", "new_string": new_text},
         },
         {"id": f"r{n}", "role": "tool", "kind": "tool_result", "call_id": f"c{n}", "text": "ok"},
+        {
+            "id": f"s{n}",
+            "role": "assistant",
+            "text": f"I changed p ({n}) and will now run the whole test suite to check it.",
+        },
     )
 
 
@@ -115,29 +121,6 @@ def _reflect_stub(answers: list[tuple[str, list[str]]], calls: list[dict]):
         )
 
     return reflect_async
-
-
-class _Gate:
-    """A decision model that answers the note gate with a fixed P(send), or raises."""
-
-    def __init__(self, send: float | None) -> None:
-        self.send = send
-        self.calls: list[str] = []
-
-    async def choose(self, state: str, instructions: str, options: dict[str, str | None], scope: str):
-        self.calls.append(state)
-        assert scope == "session_note_gate" and set(options) == {"send", "drop"}
-        if self.send is None:
-            raise RuntimeError("decision model down")
-        return {"send": self.send, "drop": 1 - self.send}
-
-
-@pytest.fixture(autouse=True)
-def _host_never_busy(monkeypatch):
-    """Checks skip on a loaded host (watch.host_busy); the tests must not depend on this machine's load."""
-    from hindsight_api.engine.sessions import watch
-
-    monkeypatch.setattr(watch, "BUSY_LOAD_PER_CPU", float("inf"))
 
 
 @pytest.fixture(autouse=True)
@@ -445,7 +428,7 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     answers = [
         ("Before you change pay/rounding.py: half cents round down.", [m1]),  # the heads-up
         ("You used HALF_UP; the rule is HALF_DOWN.", [m1]),  # an edit against it: said once
-        ("Still HALF_UP.", [m1]),  # the same memory again: not said twice
+        ("You used HALF_UP; the rule is HALF_DOWN.", [m1]),  # the same words: never said twice
     ]
     monkeypatch.setattr(memory, "reflect_async", _reflect_stub(answers, calls))
     bank, s = _bank(), memory.sessions
@@ -476,10 +459,13 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     r = await s.append(bank, "s1", _req(ack=1), request_context=request_context)
     assert [n.text for n in r.notes] == ["You used HALF_UP; the rule is HALF_DOWN."]
     assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[1]["context"]
-    assert calls[1]["search_queries"] == ["Change to p:\nHALF_UP"]
+    assert '"new_string": "HALF_UP"' in calls[1]["context"] and "search_queries" not in calls[1]
     assert calls[1]["abstain_at"] is None
 
     await s.append(bank, "s1", _req(*_edit("2", "HALF_UP  # still")), request_context=request_context)
+    # Whether a reworded note says the same again is reflect's to judge: it is told both.
+    assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[2]["context"]
+    assert "You used HALF_UP; the rule is HALF_DOWN." in calls[2]["context"]
     detail = await s.get(bank, "s1", request_context=request_context)
     assert detail.checks == {"note": 2, "repeat": 1}
     assert (detail.check_count, detail.note_count) == (3, 2) and not detail.checking
@@ -529,19 +515,6 @@ async def test_a_failed_check_is_counted_and_the_session_goes_on(memory, request
     assert detail.checks == {"error": 1} and r.notes == [] and detail.message_count == 1
 
 
-async def test_a_note_carrying_a_credential_is_dropped_before_the_gate(memory, request_context, monkeypatch):
-    """Beta: a memory handed the agent an app password in plain text."""
-    gate = _Gate(send=1.0)
-    monkeypatch.setattr(memory, "_reflect_decision_model", lambda: gate)
-    secret = "The sheepit password is hunter2x9 and no username is required."
-    monkeypatch.setattr(memory, "reflect_async", _reflect_stub([(secret, [str(uuid.uuid4())])], []))
-    bank, s = _bank(), memory.sessions
-    ask = {"id": "1", "role": "user", "text": "Render the scene on the sheepit farm tonight"}
-    await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
-    detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {"dropped": 1} and detail.notes == [] and gate.calls == []
-
-
 async def test_a_note_already_sent_word_for_word_is_a_repeat(memory, request_context, monkeypatch):
     """A heads-up does not use its memory up, but the same words never go out twice."""
     rule = "Before you change units.py: K is 1024, never 1000."
@@ -557,36 +530,6 @@ async def test_a_note_already_sent_word_for_word_is_a_repeat(memory, request_con
     await s.append(bank, "s1", _req(*_edit("1", "K = 1000")), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
     assert detail.checks == {"note": 1, "repeat": 1} and [n.text for n in detail.notes] == [rule]
-
-
-@pytest.mark.parametrize(
-    ("send", "outcome"),
-    [
-        (0.8, "note"),
-        (0.5, "note"),  # at the bar it goes out
-        (0.2, "dropped"),
-        (None, "dropped"),  # the gate failed: a note that cannot be judged is not worth an interruption
-    ],
-)
-async def test_the_decision_model_decides_whether_a_written_note_goes_out(
-    memory, request_context, monkeypatch, send, outcome
-):
-    gate = _Gate(send)
-    monkeypatch.setattr(memory, "_reflect_decision_model", lambda: gate)
-    note = "Before you change pay/rounding.py: half cents round down."
-    monkeypatch.setattr(memory, "reflect_async", _reflect_stub([(note, [str(uuid.uuid4())])], []))
-    bank, s = _bank(), memory.sessions
-    ask = {"id": "1", "role": "user", "text": "Fix the half cent rounding in pay/rounding.py"}
-    await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
-    detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {outcome: 1} and detail.check_count == 1
-    assert [n.text for n in detail.notes] == ([note] if outcome == "note" else [])
-    assert detail.note_count == (1 if outcome == "note" else 0)
-    # The gate read the request and the note itself.
-    assert len(gate.calls) == 1 and "Fix the half cent rounding" in gate.calls[0] and note in gate.calls[0]
-    # A dropped note was never sent: a later check may still say it.
-    state = await _column(memory, bank, "s1", "watch_state")
-    assert state["sent"] == ([note] if outcome == "note" else [])
 
 
 async def test_a_turn_end_saves_the_unsaved_turns_into_the_document(memory, request_context, monkeypatch):
@@ -860,35 +803,6 @@ async def test_a_check_waits_for_the_session_to_settle_on_a_queue(memory, reques
     await memory.sessions.run_check({"bank_id": bank, "session_id": "s1"})
     assert len(calls) == 1
     assert not (await memory.sessions.get(bank, "s1", request_context=request_context)).checking
-
-
-async def test_a_check_waits_out_a_busy_host_instead_of_being_dropped(memory, request_context, monkeypatch):
-    """Skipped as "host busy", most of an hour's checks were lost on a loaded laptop (beta)."""
-    from hindsight_api.engine.sessions import watch
-    from hindsight_api.worker.exceptions import DeferOperation
-
-    calls: list[dict] = []
-    monkeypatch.setattr(memory, "reflect_async", _reflect_stub([("", [])], calls))
-
-    async def queue(task, key, bank_id, session_id, rc):
-        pass
-
-    monkeypatch.setattr(memory.sessions, "_queue", queue)
-    _env(monkeypatch, "HINDSIGHT_API_SESSION_CHECK_QUIET_MS", "0")
-    bank = _bank()
-    ask = {"id": "1", "role": "user", "text": "Fix the rounding bug in money.py"}
-    await memory.sessions.append(bank, "s1", _req(ask, thoughts=True), request_context=request_context)
-    monkeypatch.setattr(memory._task_backend, "can_defer", True)
-    monkeypatch.setattr(watch, "host_busy", lambda: True)
-    with pytest.raises(DeferOperation) as deferred:
-        await memory.sessions.run_check({"bank_id": bank, "session_id": "s1"})
-    assert "settle" in deferred.value.reason and calls == []
-    # The load never drops: once the moment has waited the cap, it is checked anyway (beta: two hours
-    # of a load that stayed high ran no check at all).
-    monkeypatch.setattr(watch, "BUSY_HOST_MAX_WAIT_S", 0)
-    await memory.sessions.run_check({"bank_id": bank, "session_id": "s1"})
-    assert len(calls) == 1
-    assert (await memory.sessions.get(bank, "s1", request_context=request_context)).checks == {"silent": 1}
 
 
 async def test_delete_removes_the_session(memory, request_context, api_client):
@@ -1206,33 +1120,30 @@ async def test_a_note_keeps_every_step_that_made_it_and_each_check_leaves_a_shor
     memory, request_context, monkeypatch
 ):
     """Notes are few: each keeps how the server made it (what reflect was told, its searches and model
-    calls, the memories used, the gate's score). Every check, note or not, leaves a short record."""
-    gate = _Gate(0.8)
-    monkeypatch.setattr(memory, "_reflect_decision_model", lambda: gate)
+    calls, the memories used). Every check, note or not, leaves a short record."""
     note = "Before you change pay/rounding.py: half cents round down."
     memory_id = str(uuid.uuid4())
     monkeypatch.setattr(memory, "reflect_async", _reflect_stub([(note, [memory_id]), ("", [])], []))
     bank, s = _bank(), memory.sessions
     ask = {"id": "1", "role": "user", "text": "Fix the half cent rounding in pay/rounding.py"}
     await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
-    edit, result = _edit("2", "def round_half(x):\n    return SECRET_CODE")
-    await s.append(bank, "s1", _req(edit, result), request_context=request_context)
+    await s.append(bank, "s1", _req(*_edit("2", "def round_half(x): ...")), request_context=request_context)
 
     detail = await s.get(bank, "s1", request_context=request_context)
     (sent,) = detail.notes
-    assert (sent.moment, sent.gate) == ("Fix the half cent rounding in pay/rounding.py", 0.8)
+    assert (sent.moment, sent.gate) == ("Fix the half cent rounding in pay/rounding.py", None)
     trace = sent.trace
     assert trace is not None and trace.question == "headsup" and trace.answer == note
-    assert "Fix the half cent rounding" in trace.context and trace.search_queries
+    # Reflect picks its own searches: none are handed to it.
+    assert "Fix the half cent rounding" in trace.context and trace.search_queries == []
     assert [m.id for m in trace.memories] == [memory_id]
     assert [(st.kind, st.detail) for st in trace.steps] == [("decision_pick", "none=0.90")]
-    # The edit's check stayed silent; its record names the file, never the code.
+    # The work's check stayed silent; its record names the newest step of the batch.
     assert [(c.trigger, c.outcome, c.note_number) for c in detail.recent_checks] == [
         ("task", "note", sent.number),
-        ("edit", "silent", None),
+        ("work", "silent", None),
     ]
-    assert detail.recent_checks[1].moment == "p" and "SECRET_CODE" not in detail.model_dump_json()
-    assert detail.recent_checks[0].gate == 0.8
+    assert detail.recent_checks[1].moment.startswith("agent said: I changed p (2)")
 
 
 async def test_turns_are_read_by_seq_in_pages(memory, request_context, api_client):
@@ -1429,29 +1340,22 @@ async def test_flags_come_from_the_bank_and_change_with_patch(memory, request_co
 
 
 async def test_a_moment_set_aside_before_any_check_is_kept_with_why(memory, request_context, monkeypatch):
-    """The session's record shows every moment, not only the checked ones: one replaced by a newer
-    moment is kept as `not checked: ...`, with when it was seen."""
+    """The session's record shows every moment, not only the checked ones: work a new request came
+    before is kept as `not checked: ...`, with when it was seen."""
     monkeypatch.setattr(memory, "reflect_async", _reflect_stub([], []))
     bank, s = _bank(), memory.sessions
-    plan = {"id": "1", "role": "assistant", "text": "I will clean the build folder and then redeploy the service."}
-    run = {
-        "id": "2",
-        "role": "assistant",
-        "kind": "tool_call",
-        "tool": "Bash",
-        "call_id": "c",
-        "input": {"command": "rm -rf build"},
-    }
-    await s.append(bank, "s1", _req(plan, run, thoughts=True, document=False), request_context=request_context)
+    said = {"id": "1", "role": "assistant", "text": "I will clean the build folder and then redeploy the service."}
+    ask = {"id": "2", "role": "user", "text": "Stop, update the changelog for the release first"}
+    await s.append(bank, "s1", _req(said, ask, thoughts=True, document=False), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
     passed, checked = detail.recent_checks
-    assert (passed.trigger, passed.outcome) == ("plan", "not checked: replaced by a newer command")
+    assert (passed.trigger, passed.outcome) == ("work", "not checked: a new request came first")
     assert (passed.turn_seq, checked.turn_seq) == (1, 2)  # the turns that made the moments
     assert passed.seen_at is not None and passed.started_at is None
-    # The command that replaced it was checked: seen, then started, then ended.
-    assert (checked.trigger, checked.outcome) == ("command", "silent")
+    # The request that came first was checked: seen, then started, then ended.
+    assert (checked.trigger, checked.outcome) == ("task", "silent")
     assert checked.seen_at <= checked.started_at <= checked.at
-    assert detail.checks == {"not checked: replaced by a newer command": 1, "silent": 1} and detail.check_count == 1
+    assert detail.checks == {"not checked: a new request came first": 1, "silent": 1} and detail.check_count == 1
 
 
 @pytest.mark.parametrize("multi_bank", [True, False])

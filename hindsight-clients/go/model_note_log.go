@@ -27,7 +27,7 @@ type NoteLog struct {
 	// Its number in the bank.
 	Number int32 `json:"number"`
 	Text string `json:"text"`
-	// What it answered: task, plan, command, edit or failure.
+	// What it answered: task (a request) or work (a batch of the agent's work); older notes may say plan, command, edit or failure.
 	Trigger string `json:"trigger"`
 	// The moment the check judged, in short (never code).
 	Moment *string `json:"moment,omitempty"`

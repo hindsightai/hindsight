@@ -2959,7 +2959,8 @@
       "plan": "plan",
       "command": "comando",
       "edit": "edición",
-      "failure": "fallo"
+      "failure": "fallo",
+      "work": "trabajo"
     },
     "outcome": {
       "note": "pensamiento",
@@ -3007,7 +3008,7 @@
       "notMoment": "No es un momento",
       "checked": "Momentos vistos",
       "skipped": "Omitidos",
-      "silent": "Nada en la memoria",
+      "silent": "Nada que añadir",
       "failed": "Fallidos",
       "spoke": "La memoria tenía algo",
       "repeat": "Ya dicho",
@@ -3101,7 +3102,8 @@
       "command": "{text, select, none {El agente ejecutó un comando.} other {El agente ejecutó: «{text}».}}",
       "edit": "{text, select, none {El agente editó un archivo.} other {El agente editó {text}.}}",
       "failure": "{text, select, none {Un comando falló.} other {Un comando falló: «{text}».}}",
-      "other": "{text, select, none {Pasó algo.} other {«{text}».}}"
+      "other": "{text, select, none {Pasó algo.} other {«{text}».}}",
+      "work": "{text, select, none {El agente trabajó.} other {El agente: «{text}».}}"
     },
     "sumVerdict": {
       "used": "{reason, select, none {El agente lo usó.} other {El agente lo usó: {reason}.}}",
@@ -3163,6 +3165,20 @@
     "cycleAllSteps": "Todos los pasos",
     "cycleNotMoment": "No es un momento: Hindsight no comprobó este paso. Los pasos marcados son los momentos.",
     "cycleGate": "umbral {percent}%",
-    "traceRawCount": "{count, plural, one {# turno cargado, tal como se guarda} other {# turnos cargados, tal como se guardan}}"
+    "traceRawCount": "{count, plural, one {# turno cargado, tal como se guarda} other {# turnos cargados, tal como se guardan}}",
+    "pillNote": "Pensamiento #{number}",
+    "cycleWhat": {
+      "task": "esta petición",
+      "work": "el trabajo del agente"
+    },
+    "cycleSays": {
+      "note": "Hindsight comprobó {what} con la memoria y envió el pensamiento #{number}.",
+      "silent": "Hindsight comprobó {what} con la memoria y no tenía nada que añadir.",
+      "repeat": "Hindsight encontró algo para {what}, pero ya lo había dicho.",
+      "dropped": "Hindsight encontró algo para {what}, pero lo retuvo.",
+      "skipped": "Hindsight omitió {what}: {reason}.",
+      "notChecked": "Hindsight no comprobó {what}: {reason}.",
+      "error": "La comprobación de {what} falló."
+    }
   }
 }

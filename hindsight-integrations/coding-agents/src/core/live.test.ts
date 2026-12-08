@@ -10,7 +10,6 @@ import {
   LIVE_DECLARATION,
   renderNote,
   sourceFiles,
-  toolFamily,
   noteCredit,
   noteDismiss,
 } from "./live";
@@ -75,22 +74,6 @@ describe("sourceFiles", () => {
       { path: "blob.bin", added: 0, removed: 0 },
       { path: "new.py", added: 2, removed: 0 },
     ]);
-  });
-});
-
-describe("toolFamily", () => {
-  it("reads whole words of the name, as the server does", () => {
-    expect(
-      ["Edit", "MultiEdit", "NotebookEdit", "Write", "apply_patch", "str_replace_editor"].map(
-        toolFamily
-      )
-    ).toEqual(Array(6).fill("edit"));
-    expect(["Bash", "shell", "exec_command", "run_terminal_cmd"].map(toolFamily)).toEqual(
-      Array(4).fill("command")
-    );
-    expect(["Read", "Grep", "Glob", "TodoWrite", "dispatch"].map(toolFamily)).toEqual(
-      Array(5).fill("other")
-    );
   });
 });
 

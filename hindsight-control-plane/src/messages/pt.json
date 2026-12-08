@@ -2959,7 +2959,8 @@
       "plan": "plano",
       "command": "comando",
       "edit": "edição",
-      "failure": "falha"
+      "failure": "falha",
+      "work": "trabalho"
     },
     "outcome": {
       "note": "pensamento",
@@ -3007,7 +3008,7 @@
       "notMoment": "Não é um momento",
       "checked": "Momentos vistos",
       "skipped": "Ignorados",
-      "silent": "Nada na memória",
+      "silent": "Nada a acrescentar",
       "failed": "Falharam",
       "spoke": "A memória tinha algo",
       "repeat": "Já dito",
@@ -3101,7 +3102,8 @@
       "command": "{text, select, none {O agente rodou um comando.} other {O agente rodou: “{text}”.}}",
       "edit": "{text, select, none {O agente editou um arquivo.} other {O agente editou {text}.}}",
       "failure": "{text, select, none {Um comando falhou.} other {Um comando falhou: “{text}”.}}",
-      "other": "{text, select, none {Algo aconteceu.} other {“{text}”.}}"
+      "other": "{text, select, none {Algo aconteceu.} other {“{text}”.}}",
+      "work": "{text, select, none {O agente trabalhou.} other {O agente: “{text}”.}}"
     },
     "sumVerdict": {
       "used": "{reason, select, none {O agente usou.} other {O agente usou: {reason}.}}",
@@ -3163,6 +3165,20 @@
     "cycleAllSteps": "Todos os passos",
     "cycleNotMoment": "Não é um momento: o Hindsight não verificou este passo. Os passos marcados são os momentos.",
     "cycleGate": "limiar {percent}%",
-    "traceRawCount": "{count, plural, one {# turno carregado, como guardado} other {# turnos carregados, como guardados}}"
+    "traceRawCount": "{count, plural, one {# turno carregado, como guardado} other {# turnos carregados, como guardados}}",
+    "pillNote": "Pensamento #{number}",
+    "cycleWhat": {
+      "task": "este pedido",
+      "work": "o trabalho do agente"
+    },
+    "cycleSays": {
+      "note": "O Hindsight verificou {what} com a memória e enviou o pensamento #{number}.",
+      "silent": "O Hindsight verificou {what} com a memória e não tinha nada a acrescentar.",
+      "repeat": "O Hindsight encontrou algo para {what}, mas já o tinha dito.",
+      "dropped": "O Hindsight encontrou algo para {what}, mas reteve-o.",
+      "skipped": "O Hindsight ignorou {what}: {reason}.",
+      "notChecked": "O Hindsight não verificou {what}: {reason}.",
+      "error": "A verificação de {what} falhou."
+    }
   }
 }

@@ -6583,7 +6583,7 @@ export type NoteLog = {
   /**
    * Trigger
    *
-   * What it answered: task, plan, command, edit or failure.
+   * What it answered: task (a request) or work (a batch of the agent's work); older notes may say plan, command, edit or failure.
    */
   trigger: string;
   /**

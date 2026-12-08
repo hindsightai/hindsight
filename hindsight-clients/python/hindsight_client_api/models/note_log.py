@@ -33,7 +33,7 @@ class NoteLog(BaseModel):
     seq: StrictInt = Field(description="Its position among the session's notes, from 1.")
     number: StrictInt = Field(description="Its number in the bank.")
     text: StrictStr
-    trigger: StrictStr = Field(description="What it answered: task, plan, command, edit or failure.")
+    trigger: StrictStr = Field(description="What it answered: task (a request) or work (a batch of the agent's work); older notes may say plan, command, edit or failure.")
     moment: Optional[StrictStr] = Field(default='', description="The moment the check judged, in short (never code).")
     turn_seq: Optional[StrictInt] = None
     gate: Optional[Union[StrictFloat, StrictInt]] = None

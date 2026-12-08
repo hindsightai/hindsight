@@ -312,8 +312,8 @@ export function highlightParts(snippet: string, query: string) {
     .filter((p) => p.text !== "");
 }
 
-type MomentKind = "task" | "plan" | "command" | "edit" | "failure" | "other";
-const MOMENT_KINDS = new Set(["task", "plan", "command", "edit", "failure"]);
+type MomentKind = "task" | "work" | "plan" | "command" | "edit" | "failure" | "other";
+const MOMENT_KINDS = new Set(["task", "work", "plan", "command", "edit", "failure"]);
 
 function clip(text: string, max: number): string | null {
   const one = text.replace(/\s+/g, " ").trim();

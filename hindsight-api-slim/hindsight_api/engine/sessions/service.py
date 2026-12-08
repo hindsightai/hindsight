@@ -295,14 +295,6 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _next_command_check(state: W.WatchState, now: datetime) -> datetime | None:
-    """When this session may check its next command or plan, or None when it may now."""
-    if not state.last_command_check:
-        return None
-    at = datetime.fromisoformat(state.last_command_check) + timedelta(seconds=W.COMMAND_CHECK_EVERY_S)
-    return at if at > now else None
-
-
 def _checking(pending: bool, checking_since: datetime | None) -> bool:
     if pending:
         return True
@@ -388,14 +380,6 @@ class SourcePick(BaseModel):
 
     source: SessionNoteSource
     score: float | None = None
-
-
-class GateAnswer(BaseModel):
-    """The decision model's send-or-drop on a note."""
-
-    send: bool
-    probability: float | None = None
-    ms: int | None = None
 
 
 def _trace_steps(result: Any) -> list[TraceStep]:
@@ -829,7 +813,7 @@ class SessionService:
                 async with conn.transaction():
                     row = await conn.fetchrow(
                         f"""
-                        SELECT document_id, watch_state, pending_since, last_event_at, now() AS db_now
+                        SELECT watch_state, pending_since, last_event_at, now() AS db_now
                         FROM {fq_table("sessions")}
                         WHERE bank_id = $1 AND session_id = $2 FOR UPDATE
                         """,
@@ -840,41 +824,12 @@ class SessionService:
                         return
                     state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
                     settle = self._settle_at(row)
-                    if state.pending is not None and state.pending.trigger in ("command", "plan"):
-                        settle = max(filter(None, [settle, _next_command_check(state, row["db_now"])]), default=None)
-                    if (
-                        settle is None
-                        and state.pending is not None
-                        and state.pending.trigger in ("command", "plan", "failure")
-                        # Across banks on purpose: a count of running checks, no bank's rows read. The
-                        # reranker they queue on is one per process, shared by every bank.
-                        and await conn.fetchval(
-                            f"""
-                            SELECT count(*) FROM {fq_table("sessions")}
-                            WHERE checking_since > now() - {"NUMTODSINTERVAL($1, 'SECOND')" if _oracle(conn) else "make_interval(secs => $1)"}
-                            """,
-                            float(CHECK_TIMEOUT_S),
-                        )
-                        >= W.MAX_RUNNING_CHECKS
-                    ):
-                        settle = row["db_now"] + timedelta(seconds=W.BUSY_RETRY_S)
-                    # A loaded host waits it out instead of dropping the moment: skipped as "host busy",
-                    # 227 of 331 checks in one hour were lost (beta, 2026-11-06). The wait holds the
-                    # session's latest moment, so a newer one replaces this one. Capped: under a load that
-                    # never dropped, no check ran for two hours and 29 waited (beta, 2026-11-09); past the
-                    # cap the check runs anyway, and may time out, rather than never.
-                    waited = (row["db_now"] - row["pending_since"]).total_seconds() if row["pending_since"] else 0.0
-                    busy_ok = waited >= W.BUSY_HOST_MAX_WAIT_S
-                    if settle is None and state.pending is not None and not busy_ok and W.host_busy():
-                        settle = row["db_now"] + timedelta(seconds=W.BUSY_HOST_RETRY_S)
                     if state.pending is not None and settle is not None and self._engine._task_backend.can_defer:
                         # Not yet: back in the queue until the session settles. A deferral is not a
                         # failed attempt, and appends meanwhile fold into this same operation.
                         raise DeferOperation(exec_date=settle, reason="waiting for the session to settle")
                     moment = W.take_moment(state)
-                    skip = W.skip_reason(state, moment, busy_ok=busy_ok) if moment else None
-                    if moment and not skip and moment.trigger in ("command", "plan"):
-                        state.last_command_check = row["db_now"].isoformat()
+                    skip = W.skip_reason(state, moment) if moment else None
                     await conn.execute(
                         f"""
                         UPDATE {fq_table("sessions")}
@@ -907,7 +862,7 @@ class SessionService:
                 return
             if skip:
                 continue
-            await self._check(bank_id, session_id, row["document_id"], moment, state, rc)
+            await self._check(bank_id, session_id, moment, state, rc)
 
     @staticmethod
     def _settle_at(row: Any) -> datetime | None:
@@ -958,7 +913,6 @@ class SessionService:
         self,
         bank_id: str,
         session_id: str,
-        document_id: str,
         m: W.Moment,
         state: W.WatchState,
         rc: RequestContext,
@@ -969,7 +923,6 @@ class SessionService:
         context = W.situation(
             goal, m, list(state.sent), list(state.set_aside), state.request_file, list(state.earlier_goals)
         )
-        queries = W.search_queries(m)
         text, error = "", None
         memories: list[TraceMemory] = []
         steps: list[TraceStep] = []
@@ -988,7 +941,6 @@ class SessionService:
                     fact_types=["observation"],
                     exclude_mental_models=True,
                     abstain=True,
-                    search_queries=queries,
                     abstain_at=W.HEADSUP_ABSTAIN_AT if m.trigger == "task" else None,
                     request_context=rc,
                 ),
@@ -1011,19 +963,18 @@ class SessionService:
         reflect_ms = int((time.monotonic() - t0) * 1000)
         memory_ids = [x.id for x in memories]
 
+        # Reflect wrote a note only when the decision model did not settle that nothing applies, and
+        # it was told what the agent already had: what it writes goes out. A second decision call on
+        # the written note ("worth interrupting for?") was dropped as too costly (2026-12-08), and so
+        # was the credential filter: memory defense keeps secrets out of the bank in the first place.
         outcome = "error" if error else "silent"
         source: SourcePick | None = None
-        gate: GateAnswer | None = None
         if text and not error:
-            if W.carries_secret(text):
-                # A note must never carry a credential: in beta a memory handed the agent an app password.
-                outcome = "dropped"
-            elif W.is_repeat(state, m, text, memory_ids):
+            if W.is_repeat(state, text):
                 outcome = "repeat"
             else:
                 source = await self._source_of(bank_id, memory_ids, text, rc)
-                gate = await self._gate(bank_id, document_id, goal, m, text, source, state)
-                outcome = "note" if gate.send else "dropped"
+                outcome = "note"
         record = CheckRecord(
             at=_now(),
             seen_at=_seen_at(m),
@@ -1032,7 +983,6 @@ class SessionService:
             moment=W.moment_label(m.trigger, m.text),
             turn_seq=m.seq or None,
             outcome=outcome,
-            gate=gate.probability if gate else None,
             ms=int((time.monotonic() - t0) * 1000),
         )
 
@@ -1053,7 +1003,7 @@ class SessionService:
                 notes = _notes_of(conn, row["notes"])
                 number = 0
                 if outcome == "note":
-                    W.record_note(state, m, text, memory_ids)
+                    W.record_note(state, text)
                     # A note's number counts the bank's notes, so "#123" names one note in the bank.
                     # The bank row lock keeps two sessions from taking the same number at once.
                     # ponytail: deleting the session that holds the highest number lets it be given
@@ -1083,13 +1033,12 @@ class SessionService:
                             trace=NoteTrace(
                                 question="headsup" if m.trigger == "task" else "conflict",
                                 context=context[:4000],
-                                search_queries=queries,
+                                search_queries=[],
                                 steps=steps,
                                 memories=memories,
                                 answer=text,
                                 quote_score=source.score if source else None,
                                 reflect_ms=reflect_ms,
-                                gate_ms=gate.ms if gate else None,
                             ),
                             created_at=_now(),
                         )
@@ -1110,41 +1059,6 @@ class SessionService:
                     number,
                 )
                 await self._record(conn, bank_id, session_id, [record], checked=True)
-
-    async def _gate(
-        self,
-        bank_id: str,
-        document_id: str,
-        goal: str,
-        m: W.Moment,
-        text: str,
-        source: SourcePick | None,
-        state: W.WatchState,
-    ) -> GateAnswer:
-        """The decision model's send-or-drop on a written note (see watch.GATE_QUESTION). Without a
-        decision model the note goes out: reflect already chose to write it. A failed call drops it: a
-        note that cannot be judged is not worth the agent's attention."""
-        model = self._engine._reflect_decision_model()
-        if model is None:
-            return GateAnswer(send=True)
-        note_source = source.source if source else None
-        context = W.gate_context(
-            goal,
-            m,
-            text,
-            note_source.quote if note_source else "",
-            note_source is not None and note_source.document_id == document_id,
-            list(state.sent),
-            list(dict.fromkeys([*state.set_aside, *state.found_wrong])),
-        )
-        t0 = time.monotonic()
-        try:
-            probabilities = await model.choose(context, W.GATE_QUESTION, W.GATE_OPTIONS, "session_note_gate")
-        except Exception as e:
-            logger.warning(f"session note gate failed for {bank_id}: {e}")
-            return GateAnswer(send=False, ms=int((time.monotonic() - t0) * 1000))
-        p = probabilities.get("send", 0.0)
-        return GateAnswer(send=p >= W.GATE_SEND_AT, probability=round(p, 3), ms=int((time.monotonic() - t0) * 1000))
 
     async def _source_of(self, bank_id: str, memory_ids: list[str], note: str, rc: RequestContext) -> SourcePick | None:
         """Where the note comes from, so the reader can check it: the sentence that backs the note best

@@ -2959,7 +2959,8 @@
       "plan": "plan",
       "command": "command",
       "edit": "edit",
-      "failure": "failure"
+      "failure": "failure",
+      "work": "work"
     },
     "outcome": {
       "note": "thought",
@@ -3007,7 +3008,7 @@
       "notMoment": "Not a moment",
       "checked": "Moments seen",
       "skipped": "Skipped",
-      "silent": "Nothing in memory",
+      "silent": "Nothing to add",
       "failed": "Failed",
       "spoke": "Memory had something",
       "repeat": "Already said",
@@ -3101,7 +3102,8 @@
       "command": "{text, select, none {The agent ran a command.} other {The agent ran: “{text}”.}}",
       "edit": "{text, select, none {The agent edited a file.} other {The agent edited {text}.}}",
       "failure": "{text, select, none {A command failed.} other {A command failed: “{text}”.}}",
-      "other": "{text, select, none {Something happened.} other {“{text}”.}}"
+      "other": "{text, select, none {Something happened.} other {“{text}”.}}",
+      "work": "{text, select, none {The agent worked.} other {The agent: “{text}”.}}"
     },
     "sumVerdict": {
       "used": "{reason, select, none {The agent used it.} other {The agent used it: {reason}.}}",
@@ -3163,6 +3165,20 @@
     "cycleAllSteps": "All steps",
     "cycleNotMoment": "Not a moment: Hindsight did not check this step. Marked steps are the moments.",
     "cycleGate": "gate {percent}%",
-    "traceRawCount": "{count, plural, one {# turn loaded, as stored} other {# turns loaded, as stored}}"
+    "traceRawCount": "{count, plural, one {# turn loaded, as stored} other {# turns loaded, as stored}}",
+    "pillNote": "Thought #{number}",
+    "cycleWhat": {
+      "task": "this request",
+      "work": "the agent's work"
+    },
+    "cycleSays": {
+      "note": "Hindsight checked {what} against memory and sent thought #{number}.",
+      "silent": "Hindsight checked {what} against memory and had nothing to add.",
+      "repeat": "Hindsight found something for {what}, but had already said it.",
+      "dropped": "Hindsight found something for {what}, but held it back.",
+      "skipped": "Hindsight skipped {what}: {reason}.",
+      "notChecked": "Hindsight did not check {what}: {reason}.",
+      "error": "The check of {what} failed."
+    }
   }
 }

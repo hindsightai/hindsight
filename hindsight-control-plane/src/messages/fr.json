@@ -2959,7 +2959,8 @@
       "plan": "plan",
       "command": "commande",
       "edit": "modification",
-      "failure": "échec"
+      "failure": "échec",
+      "work": "travail"
     },
     "outcome": {
       "note": "pensée",
@@ -3007,7 +3008,7 @@
       "notMoment": "Pas un moment",
       "checked": "Moments vus",
       "skipped": "Ignorés",
-      "silent": "Rien en mémoire",
+      "silent": "Rien à ajouter",
       "failed": "Échoués",
       "spoke": "La mémoire avait quelque chose",
       "repeat": "Déjà dit",
@@ -3101,7 +3102,8 @@
       "command": "{text, select, none {L'agent a lancé une commande.} other {L'agent a lancé : « {text} ».}}",
       "edit": "{text, select, none {L'agent a modifié un fichier.} other {L'agent a modifié {text}.}}",
       "failure": "{text, select, none {Une commande a échoué.} other {Une commande a échoué : « {text} ».}}",
-      "other": "{text, select, none {Il s'est passé quelque chose.} other {« {text} ».}}"
+      "other": "{text, select, none {Il s'est passé quelque chose.} other {« {text} ».}}",
+      "work": "{text, select, none {L'agent a travaillé.} other {L'agent : « {text} ».}}"
     },
     "sumVerdict": {
       "used": "{reason, select, none {L'agent l'a utilisée.} other {L'agent l'a utilisée : {reason}.}}",
@@ -3163,6 +3165,20 @@
     "cycleAllSteps": "Toutes les étapes",
     "cycleNotMoment": "Pas un moment : Hindsight n'a pas vérifié cette étape. Les étapes marquées sont les moments.",
     "cycleGate": "seuil {percent} %",
-    "traceRawCount": "{count, plural, one {# tour chargé, tel que stocké} other {# tours chargés, tels que stockés}}"
+    "traceRawCount": "{count, plural, one {# tour chargé, tel que stocké} other {# tours chargés, tels que stockés}}",
+    "pillNote": "Pensée #{number}",
+    "cycleWhat": {
+      "task": "cette demande",
+      "work": "le travail de l'agent"
+    },
+    "cycleSays": {
+      "note": "Hindsight a vérifié {what} avec la mémoire et a envoyé la pensée #{number}.",
+      "silent": "Hindsight a vérifié {what} avec la mémoire et n'avait rien à ajouter.",
+      "repeat": "Hindsight a trouvé quelque chose pour {what}, mais l'avait déjà dit.",
+      "dropped": "Hindsight a trouvé quelque chose pour {what}, mais l'a retenu.",
+      "skipped": "Hindsight a ignoré {what} : {reason}.",
+      "notChecked": "Hindsight n'a pas vérifié {what} : {reason}.",
+      "error": "La vérification de {what} a échoué."
+    }
   }
 }

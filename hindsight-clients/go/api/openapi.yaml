@@ -15742,7 +15742,8 @@ components:
           title: Text
           type: string
         trigger:
-          description: "What it answered: task, plan, command, edit or failure."
+          description: "What it answered: task (a request) or work (a batch of the\
+            \ agent's work); older notes may say plan, command, edit or failure."
           title: Trigger
           type: string
         moment:

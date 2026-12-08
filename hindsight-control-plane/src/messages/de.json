@@ -2959,7 +2959,8 @@
       "plan": "Plan",
       "command": "Befehl",
       "edit": "Änderung",
-      "failure": "Fehlschlag"
+      "failure": "Fehlschlag",
+      "work": "Arbeit"
     },
     "outcome": {
       "note": "Gedanke",
@@ -3007,7 +3008,7 @@
       "notMoment": "Kein Moment",
       "checked": "Gesehene Momente",
       "skipped": "Übersprungen",
-      "silent": "Nichts im Gedächtnis",
+      "silent": "Nichts hinzuzufügen",
       "failed": "Fehlgeschlagen",
       "spoke": "Das Gedächtnis hatte etwas",
       "repeat": "Schon gesagt",
@@ -3101,7 +3102,8 @@
       "command": "{text, select, none {Der Agent hat einen Befehl ausgeführt.} other {Der Agent führte aus: „{text}“.}}",
       "edit": "{text, select, none {Der Agent hat eine Datei geändert.} other {Der Agent änderte {text}.}}",
       "failure": "{text, select, none {Ein Befehl schlug fehl.} other {Ein Befehl schlug fehl: „{text}“.}}",
-      "other": "{text, select, none {Etwas ist passiert.} other {„{text}“.}}"
+      "other": "{text, select, none {Etwas ist passiert.} other {„{text}“.}}",
+      "work": "{text, select, none {Der Agent hat gearbeitet.} other {Der Agent: „{text}“.}}"
     },
     "sumVerdict": {
       "used": "{reason, select, none {Der Agent hat ihn genutzt.} other {Der Agent hat ihn genutzt: {reason}.}}",
@@ -3163,6 +3165,20 @@
     "cycleAllSteps": "Alle Schritte",
     "cycleNotMoment": "Kein Moment: Hindsight hat diesen Schritt nicht geprüft. Markierte Schritte sind die Momente.",
     "cycleGate": "Schwelle {percent}%",
-    "traceRawCount": "{count, plural, one {# Eintrag geladen, wie gespeichert} other {# Einträge geladen, wie gespeichert}}"
+    "traceRawCount": "{count, plural, one {# Eintrag geladen, wie gespeichert} other {# Einträge geladen, wie gespeichert}}",
+    "pillNote": "Gedanke #{number}",
+    "cycleWhat": {
+      "task": "diese Anfrage",
+      "work": "die Arbeit des Agenten"
+    },
+    "cycleSays": {
+      "note": "Hindsight hat {what} mit dem Gedächtnis abgeglichen und Gedanke #{number} gesendet.",
+      "silent": "Hindsight hat {what} mit dem Gedächtnis abgeglichen und hatte nichts hinzuzufügen.",
+      "repeat": "Hindsight fand etwas zu {what}, hatte es aber schon gesagt.",
+      "dropped": "Hindsight fand etwas zu {what}, hielt es aber zurück.",
+      "skipped": "Hindsight hat {what} übersprungen: {reason}.",
+      "notChecked": "Hindsight hat {what} nicht geprüft: {reason}.",
+      "error": "Die Prüfung von {what} ist fehlgeschlagen."
+    }
   }
 }

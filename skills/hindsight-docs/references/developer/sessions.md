@@ -82,44 +82,37 @@ Every message is stored as a **turn**, numbered by `seq` in the session (see
 run only with `thoughts` on, and do not need `document`, as they read the bank's memories, not this
 session's.
 
-### 2. Hindsight picks the moments worth a check
+### 2. Hindsight batches the work into moments
 
 Hindsight reads each message and keeps a small picture of the session: the user's current request,
-the agent's last steps, the files it changed. Most steps are not worth a check: reading a file,
-searching, running the tests. Five kinds are:
+the agent's last steps, the files it changed. There are two kinds of moment:
 
-| Moment | Example | The question |
+| Moment | When | The question |
 |---|---|---|
-| **Task** | the user asks for something new | Is there a recorded decision this request must respect, that it does not say itself? |
-| **Plan** | the agent says what it will do | Does this plan go against a recorded decision? |
-| **Command** | the agent runs something that changes things | Same |
-| **Edit** | the agent changes a file | Same, judged by the edit's own text |
-| **Failure** | a command or tool fails | Does memory know something about this failure? |
+| **Request** | the user asks for something new | Is there a recorded decision this request must respect, that it does not say itself? |
+| **Work** | the agent says something, or after 5 actions | Does what the agent did since the last check go against a recorded decision? |
 
-When several moments arrive close together, the heaviest and latest wins: a plan and the command right
-after it are one check, not two. Commands and plans are checked at most once a minute per session.
+Work is one batch: what the agent said, every tool it called with its arguments, and every call that
+failed. Hindsight never guesses what a tool does from its name: every client names its tools as it
+likes, and a command that starts like a read can still write. A failed call is part of the batch,
+never a moment of its own: fixing it is the agent's job.
 
-### 3. One check: reflect, then a second opinion
+A batch waiting for its check keeps taking the agent's newest steps, so the check reads the work as
+it is when it starts. A new request always comes first: the work still waiting from the last one is
+not checked. When the turn ends, nothing is checked any more: the agent is done.
 
-Each check runs in the background as one [reflect](./reflect.md) call with **abstain**: reflect searches
-the bank's [observations](./observations.md), and a [decision model](./decision-models.md) first asks
-whether any memory found answers the question at all. Most of the time the answer is no, and the
-check ends there, silently, without an LLM call.
+### 3. One check: one reflect call
 
-When reflect does write a note, the decision model is asked once more, with the work, the note, its
-source sentence and the notes the agent already had in front of it:
-**send it, or drop it?** It drops a note that only agrees with the work, repeats or rewords what the
-agent already heard or set aside, comes only from this session's own earlier messages, or is not
-backed by its source.
+Each check runs in the background as one [reflect](./reflect.md) call with **abstain**. Reflect is
+given the request, the batch, the files changed so far, and every note the agent already got or set
+aside. It picks its own searches over the bank's [observations](./observations.md), and a
+[decision model](./decision-models.md) first asks whether any memory found answers the question at
+all. Most of the time the answer is no, and the check ends there, silently, without an LLM call.
+Otherwise reflect writes a note from the memories the decision model picked, and stays silent when
+the note would not be new to the agent.
 
-This second question replaced a dozen hand-written filters (phrase lists for "no conflict", word
-overlap against earlier notes, path matching, and more). Each was tuned on a few real cases and
-missed the next wording. A model that reads the note and the situation handles the wording, and the
-rules that stay fixed are exact ones:
-
-- never the same note, or a conflict built from the same memories, twice;
-- at most three notes per user request;
-- never a note that carries a password or a key.
+The rules that stay fixed are exact ones: never the same note twice word for word, never the same
+situation judged twice, and no heads-up for a request too short to name any work.
 
 ### 4. Every note shows its source
 

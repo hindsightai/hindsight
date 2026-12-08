@@ -93,7 +93,7 @@ type Translate = ReturnType<typeof useTranslations<"sessionsView">>;
 // One tab per feature: the session's own trace, what Hindsight did alongside it, its settings.
 type PageTab = "trace" | "thoughts" | "settings";
 
-const TRIGGERS = new Set(["task", "plan", "command", "edit", "failure"]);
+const TRIGGERS = new Set(["task", "work", "plan", "command", "edit", "failure"]);
 const OUTCOMES = new Set(["note", "silent", "dropped", "repeat", "skipped", "error"]);
 type Outcome = "note" | "silent" | "dropped" | "repeat" | "skipped" | "error" | "notChecked";
 // Reflect's model calls that have a plain-words name; any other kind is shown as is.
@@ -119,7 +119,7 @@ type StepKind =
 
 function triggerLabel(t: Translate, trigger: string) {
   return TRIGGERS.has(trigger)
-    ? t(`trigger.${trigger as "task" | "plan" | "command" | "edit" | "failure"}`)
+    ? t(`trigger.${trigger as "task" | "work" | "plan" | "command" | "edit" | "failure"}`)
     : trigger;
 }
 
@@ -1247,6 +1247,7 @@ function CycleCard({
   const reason = checkSummary(check).reason;
   return (
     <div className="min-w-0 space-y-4">
+      <p className="text-sm font-medium">{cycleSentence(t, check, reason)}</p>
       {/* The workflow: each stage, lit when this check got through it. */}
       <div className="max-w-full overflow-x-auto">
         <ol className="flex min-w-[560px] items-start">
@@ -1313,7 +1314,6 @@ function CycleCard({
           </span>
           <span className="line-clamp-4 min-w-0 break-all font-mono text-xs">{check.moment}</span>
         </div>
-        {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
           <span>{new Date(check.seen_at ?? check.at).toLocaleString(locale)}</span>
           {check.ms != null && <span>{seconds(check.ms)}</span>}
@@ -1337,7 +1337,34 @@ function CycleCard({
   );
 }
 
-const MOMENT_TRIGGERS = ["task", "plan", "command", "edit", "failure"] as const;
+// How a check ended, in the order the filters list them.
+const OUTCOME_ORDER: Outcome[] = [
+  "note",
+  "silent",
+  "repeat",
+  "dropped",
+  "skipped",
+  "notChecked",
+  "error",
+];
+
+/** A check's mark on the trace: only how it ended (the step it marks already shows what it was). */
+function outcomePill(t: Translate, head: Outcome, number: number | null | undefined) {
+  if (head === "note") return t("pillNote", { number: number ?? "?" });
+  return t(`flow.${head === "error" ? "failed" : head}`);
+}
+
+/** What Hindsight did with one moment, in one sentence. */
+function cycleSentence(t: Translate, check: SessionCheckRecord, reason: string | null) {
+  const head = outcomeHead(check.outcome) ?? "silent";
+  const what = t(check.trigger === "task" ? "cycleWhat.task" : "cycleWhat.work");
+  const said = t(`cycleSays.${head}`, {
+    what,
+    reason: reason ?? "",
+    number: check.note_number ?? "?",
+  });
+  return check.ms != null ? `${said} (${seconds(check.ms)})` : said;
+}
 
 /**
  * Hindsight's checks on the session's own trace: the steps it checked (moments) stand out with how
@@ -1363,11 +1390,13 @@ function Cycles({
   onOpen: (item: Opened) => void;
 }) {
   const checks = useMemo(() => [...(session.recent_checks ?? [])].reverse(), [session]);
-  const [kinds, setKinds] = useState<Set<string>>(() => new Set(MOMENT_TRIGGERS));
+  const [hidden, setHidden] = useState<Set<Outcome>>(() => new Set());
   const [only, setOnly] = useState(false);
-  const shown = checks.filter(
-    (c) => c.turn_seq != null && (kinds.has(c.trigger) || !TRIGGERS.has(c.trigger))
-  );
+  const present = OUTCOME_ORDER.filter((o) => checks.some((c) => outcomeHead(c.outcome) === o));
+  const shown = checks.filter((c) => {
+    const head = outcomeHead(c.outcome);
+    return c.turn_seq != null && !(head && hidden.has(head));
+  });
   const marks = new Map<number, TraceMark[]>();
   for (const c of shown) {
     const head = outcomeHead(c.outcome);
@@ -1375,14 +1404,14 @@ function Cycles({
     list.push({
       key: checkKey(c),
       dot: head ? OUTCOME_COLOR[head] : "bg-muted-foreground/40",
-      label: `${triggerLabel(t, c.trigger)} · ${head ? t(`outcome.${head}`) : c.outcome}`,
+      label: head ? outcomePill(t, head, c.note_number) : c.outcome,
     });
     marks.set(c.turn_seq!, list);
   }
   const noteOf = (c: SessionCheckRecord) =>
     c.note_number != null ? session.notes.find((n) => n.number === c.note_number) : undefined;
-  const flip = (k: string) =>
-    setKinds((s) => {
+  const flip = (k: Outcome) =>
+    setHidden((s) => {
       const next = new Set(s);
       if (next.has(k)) next.delete(k);
       else next.add(k);
@@ -1409,20 +1438,21 @@ function Cycles({
           </button>
         ))}
         <span className="mx-1 h-4 w-px bg-border" />
-        {MOMENT_TRIGGERS.map((k) => (
+        {present.map((k) => (
           <button
             key={k}
             type="button"
-            aria-pressed={kinds.has(k)}
+            aria-pressed={!hidden.has(k)}
             onClick={() => flip(k)}
             className={cn(
-              "rounded-full border px-2.5 py-0.5 text-xs",
-              kinds.has(k)
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs",
+              !hidden.has(k)
                 ? "border-border bg-muted font-medium text-foreground"
                 : "border-dashed border-border text-muted-foreground line-through"
             )}
           >
-            {triggerLabel(t, k)}
+            <span className={cn("h-1.5 w-1.5 rounded-full", OUTCOME_COLOR[k])} />
+            {k === "note" ? t("flow.sent") : outcomePill(t, k, null)}
           </button>
         ))}
       </div>

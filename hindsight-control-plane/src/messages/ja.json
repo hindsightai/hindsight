@@ -2959,7 +2959,8 @@
       "plan": "計画",
       "command": "コマンド",
       "edit": "編集",
-      "failure": "失敗"
+      "failure": "失敗",
+      "work": "作業"
     },
     "outcome": {
       "note": "思考",
@@ -3007,7 +3008,7 @@
       "notMoment": "タイミングではない",
       "checked": "見たタイミング",
       "skipped": "スキップ",
-      "silent": "記憶に何もない",
+      "silent": "追加なし",
       "failed": "失敗",
       "spoke": "記憶に何かあった",
       "repeat": "送信済み",
@@ -3101,7 +3102,8 @@
       "command": "{text, select, none {エージェントがコマンドを実行しました。} other {エージェントが実行：「{text}」。}}",
       "edit": "{text, select, none {エージェントがファイルを編集しました。} other {エージェントが {text} を編集しました。}}",
       "failure": "{text, select, none {コマンドが失敗しました。} other {コマンドが失敗：「{text}」。}}",
-      "other": "{text, select, none {何かが起きました。} other {「{text}」。}}"
+      "other": "{text, select, none {何かが起きました。} other {「{text}」。}}",
+      "work": "{text, select, none {エージェントが作業しました。} other {エージェント：「{text}」。}}"
     },
     "sumVerdict": {
       "used": "{reason, select, none {エージェントはこれを使いました。} other {エージェントはこれを使いました：{reason}。}}",
@@ -3163,6 +3165,20 @@
     "cycleAllSteps": "すべてのステップ",
     "cycleNotMoment": "モーメントではありません：Hindsight はこのステップをチェックしていません。印の付いたステップがモーメントです。",
     "cycleGate": "ゲート {percent}%",
-    "traceRawCount": "読み込んだ {count} ターン（保存されたまま）"
+    "traceRawCount": "読み込んだ {count} ターン（保存されたまま）",
+    "pillNote": "思考 #{number}",
+    "cycleWhat": {
+      "task": "このリクエスト",
+      "work": "エージェントの作業"
+    },
+    "cycleSays": {
+      "note": "Hindsight は{what}をメモリと照合し、思考 #{number} を送りました。",
+      "silent": "Hindsight は{what}をメモリと照合しましたが、追加することはありませんでした。",
+      "repeat": "Hindsight は{what}について見つけましたが、すでに伝えていました。",
+      "dropped": "Hindsight は{what}について見つけましたが、送りませんでした。",
+      "skipped": "Hindsight は{what}をスキップしました：{reason}。",
+      "notChecked": "Hindsight は{what}をチェックしませんでした：{reason}。",
+      "error": "{what}のチェックに失敗しました。"
+    }
   }
 }
