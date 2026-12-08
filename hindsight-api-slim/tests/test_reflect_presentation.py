@@ -211,15 +211,17 @@ def test_expand_names_the_memory_by_the_alias_the_model_used():
                     },
                 },
                 {"memory_id": "nope", "error": "Memory not found: nope"},
+                {"memory_id": "11111111-1111-1111-1111-111111111111", "error": "Memory not found"},
             ]
         }
     )
-    first, second, missing = expanded["results"]
+    first, second, missing, missing_known = expanded["results"]
     assert first["memory_id"] == "o1"
     assert first["memory"] == {"id": "o1", "text": "fact", "type": "observation", "mentioned_at": "2026-03-07 12:34"}
     assert second["memory_id"] == "f2" and second["memory"]["id"] == "f2"  # f1 is o1's source fact
     assert second["chunk"]["id"] == "c1" and second["chunk"]["mentioned_at"] == "2026-03-07 12:34"
     assert missing == {"memory_id": "nope", "error": "Memory not found: nope"}
+    assert missing_known["memory_id"] == "o1"
     assert presenter.resolve(["o1", "f2", "c1"]) == [
         "11111111-1111-1111-1111-111111111111",
         "22222222-2222-2222-2222-222222222222",

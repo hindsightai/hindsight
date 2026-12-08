@@ -219,6 +219,9 @@ class ToolResultPresenter:
     def _present_expansion(self, result: dict[str, Any]) -> dict[str, Any]:
         """One expand result: the memory as recall shows it, its chunk as recall shows chunks."""
         out = dict(result)
+        # An error item too: the model asked for o1, so it is told about o1, not a UUID.
+        if "memory_id" in result:
+            out["memory_id"] = self._alias_by_id.get(str(result["memory_id"]), result["memory_id"])
         memory = result.get("memory")
         if isinstance(memory, dict) and "id" in memory:
             prefix = "o" if memory.get("type") == "observation" else "f"
