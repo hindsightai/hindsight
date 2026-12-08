@@ -1960,6 +1960,9 @@ def repair_knowledge_bank(
             typer.echo(f"  {target_schema}: FAILED: {e}", err=True)
             failed_schemas.append(target_schema)
             continue
+        if result.no_knowledge_tables:
+            typer.echo(f"  {result.schema}: no knowledge-bank tables (migrations not run), skipped")
+            continue
         text_search = converted if result.text_search_converted else "already matching"
         typer.echo(
             f"  {result.schema}: {len(result.dropped_vector_indexes)} vector index(es) {dropped_verb}, "

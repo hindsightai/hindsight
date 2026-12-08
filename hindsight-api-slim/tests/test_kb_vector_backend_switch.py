@@ -178,6 +178,7 @@ def test_convert_knowledge_backends_skips_a_schema_without_knowledge_tables(fres
 
         result = convert_knowledge_backends(fresh_db_url, _config("pgvector", "pgroonga"), schema=schema)
 
+        assert result.no_knowledge_tables
         assert result.dropped_vector_indexes == [] and not result.text_search_converted
     finally:
         _reset(engine, schema)
@@ -352,10 +353,10 @@ def test_repair_knowledge_bank_reports_a_failed_schema_and_repairs_the_rest(monk
         if schema == "t_broken":
             raise RuntimeError("extension pgroonga is not available")
         repaired.append(schema)
-        return migrations.KnowledgeBackendConversion(schema, [], False)
+        return migrations.KnowledgeBackendConversion(schema, [], False, no_knowledge_tables=schema == "t_empty")
 
     async def schemas(_base):
-        return ["t_broken", "t_ok"]
+        return ["t_broken", "t_ok", "t_empty"]
 
     monkeypatch.setattr(migrations, "convert_knowledge_backends", convert)
     monkeypatch.setattr(cli, "_resolve_schemas", schemas)
@@ -367,7 +368,8 @@ def test_repair_knowledge_bank_reports_a_failed_schema_and_repairs_the_rest(monk
         logging.disable(logging.NOTSET)
 
     assert result.exit_code == 1, result.output
-    assert repaired == ["t_ok"]
+    assert repaired == ["t_ok", "t_empty"]
+    assert "t_empty: no knowledge-bank tables (migrations not run), skipped" in result.output
     assert "t_broken: FAILED: extension pgroonga is not available" in result.output
 
 

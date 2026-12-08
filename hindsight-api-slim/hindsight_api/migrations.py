@@ -1395,6 +1395,8 @@ class KnowledgeBackendConversion:
     schema: str
     dropped_vector_indexes: list[str]
     text_search_converted: bool
+    #: The schema has no knowledge-bank tables (migrations not run, or a mistyped --schema).
+    no_knowledge_tables: bool = False
 
 
 def convert_knowledge_backends(
@@ -1435,7 +1437,7 @@ def convert_knowledge_backends(
             ).scalar()
             if not has_knowledge_tables:
                 logger.info(f"No knowledge-bank tables in schema '{schema_name}' (migrations not run); skipping")
-                return KnowledgeBackendConversion(schema_name, [], False)
+                return KnowledgeBackendConversion(schema_name, [], False, no_knowledge_tables=True)
             if not dry_run:
                 # The command builds the new indexes next: the extension must be there even when the
                 # server never started on this backend. In a savepoint, so a failure reports its own error.
