@@ -1367,7 +1367,7 @@ function Cycles({
               <span className="shrink-0 rounded-full bg-background px-2 py-px text-[11px] text-muted-foreground">
                 {triggerLabel(t, check.trigger)}
               </span>
-              <span className="min-w-0 break-words">{check.moment}</span>
+              <span className="line-clamp-4 min-w-0 break-all font-mono text-xs">{check.moment}</span>
             </div>
             {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
