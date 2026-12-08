@@ -1249,7 +1249,27 @@ function CycleCard({
   const reason = checkSummary(check).reason;
   return (
     <div className="min-w-0 space-y-4">
-      <p className="text-sm font-medium">{cycleSentence(t, check, reason)}</p>
+      {/* The thought itself (or, when there is none, why), opening the thought's own dialog: its
+          story, and the conversation around it. */}
+      <button
+        type="button"
+        onClick={() => onOpen(note ? { kind: "note", note } : { kind: "check", check })}
+        className="block w-full rounded-lg border border-border/60 bg-muted/30 p-3 text-left transition-colors hover:bg-muted/60"
+      >
+        {note ? (
+          <>
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
+              <Lightbulb className="h-4 w-4 text-primary" aria-hidden />
+              {t("thoughtTitle", { number: note.number })}
+              <VerdictBadge note={note} t={t} />
+            </div>
+            <p className="whitespace-pre-wrap break-words text-sm">{note.text}</p>
+          </>
+        ) : (
+          <p className="text-sm font-medium">{cycleSentence(t, check, reason)}</p>
+        )}
+        <span className="mt-2 block text-xs text-primary">{t("cycleOpen")}</span>
+      </button>
       {/* The workflow: each stage, lit when this check got through it. */}
       <div className="max-w-full overflow-x-auto">
         <ol className="flex min-w-[560px] items-start">
@@ -1315,31 +1335,10 @@ function CycleCard({
         </ol>
       </div>
 
-      <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
-        <div className="flex min-w-0 items-start gap-2">
-          <span className="shrink-0 rounded-full bg-background px-2 py-px text-[11px] text-muted-foreground">
-            {triggerLabel(t, check.trigger)}
-          </span>
-          <span className="line-clamp-4 min-w-0 break-all font-mono text-xs">{check.moment}</span>
-        </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
-          <span>{new Date(check.seen_at ?? check.at).toLocaleString(locale)}</span>
-          {check.ms != null && <span>{seconds(check.ms)}</span>}
-          {check.gate != null && (
-            <span>{t("cycleGate", { percent: Math.round(check.gate * 100) })}</span>
-          )}
-          {check.turn_seq != null && <span>#{check.turn_seq}</span>}
-        </div>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "check", check })}>
-            {t("cycleOpenCheck")}
-          </Button>
-          {note && (
-            <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "note", note })}>
-              {t("cycleOpenThought", { number: note.number })}
-            </Button>
-          )}
-        </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
+        <span>{new Date(check.seen_at ?? check.at).toLocaleString(locale)}</span>
+        {check.ms != null && <span>{seconds(check.ms)}</span>}
+        {check.turn_seq != null && <span>#{check.turn_seq}</span>}
       </div>
     </div>
   );
@@ -1733,7 +1732,7 @@ function ItemDialog({
   }
   return (
     <Dialog open={!!opened} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] gap-3 p-4 sm:max-w-2xl sm:p-6">
+      <DialogContent className="w-[calc(100vw-1rem)] gap-3 p-4 sm:max-w-5xl sm:p-6">
         {body}
       </DialogContent>
     </Dialog>
@@ -1877,7 +1876,9 @@ function MomentBox({
   );
 }
 
-/** The turns around the moment, the moment and where the thought arrived marked. */
+/** The turns around the moment in the session's own trace: the moment, and the turn the thought
+ *  arrived before, marked on it. It replaced a list of chat bubbles, so the dialog reads the
+ *  conversation the way the Trace tab does (steps, tools, timings). */
 function ConversationTab({
   win,
   moment,
@@ -1891,35 +1892,30 @@ function ConversationTab({
   t: Translate;
   locale: string;
 }) {
-  const momentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    momentRef.current?.scrollIntoView?.({ block: "center" });
-  }, [win]);
   if (!win) return <Spinner size="sm" />;
   if (win.failed || !win.turns.length)
     return <p className="text-sm text-muted-foreground">{t("contextUnavailable")}</p>;
+  const marks = new Map<number, TraceMark[]>();
+  if (moment) marks.set(moment.seq, [{ key: "moment", dot: "bg-primary", label: t("theMoment") }]);
+  if (arrives != null)
+    marks.set(arrives, [
+      ...(marks.get(arrives) ?? []),
+      { key: "arrives", dot: "bg-amber-500", label: t("thoughtArrives") },
+    ]);
   return (
-    <div className="space-y-1.5">
-      {win.turns.map((turn) => (
-        <Fragment key={turn.seq}>
-          {turn.seq === arrives && (
-            <div className="flex items-center gap-2 text-xs font-medium text-primary">
-              <Lightbulb className="h-3.5 w-3.5" />
-              {t("thoughtArrives")}
-              <span className="h-px flex-1 bg-primary/40" />
-            </div>
-          )}
-          <div ref={turn.seq === moment?.seq ? momentRef : undefined}>
-            <Bubble
-              turn={turn}
-              t={t}
-              locale={locale}
-              marked={turn.seq === moment?.seq ? t("theMoment") : null}
-            />
-          </div>
-        </Fragment>
-      ))}
-    </div>
+    <SessionTrace
+      turns={win.turns}
+      focusSeq={moment?.seq ?? null}
+      marks={marks}
+      canLoadOlder={false}
+      canLoadNewer={false}
+      loading={null}
+      onLoad={() => {}}
+      request=""
+      running={false}
+      t={t}
+      locale={locale}
+    />
   );
 }
 

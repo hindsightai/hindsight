@@ -3078,8 +3078,6 @@
     "cycleTitle": "Comprobación a comprobación",
     "cycleHint": "Las comprobaciones de Hindsight sobre la traza de la sesión: los momentos se marcan con cómo terminó su comprobación, los demás pasos se atenúan. Elige un momento para ver hasta dónde llegó.",
     "cycleStopped": "Se detuvo aquí",
-    "cycleOpenCheck": "Abrir la comprobación",
-    "cycleOpenThought": "Abrir pensamiento #{number}",
     "traceReply": "Respuesta",
     "traceToggle": "Abrir o cerrar este turno",
     "tabHood": "Detalles técnicos",
@@ -3165,7 +3163,6 @@
     "cycleMomentsOnly": "Solo momentos",
     "cycleAllSteps": "Todos los pasos",
     "cycleNotMoment": "No es un momento: Hindsight no comprobó este paso. Los pasos marcados son los momentos.",
-    "cycleGate": "umbral {percent}%",
     "traceRawCount": "{count, plural, one {# turno cargado, tal como se guarda} other {# turnos cargados, tal como se guardan}}",
     "pillNote": "Pensamiento #{number}",
     "cycleWhat": {
@@ -3181,6 +3178,7 @@
       "notChecked": "Hindsight no comprobó {what}: {reason}.",
       "error": "La comprobación de {what} falló."
     },
-    "cycleAnswer": "La respuesta del agente"
+    "cycleAnswer": "La respuesta del agente",
+    "cycleOpen": "Abrir el pensamiento, su historia y la conversación alrededor →"
   }
 }

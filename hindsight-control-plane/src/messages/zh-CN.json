@@ -3078,8 +3078,6 @@
     "cycleTitle": "逐次检查",
     "cycleHint": "Hindsight 在会话追踪上的检查：时刻标注了检查的结果，其他步骤变淡。选一个时刻，查看它的检查走到了哪一步。",
     "cycleStopped": "在此停止",
-    "cycleOpenCheck": "打开检查",
-    "cycleOpenThought": "打开想法 #{number}",
     "traceReply": "回复",
     "traceToggle": "展开或收起此轮",
     "tabHood": "技术细节",
@@ -3165,7 +3163,6 @@
     "cycleMomentsOnly": "仅时刻",
     "cycleAllSteps": "所有步骤",
     "cycleNotMoment": "不是时刻：Hindsight 没有检查这一步。带标记的步骤才是时刻。",
-    "cycleGate": "门槛 {percent}%",
     "traceRawCount": "已加载 {count} 个回合（原样）",
     "pillNote": "想法 #{number}",
     "cycleWhat": {
@@ -3181,6 +3178,7 @@
       "notChecked": "Hindsight 没有检查{what}：{reason}。",
       "error": "检查{what}失败。"
     },
-    "cycleAnswer": "代理的回应"
+    "cycleAnswer": "代理的回应",
+    "cycleOpen": "打开想法、它的经过和前后的对话 →"
   }
 }

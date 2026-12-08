@@ -3078,8 +3078,6 @@
     "cycleTitle": "チェックごと",
     "cycleHint": "セッションのトレース上の Hindsight のチェック：モーメントはチェックの結果で印が付き、他のステップは薄く表示されます。モーメントを選ぶと、チェックがどこまで進んだか分かります。",
     "cycleStopped": "ここで停止",
-    "cycleOpenCheck": "チェックを開く",
-    "cycleOpenThought": "思考 #{number} を開く",
     "traceReply": "返答",
     "traceToggle": "このターンを開く/閉じる",
     "tabHood": "内部の仕組み",
@@ -3165,7 +3163,6 @@
     "cycleMomentsOnly": "モーメントのみ",
     "cycleAllSteps": "すべてのステップ",
     "cycleNotMoment": "モーメントではありません：Hindsight はこのステップをチェックしていません。印の付いたステップがモーメントです。",
-    "cycleGate": "ゲート {percent}%",
     "traceRawCount": "読み込んだ {count} ターン（保存されたまま）",
     "pillNote": "思考 #{number}",
     "cycleWhat": {
@@ -3181,6 +3178,7 @@
       "notChecked": "Hindsight は{what}をチェックしませんでした：{reason}。",
       "error": "{what}のチェックに失敗しました。"
     },
-    "cycleAnswer": "エージェントの返答"
+    "cycleAnswer": "エージェントの返答",
+    "cycleOpen": "思考とその経緯、前後の会話を開く →"
   }
 }

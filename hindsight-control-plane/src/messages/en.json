@@ -3078,8 +3078,6 @@
     "cycleTitle": "Check by check",
     "cycleHint": "Hindsight's checks on the session's trace: moments are marked with how their check ended, other steps fade. Pick a moment to see how far its check went.",
     "cycleStopped": "Stopped here",
-    "cycleOpenCheck": "Open the check",
-    "cycleOpenThought": "Open thought #{number}",
     "traceReply": "Reply",
     "traceToggle": "Open or close this turn",
     "tabHood": "Under the hood",
@@ -3165,7 +3163,6 @@
     "cycleMomentsOnly": "Moments only",
     "cycleAllSteps": "All steps",
     "cycleNotMoment": "Not a moment: Hindsight did not check this step. Marked steps are the moments.",
-    "cycleGate": "gate {percent}%",
     "traceRawCount": "{count, plural, one {# turn loaded, as stored} other {# turns loaded, as stored}}",
     "pillNote": "Thought #{number}",
     "cycleWhat": {
@@ -3181,6 +3178,7 @@
       "notChecked": "Hindsight did not check {what}: {reason}.",
       "error": "The check of {what} failed."
     },
-    "cycleAnswer": "The agent's answer"
+    "cycleAnswer": "The agent's answer",
+    "cycleOpen": "Open the thought, its story and the conversation around it →"
   }
 }

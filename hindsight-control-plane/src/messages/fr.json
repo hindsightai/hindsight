@@ -3078,8 +3078,6 @@
     "cycleTitle": "Vérification par vérification",
     "cycleHint": "Les vérifications de Hindsight sur la trace de la session : les moments sont marqués selon l'issue de leur vérification, les autres étapes s'estompent. Choisissez un moment pour voir jusqu'où elle est allée.",
     "cycleStopped": "Arrêtée ici",
-    "cycleOpenCheck": "Ouvrir la vérification",
-    "cycleOpenThought": "Ouvrir la pensée #{number}",
     "traceReply": "Réponse",
     "traceToggle": "Ouvrir ou fermer ce tour",
     "tabHood": "Détails techniques",
@@ -3165,7 +3163,6 @@
     "cycleMomentsOnly": "Moments seulement",
     "cycleAllSteps": "Toutes les étapes",
     "cycleNotMoment": "Pas un moment : Hindsight n'a pas vérifié cette étape. Les étapes marquées sont les moments.",
-    "cycleGate": "seuil {percent} %",
     "traceRawCount": "{count, plural, one {# tour chargé, tel que stocké} other {# tours chargés, tels que stockés}}",
     "pillNote": "Pensée #{number}",
     "cycleWhat": {
@@ -3181,6 +3178,7 @@
       "notChecked": "Hindsight n'a pas vérifié {what} : {reason}.",
       "error": "La vérification de {what} a échoué."
     },
-    "cycleAnswer": "La réponse de l'agent"
+    "cycleAnswer": "La réponse de l'agent",
+    "cycleOpen": "Ouvrir la pensée, son histoire et la conversation autour →"
   }
 }

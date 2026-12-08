@@ -3078,8 +3078,6 @@
     "cycleTitle": "Prüfung für Prüfung",
     "cycleHint": "Hindsights Prüfungen auf dem Verlauf der Sitzung: Momente sind mit dem Ergebnis ihrer Prüfung markiert, andere Schritte verblassen. Wähle einen Moment, um zu sehen, wie weit seine Prüfung kam.",
     "cycleStopped": "Hier gestoppt",
-    "cycleOpenCheck": "Prüfung öffnen",
-    "cycleOpenThought": "Gedanke #{number} öffnen",
     "traceReply": "Antwort",
     "traceToggle": "Runde öffnen oder schließen",
     "tabHood": "Technische Details",
@@ -3165,7 +3163,6 @@
     "cycleMomentsOnly": "Nur Momente",
     "cycleAllSteps": "Alle Schritte",
     "cycleNotMoment": "Kein Moment: Hindsight hat diesen Schritt nicht geprüft. Markierte Schritte sind die Momente.",
-    "cycleGate": "Schwelle {percent}%",
     "traceRawCount": "{count, plural, one {# Eintrag geladen, wie gespeichert} other {# Einträge geladen, wie gespeichert}}",
     "pillNote": "Gedanke #{number}",
     "cycleWhat": {
@@ -3181,6 +3178,7 @@
       "notChecked": "Hindsight hat {what} nicht geprüft: {reason}.",
       "error": "Die Prüfung von {what} ist fehlgeschlagen."
     },
-    "cycleAnswer": "Antwort des Agenten"
+    "cycleAnswer": "Antwort des Agenten",
+    "cycleOpen": "Gedanke, seine Geschichte und das Gespräch drumherum öffnen →"
   }
 }

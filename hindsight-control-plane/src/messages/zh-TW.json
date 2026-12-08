@@ -3078,8 +3078,6 @@
     "cycleTitle": "逐次檢查",
     "cycleHint": "Hindsight 在工作階段追蹤上的檢查：時刻標註了檢查的結果，其他步驟變淡。選一個時刻，查看它的檢查走到了哪一步。",
     "cycleStopped": "在此停止",
-    "cycleOpenCheck": "開啟檢查",
-    "cycleOpenThought": "開啟想法 #{number}",
     "traceReply": "回覆",
     "traceToggle": "展開或收合此輪",
     "tabHood": "技術細節",
@@ -3165,7 +3163,6 @@
     "cycleMomentsOnly": "僅時刻",
     "cycleAllSteps": "所有步驟",
     "cycleNotMoment": "不是時刻：Hindsight 沒有檢查這一步。帶標記的步驟才是時刻。",
-    "cycleGate": "門檻 {percent}%",
     "traceRawCount": "已載入 {count} 個回合（原樣）",
     "pillNote": "想法 #{number}",
     "cycleWhat": {
@@ -3181,6 +3178,7 @@
       "notChecked": "Hindsight 沒有檢查{what}：{reason}。",
       "error": "檢查{what}失敗。"
     },
-    "cycleAnswer": "代理的回應"
+    "cycleAnswer": "代理的回應",
+    "cycleOpen": "開啟想法、它的經過和前後的對話 →"
   }
 }
