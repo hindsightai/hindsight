@@ -5116,6 +5116,30 @@ class HindsightConfig:
     def from_env(cls) -> "HindsightConfig":
         """Create configuration from environment variables."""
         config = cls._read_env(os.getenv)
+        # Unset, the reflect budget follows Ollama's window when reflect or a page refresh can
+        # run on Ollama: the fixed default overran a smaller window (#7260). num_ctx only
+        # reaches the ollama provider, so other providers keep the default. Every chain
+        # member counts, since a failover member gets the same prompt; a member of a chain
+        # reflect does not use only makes the budget safer, never too big. Here rather than
+        # in _read_env, which runs again per embeddings side.
+        if _env_int_or(ENV_REFLECT_MAX_CONTEXT_TOKENS, None) is None and config.llm_ollama_num_ctx is not None:
+            reflect_provider = config.reflect_llm_provider or config.llm_provider
+            providers = [
+                reflect_provider,
+                config.mental_model_refresh_llm_provider or reflect_provider,
+                *(
+                    m.provider
+                    for m in (
+                        *config.llm_members,
+                        *config.reflect_llm_members,
+                        *config.mental_model_refresh_llm_members,
+                    )
+                ),
+            ]
+            if any(p.lower() == "ollama" for p in providers):
+                config.reflect_max_context_tokens = _reflect_context_budget_for(
+                    config.llm_ollama_num_ctx, config.reflect_max_completion_tokens
+                )
         # Sides first: when both replace the main embeddings config, its provider never
         # embeds anything, and validate() skips its dependency checks.
         config.query_embeddings = cls._embeddings_side_from_env(EMBEDDINGS_SIDE_QUERY)
@@ -6542,19 +6566,6 @@ class HindsightConfig:
                 h.lower() for h in _parse_str_list(os.getenv(ENV_EXTENSION_PASSTHROUGH_HEADERS, ""))
             ],
         )
-        # Unset, the reflect budget follows Ollama's window when reflect or a page refresh runs
-        # on Ollama: the fixed default overran a smaller window (#7260). num_ctx only reaches
-        # the ollama provider, so any other provider keeps the default.
-        reflect_provider = config.reflect_llm_provider or config.llm_provider
-        refresh_provider = config.mental_model_refresh_llm_provider or reflect_provider
-        if (
-            _env_int_or(ENV_REFLECT_MAX_CONTEXT_TOKENS, None) is None
-            and config.llm_ollama_num_ctx is not None
-            and "ollama" in (reflect_provider, refresh_provider)
-        ):
-            config.reflect_max_context_tokens = _reflect_context_budget_for(
-                config.llm_ollama_num_ctx, config.reflect_max_completion_tokens
-            )
         return config
 
     def get_llm_base_url(self) -> str:

@@ -1076,6 +1076,7 @@ def test_worker_reserved_and_legacy_both_set_is_rejected(monkeypatch):
         ("ollama", "32768", "8192", "50000", 50_000),  # an explicit budget always wins
         ("ollama", "32768", "8192", "0", 0),  # even an explicit 0
         ("openai", "32768", "8192", None, 100_000),  # num_ctx never reaches another provider
+        ("Ollama", "32768", "8192", None, int((32768 - 8192) * 0.9)),  # provider names are case-insensitive
     ],
 )
 def test_reflect_context_budget_follows_ollama_num_ctx(monkeypatch, provider, num_ctx, completion, explicit, expected):
@@ -1110,6 +1111,26 @@ def test_reflect_context_budget_follows_a_page_refresh_on_ollama(monkeypatch):
     monkeypatch.setenv("HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS", "8192")
     monkeypatch.delenv("HINDSIGHT_API_REFLECT_MAX_CONTEXT_TOKENS", raising=False)
     monkeypatch.delenv("HINDSIGHT_API_REFLECT_LLM_PROVIDER", raising=False)
+
+    assert HindsightConfig.from_env().reflect_max_context_tokens == int((32768 - 8192) * 0.9)
+
+
+def test_reflect_context_budget_follows_an_ollama_failover_member(monkeypatch):
+    """A failover member gets the same prompt, so an Ollama member sizes the budget too (#7260)."""
+    from hindsight_api.config import HindsightConfig
+
+    monkeypatch.setenv("HINDSIGHT_API_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("HINDSIGHT_API_LLM_API_KEY", "test-key")
+    monkeypatch.setenv("HINDSIGHT_API_REFLECT_LLM_1_PROVIDER", "ollama")
+    monkeypatch.setenv("HINDSIGHT_API_REFLECT_LLM_1_MODEL", "qwen3")
+    monkeypatch.setenv("HINDSIGHT_API_LLM_OLLAMA_NUM_CTX", "32768")
+    monkeypatch.setenv("HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS", "8192")
+    for name in (
+        "HINDSIGHT_API_REFLECT_MAX_CONTEXT_TOKENS",
+        "HINDSIGHT_API_REFLECT_LLM_PROVIDER",
+        "HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_PROVIDER",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
     assert HindsightConfig.from_env().reflect_max_context_tokens == int((32768 - 8192) * 0.9)
 
