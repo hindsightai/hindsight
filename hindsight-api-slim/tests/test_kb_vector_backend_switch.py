@@ -14,7 +14,7 @@ from typer.testing import CliRunner
 
 from hindsight_api import migrations
 from hindsight_api.admin import cli
-from hindsight_api.config import HindsightConfig, _get_raw_config
+from hindsight_api.config import HindsightConfig, _get_raw_config, clear_config_cache
 from hindsight_api.migrations import (
     _kb_vector_tables_on_other_index,
     convert_knowledge_backends,
@@ -304,6 +304,7 @@ def test_repair_knowledge_bank_command_converts_and_builds_the_banks_indexes(fre
             conn.commit()
         monkeypatch.setenv("HINDSIGHT_API_DATABASE_URL", fresh_db_url)
         monkeypatch.setenv("HINDSIGHT_API_VECTOR_EXTENSION", "pgvector")
+        clear_config_cache()  # the index build reads the cached config: let it see the env above
 
         def run(*args: str):
             # Logging off: a record logged inside CliRunner.invoke closes its stream
@@ -341,6 +342,7 @@ def test_repair_knowledge_bank_command_converts_and_builds_the_banks_indexes(fre
             )
         assert len(built) == 1 and "USING hnsw" in built[0] and "bank_id = 'b'" in built[0]
     finally:
+        clear_config_cache()
         _reset(engine, schema)
         engine.dispose()
 
