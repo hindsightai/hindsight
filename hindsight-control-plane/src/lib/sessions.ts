@@ -527,3 +527,120 @@ export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment
     reason: colon === -1 ? null : clip(stripEnd(check.outcome.slice(colon + 1)), 140),
   };
 }
+
+/** A tool call's arguments as an object when they are JSON, else the text as sent. */
+export function toolArgs(raw: string | object): Record<string, unknown> | string {
+  if (typeof raw !== "string") return raw as Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : raw;
+  } catch {
+    return raw;
+  }
+}
+
+/** One step of a conversational turn in the trace: what was said, or one tool call and its result. */
+export interface TraceStep {
+  key: string;
+  kind: "user" | "assistant" | "tool";
+  /** The turn the step was said or called in (a tool call: the agent's turn that made it). */
+  seq: number;
+  /** The turn that carries the tool's output, when it came. */
+  outputSeq?: number;
+  start: number;
+  /** When it ended: a tool call when its output came; anything else when it was said. */
+  end: number;
+  text: string;
+  tool?: string;
+  args?: Record<string, unknown> | string;
+  output?: string;
+  error?: boolean;
+}
+
+/** A conversational turn: from one thing the user said to the next, with every step in between. */
+export interface TraceGroup {
+  key: string;
+  prompt: TraceStep | null;
+  steps: TraceStep[];
+  start: number;
+  end: number;
+}
+
+/**
+ * The trace: the loaded turns as conversational turns (a user message and what followed it, oldest
+ * step first), newest turn first. A tool call is one step with its output (matched by call id), so
+ * its duration is from the call to the output. A user turn with no words is left out, as on the
+ * timeline; an output whose call is not loaded is a step of its own.
+ */
+export function buildTrace(turns: SessionTurn[]): TraceGroup[] {
+  const byCall = new Map<string, Extract<SessionTurn, { role: "tool" }>>();
+  for (const turn of turns)
+    if (turn.role === "tool" && turn.tool_call_id) byCall.set(turn.tool_call_id, turn);
+  const used = new Set<number>();
+  const groups: TraceGroup[] = [];
+  let current: TraceGroup | null = null;
+  const add = (step: TraceStep) => {
+    if (!current) {
+      current = { key: `g${step.seq}`, prompt: null, steps: [], start: step.start, end: step.end };
+      groups.push(current);
+    }
+    current.steps.push(step);
+    current.end = Math.max(current.end, step.end);
+  };
+  for (const turn of [...turns].sort((a, b) => a.seq - b.seq)) {
+    const at = Date.parse(turn.at);
+    if (turn.role === "user") {
+      if (!turn.content.trim()) continue;
+      const prompt: TraceStep = {
+        key: `u${turn.seq}`,
+        kind: "user",
+        seq: turn.seq,
+        start: at,
+        end: at,
+        text: turn.content,
+      };
+      current = { key: `g${turn.seq}`, prompt, steps: [], start: at, end: at };
+      groups.push(current);
+    } else if (turn.role === "assistant") {
+      if (turn.content.trim())
+        add({
+          key: `a${turn.seq}`,
+          kind: "assistant",
+          seq: turn.seq,
+          start: at,
+          end: at,
+          text: turn.content,
+        });
+      for (const call of turn.tool_calls ?? []) {
+        const out = byCall.get(call.id);
+        if (out) used.add(out.seq);
+        add({
+          key: `c${turn.seq}:${call.id}`,
+          kind: "tool",
+          seq: turn.seq,
+          outputSeq: out?.seq,
+          start: at,
+          end: out ? Math.max(at, Date.parse(out.at)) : at,
+          text: toolChip(call).target ?? "",
+          tool: call.function.name,
+          args: toolArgs(call.function.arguments),
+          output: out?.content,
+          error: out?.is_error,
+        });
+      }
+    } else if (!used.has(turn.seq)) {
+      add({
+        key: `t${turn.seq}`,
+        kind: "tool",
+        seq: turn.seq,
+        outputSeq: turn.seq,
+        start: at,
+        end: at,
+        text: "",
+        output: turn.content,
+        error: turn.is_error,
+      });
+    }
+  }
+  return groups.reverse();
+}

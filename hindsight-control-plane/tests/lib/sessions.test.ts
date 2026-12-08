@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SessionCheckRecord, SessionDetail, SessionNoteLog, SessionTurn } from "@/lib/api";
 import {
   buildTimeline,
+  buildTrace,
   busiestColumn,
   checkSummary,
   dayRange,
@@ -117,8 +118,9 @@ describe("sessions", () => {
     // Once every older turn is loaded, the check on turn 1 shows too.
     expect(buildTimeline(turns, [at1], [], range(4, 5, true), all)).toHaveLength(3);
     // Opened around a hit: a check on a turn newer than the loaded ones waits for them.
-    expect(buildTimeline(turns, [{ ...check(9), turn_seq: 9 }], [], range(4, 5, false, false), all))
-      .toHaveLength(2);
+    expect(
+      buildTimeline(turns, [{ ...check(9), turn_seq: 9 }], [], range(4, 5, false, false), all)
+    ).toHaveLength(2);
     // Records from before turn_seq was kept fall back to their time.
     expect(buildTimeline(turns, [check(1), check(4)], [note(1)], range(4, 5), all)).toHaveLength(3);
   });
@@ -419,5 +421,50 @@ describe("summary sentences", () => {
     expect(
       checkSummary({ trigger: "edit", moment: "a.py", outcome: "skipped: host busy" })
     ).toMatchObject({ result: "skipped", reason: "host busy" });
+  });
+});
+
+describe("buildTrace", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 10, 0, s)).toISOString();
+  it("groups turns from one user message to the next, a tool call with its output", () => {
+    const turns: SessionTurn[] = [
+      { seq: 1, id: "1", at: at(0), role: "user", content: "list files" },
+      {
+        seq: 2,
+        id: "2",
+        at: at(1),
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          { id: "c1", type: "function", function: { name: "Bash", arguments: '{"command":"ls"}' } },
+        ],
+      },
+      {
+        seq: 3,
+        id: "3",
+        at: at(4),
+        role: "tool",
+        tool_call_id: "c1",
+        content: "a.txt",
+        is_error: true,
+      },
+      { seq: 4, id: "4", at: at(5), role: "assistant", content: "One file." },
+      { seq: 5, id: "5", at: at(6), role: "user", content: " " },
+      { seq: 6, id: "6", at: at(7), role: "user", content: "thanks" },
+    ];
+    const [last, first] = buildTrace(turns);
+    expect(last.prompt?.text).toBe("thanks");
+    expect(first.prompt?.text).toBe("list files");
+    expect(first.steps.map((s) => s.kind)).toEqual(["tool", "assistant"]);
+    const call = first.steps[0];
+    expect(call).toMatchObject({
+      tool: "Bash",
+      args: { command: "ls" },
+      output: "a.txt",
+      error: true,
+      outputSeq: 3,
+    });
+    expect((call.end - call.start) / 1000).toBe(3);
+    expect((first.end - first.start) / 1000).toBe(5);
   });
 });

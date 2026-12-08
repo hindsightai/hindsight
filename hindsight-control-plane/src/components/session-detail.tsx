@@ -72,6 +72,7 @@ import { useRouter } from "next/navigation";
 import { bankRoute } from "@/lib/bank-url";
 import { cn } from "@/lib/utils";
 import { HitRow, SessionStatusDot, sessionHarness } from "./sessions-view";
+import { SessionTrace, TraceFooter } from "./session-trace";
 import { Input } from "@/components/ui/input";
 
 // The detail is one GET (summary, notes, the latest checks); turns are read by seq, and a
@@ -572,9 +573,48 @@ export function SessionDetail({
       />
 
       {tab === "trace" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <TurnSearch sessionId={sessionId} locale={locale} t={t} onPick={jumpTo} />
-          {timelineSection}
+          {turnsError && (
+            <div className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+              {t("turnsError", { message: turnsError })}
+            </div>
+          )}
+          {!range ? (
+            <Spinner size="sm" />
+          ) : (
+            <SessionTrace
+              turns={turns}
+              focusSeq={focus}
+              t={t}
+              locale={locale}
+              header={
+                !range.end && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => loadMore("newer")}
+                    disabled={!!loadingMore}
+                  >
+                    {loadingMore === "newer" && <Spinner size="sm" />}
+                    {t("loadNewer")}
+                  </Button>
+                )
+              }
+              footer={
+                <TraceFooter
+                  shown={turns.length}
+                  total={session.turn_count}
+                  canLoadOlder={canLoadOlder}
+                  loading={loadingMore === "older"}
+                  dropped={dropped}
+                  onLoadOlder={() => loadMore("older")}
+                  sentinelRef={sentinelRef}
+                  t={t}
+                />
+              }
+            />
+          )}
         </div>
       )}
 
