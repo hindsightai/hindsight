@@ -2979,17 +2979,20 @@ def _env_int(env_var: str) -> int | None:
     return int(raw) if raw else None
 
 
-def _reflect_context_budget_for(num_ctx: int | None) -> int:
-    """Default reflect context budget: the fixed default, or less when Ollama's window is smaller.
+def _reflect_context_budget_for(num_ctx: int, completion_cap: int | None) -> int:
+    """Reflect's context budget when it runs on Ollama with a known window (``num_ctx``).
 
     The budget is where the loop stops gathering and synthesizes, so it must fit the window
     Hindsight asks Ollama for (#7260). Leave room for the reply (the completion cap, or a
     quarter of the window when uncapped), then 10% for what the estimate leaves out: tool
-    schemas, and tokenizer drift from the o200k_base count.
+    schemas, and tokenizer drift from the o200k_base count. Never above the fixed default.
     """
-    if num_ctx is None:
-        return DEFAULT_REFLECT_MAX_CONTEXT_TOKENS
-    reply = _env_int_or(ENV_REFLECT_MAX_COMPLETION_TOKENS, None) or num_ctx // 4
+    reply = completion_cap or num_ctx // 4
+    if reply >= num_ctx:
+        logger.warning(
+            f"{ENV_REFLECT_MAX_COMPLETION_TOKENS}={reply} leaves no room in {ENV_LLM_OLLAMA_NUM_CTX}={num_ctx}: "
+            "reflect will synthesize without gathering evidence. Raise the context or lower the cap."
+        )
     return max(1, min(DEFAULT_REFLECT_MAX_CONTEXT_TOKENS, int((num_ctx - reply) * 0.9)))
 
 
@@ -6365,8 +6368,9 @@ class HindsightConfig:
                 os.getenv(ENV_MENTAL_MODEL_DELTA_GATE_MAX_MEMORIES),
                 DEFAULT_MENTAL_MODEL_DELTA_GATE_MAX_MEMORIES,
             ),
-            reflect_max_context_tokens=_env_int_or(ENV_REFLECT_MAX_CONTEXT_TOKENS, None)
-            or _reflect_context_budget_for(_env_int_or(ENV_LLM_OLLAMA_NUM_CTX, None)),
+            reflect_max_context_tokens=int(
+                os.getenv(ENV_REFLECT_MAX_CONTEXT_TOKENS) or DEFAULT_REFLECT_MAX_CONTEXT_TOKENS
+            ),
             reflect_wall_timeout=int(os.getenv(ENV_REFLECT_WALL_TIMEOUT, str(DEFAULT_REFLECT_WALL_TIMEOUT))),
             reflect_mission=os.getenv(ENV_REFLECT_MISSION) or None,
             reflect_source_facts_max_tokens=int(
@@ -6538,6 +6542,19 @@ class HindsightConfig:
                 h.lower() for h in _parse_str_list(os.getenv(ENV_EXTENSION_PASSTHROUGH_HEADERS, ""))
             ],
         )
+        # Unset, the reflect budget follows Ollama's window when reflect or a page refresh runs
+        # on Ollama: the fixed default overran a smaller window (#7260). num_ctx only reaches
+        # the ollama provider, so any other provider keeps the default.
+        reflect_provider = config.reflect_llm_provider or config.llm_provider
+        refresh_provider = config.mental_model_refresh_llm_provider or reflect_provider
+        if (
+            _env_int_or(ENV_REFLECT_MAX_CONTEXT_TOKENS, None) is None
+            and config.llm_ollama_num_ctx is not None
+            and "ollama" in (reflect_provider, refresh_provider)
+        ):
+            config.reflect_max_context_tokens = _reflect_context_budget_for(
+                config.llm_ollama_num_ctx, config.reflect_max_completion_tokens
+            )
         return config
 
     def get_llm_base_url(self) -> str:
