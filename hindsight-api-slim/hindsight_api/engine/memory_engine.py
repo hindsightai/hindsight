@@ -18728,12 +18728,7 @@ class MemoryEngine(MemoryEngineInterface):
         # mental_models.bank_id has a FK to banks. Retain creates banks lazily;
         # pinned model creation must do the same. The lazy bank-create runs inside
         # the same transaction as the INSERT below, so a freshly-created bank never
-        # outlives a mental-model insert that ultimately fails.
-        #
-        # Retried as a whole transaction: creating a bank builds its vector indexes with a plain
-        # CREATE INDEX (ShareLock on the shared memory_units table), which can lose a deadlock to
-        # a concurrent CONCURRENTLY build/drop of another bank's index (#5830). The transaction
-        # rolled back, so a redo is safe.
+        # outlives a mental-model insert that ultimately fails (retried whole: see _write_in_bank).
         async def _write(conn: Any) -> Any:
             return await self._insert_pinned_mental_model(
                 conn,
