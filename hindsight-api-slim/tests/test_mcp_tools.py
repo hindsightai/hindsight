@@ -2924,13 +2924,16 @@ class TestRecallResponseSize:
             MemoryFact(id=f"f{i}", text=f"fact {i}", fact_type="world", context=ctx)
             for i, ctx in enumerate([header, header, header + "!", None])
         ]
-        mock_memory.recall_async = AsyncMock(return_value=RecallResult(results=facts))
+        source = MemoryFact(id="s1", text="source", fact_type="world", context=header)
+        mock_memory.recall_async = AsyncMock(return_value=RecallResult(results=facts, source_facts={"s1": source}))
         mcp = _make_mcp_server(mock_memory, {"recall"}, include_bank_id=include_bank_id)
         out = await _tools(mcp)["recall"].fn(query="test")
         data = json.loads(out) if isinstance(out, str) else out
         assert data["contexts"] == {"c1": header, "c2": header + "!"}
         assert [r.get("context_ref") for r in data["results"]] == ["c1", "c1", "c2", None]
         assert all("context" not in r for r in data["results"])
+        assert data["source_facts"]["s1"]["context_ref"] == "c1"
+        assert "context" not in data["source_facts"]["s1"]
 
     @pytest.mark.parametrize("include_bank_id", [True, False])
     async def test_recall_docs_say_max_tokens_counts_fact_text_only(self, mock_memory, include_bank_id):

@@ -31,6 +31,8 @@ from hindsight_api.engine.memory_engine import KEEP_PARENT
 from hindsight_api.engine.response_models import (
     VALID_RECALL_FACT_TYPES,
     Budget,
+    EntityState,
+    MemoryFact,
     MinScores,
     RecallResult,
     RerankOptions,
@@ -1362,7 +1364,14 @@ def _register_sync_retain(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsCo
                 return {"status": "error", "message": str(e)}
 
 
-def _recall_response(result: RecallResult) -> dict[str, Any]:
+class McpRecallFact(MemoryFact):
+    """A recall result as MCP sends it: its context named by ``context_ref``, not inlined."""
+
+    context: str | None = Field(None, exclude=True)
+    context_ref: str | None = Field(None, description="Key of this fact's context in the response's 'contexts'")
+
+
+class McpRecallResult(RecallResult):
     """Recall as the agent receives it, with each distinct ``context`` sent once.
 
     MCP recall deliberately has a different shape from HTTP recall. The MCP response
@@ -1375,17 +1384,36 @@ def _recall_response(result: RecallResult) -> dict[str, Any]:
     distinct string goes once into ``contexts``; a fact names its own by ``context_ref``.
     Only identical strings are merged, and the text is never changed.
     """
-    data = result.model_dump(mode="json")
-    contexts: dict[str, str] = {}
-    refs: dict[str, str] = {}
-    for fact in [*data["results"], *(data.get("source_facts") or {}).values()]:
-        context = fact.pop("context", None)
-        if context:
-            ref = refs.setdefault(context, f"c{len(refs) + 1}")
-            contexts[ref] = context
-            fact["context_ref"] = ref
-    data["contexts"] = contexts
-    return data
+
+    results: list[McpRecallFact]
+    source_facts: dict[str, McpRecallFact] | None = None
+    contexts: dict[str, str] = Field(default_factory=dict, description="Each distinct context, by key")
+
+    @classmethod
+    def from_recall(cls, result: RecallResult) -> "McpRecallResult":
+        refs: dict[str, str] = {}
+
+        def compact(fact: MemoryFact) -> McpRecallFact:
+            ref = refs.setdefault(fact.context, f"c{len(refs) + 1}") if fact.context else None
+            return McpRecallFact(**fact.model_dump(), context_ref=ref)
+
+        results = [compact(fact) for fact in result.results]
+        source_facts = (
+            {fact_id: compact(fact) for fact_id, fact in result.source_facts.items()}
+            if result.source_facts is not None
+            else None
+        )
+        return cls(
+            **result.model_dump(exclude={"results", "source_facts"}),
+            results=results,
+            source_facts=source_facts,
+            contexts={ref: context for context, ref in refs.items()},
+        )
+
+
+# RecallResult names EntityState as a forward reference, resolved in its own module;
+# the subclass is built here, so it has to be told where that name lives.
+McpRecallResult.model_rebuild(_types_namespace={"EntityState": EntityState})
 
 
 def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig) -> None:
@@ -1521,7 +1549,7 @@ def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig)
                 # Compact, as FastMCP already sends the session-bank copy's dict. This
                 # used indent=2, which was about a fifth of a recall response that
                 # lands whole in the calling agent's context.
-                return json.dumps(_recall_response(recall_result), separators=(",", ":"))
+                return McpRecallResult.from_recall(recall_result).model_dump_json()
             except OperationValidationError as e:
                 logger.warning(f"Recall rejected: {e}")
                 return json.dumps({"error": str(e), "results": []})
@@ -1655,7 +1683,7 @@ def _register_recall(mcp: FastMCP, memory: MemoryEngine, config: MCPToolsConfig)
 
                 recall_result = await memory.recall_async(**recall_kwargs)
 
-                return _recall_response(recall_result)
+                return McpRecallResult.from_recall(recall_result).model_dump()
             except OperationValidationError as e:
                 logger.warning(f"Recall rejected: {e}")
                 return {"error": str(e), "results": []}
