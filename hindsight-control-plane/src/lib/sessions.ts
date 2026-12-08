@@ -93,64 +93,6 @@ export interface LoadedRange {
   end: boolean;
 }
 
-export type TimelineItem =
-  | { kind: "turn"; at: number; turn: SessionTurn }
-  | { kind: "check"; at: number; check: SessionCheckRecord }
-  | { kind: "note"; at: number; note: SessionNoteLog };
-
-export interface TimelineFilters {
-  checks: boolean;
-  tools: boolean;
-  notesOnly: boolean;
-}
-
-// At the same instant the newest-first order still reads as cause before effect from the
-// bottom up: the turn, then the check it triggered, then the note that check wrote.
-const KIND_RANK = { note: 0, check: 1, turn: 2 } as const;
-
-/**
- * One stream, newest first: the turns, the checks and the notes. A check or note is shown
- * only when the moment it judged (`turn_seq`) is among the loaded turns, so it never sits
- * next to a gap where its turns would be. Records from before `turn_seq` was kept fall back
- * to their time against the loaded turns' times.
- */
-export function buildTimeline(
-  turns: SessionTurn[],
-  checks: SessionCheckRecord[],
-  notes: SessionNoteLog[],
-  range: LoadedRange,
-  filters: TimelineFilters
-): TimelineItem[] {
-  const turnTimes = turns.map((t) => Date.parse(t.at));
-  const from = range.start || !turns.length ? -Infinity : Math.min(...turnTimes);
-  const to = range.end || !turns.length ? Infinity : Math.max(...turnTimes);
-  const within = (seq: number | null | undefined, at: number) =>
-    seq != null
-      ? (range.start || seq >= range.lo) && (range.end || seq <= range.hi)
-      : at >= from && at <= to;
-  const items: TimelineItem[] = [];
-  for (const note of notes) {
-    const at = Date.parse(note.created_at);
-    if (within(note.turn_seq, at)) items.push({ kind: "note", at, note });
-  }
-  if (!filters.notesOnly) {
-    turns.forEach((turn, i) => {
-      // A user turn with no words was only text Hindsight injected (older plugins sent those):
-      // it would show as an empty bubble.
-      if (turn.role === "user" && !turn.content.trim()) return;
-      if (filters.tools || turn.role !== "tool")
-        items.push({ kind: "turn", at: turnTimes[i], turn });
-    });
-    if (filters.checks) {
-      for (const check of checks) {
-        const at = Date.parse(check.at);
-        if (within(check.turn_seq, at)) items.push({ kind: "check", at, check });
-      }
-    }
-  }
-  return items.sort((a, b) => b.at - a.at || KIND_RANK[a.kind] - KIND_RANK[b.kind]);
-}
-
 /** The counts the "How Hindsight followed this session" chart shows, from the detail. */
 export function pipelineCounts(session: SessionDetail) {
   const skipped: Array<{ reason: string; count: number }> = [];
@@ -288,92 +230,6 @@ export function busiestColumn(nodes: Array<{ key: FlowKey }>): number {
   return Math.max(0, ...counts.values());
 }
 
-/**
- * Where each thought went into the agent's work: the first turn at or after it was handed
- * over (the agent's next step). Keyed by the turn's seq; a thought handed after the newest
- * loaded turn, or never handed, has no row. `turns` are newest first.
- */
-export function deliveryRows(turns: SessionTurn[], notes: SessionNoteLog[]) {
-  const rows = new Map<number, number[]>();
-  for (const note of notes) {
-    if (!note.handed_at) continue;
-    const handed = Date.parse(note.handed_at);
-    let hit: SessionTurn | undefined;
-    for (const turn of turns) {
-      if (Date.parse(turn.at) >= handed) hit = turn;
-      else break;
-    }
-    if (hit) rows.set(hit.seq, [...(rows.get(hit.seq) ?? []), note.number]);
-  }
-  return rows;
-}
-
-/** One check drawn as a span over the timeline's rows, and where it sits among overlapping ones. */
-interface CheckSpan {
-  check: SessionCheckRecord;
-  /** The row it ended at (newest first, so the upper row). */
-  top: number;
-  /** The row it was seen at (the lower row). */
-  bottom: number;
-  /** The row its check began at; null when it was never checked. */
-  startRow: number | null;
-  /** Its sub-column, and how many sub-columns its group of overlapping spans uses. */
-  column: number;
-  columns: number;
-}
-
-/**
- * Lays the checks out over the timeline's rows, calendar style. `rows` are the rows' times,
- * newest first; a time maps to the first row at or before it (clamped to the loaded rows), so a
- * span runs from the row where the moment was seen up to the row where its check ended. A
- * record from before `seen_at` was kept is a one-row span at `at`. Overlapping spans take the
- * first free sub-column; spans past `maxColumns` are left out and counted in `hidden`.
- */
-export function layoutCheckSpans(rows: number[], checks: SessionCheckRecord[], maxColumns = 4) {
-  if (!rows.length) return { spans: [] as CheckSpan[], hidden: 0 };
-  const rowOf = (iso: string) => {
-    const t = Date.parse(iso);
-    const i = rows.findIndex((r) => r <= t);
-    return i === -1 ? rows.length - 1 : i;
-  };
-  const placed = checks.map((check) => {
-    const top = rowOf(check.at);
-    const bottom = Math.max(top, rowOf(check.seen_at ?? check.at));
-    const startRow = check.started_at
-      ? Math.min(Math.max(rowOf(check.started_at), top), bottom)
-      : null;
-    return { check, top, bottom, startRow, column: 0, columns: 1 };
-  });
-  // Oldest start first; a column is free when its last span ended on a newer row.
-  placed.sort((a, b) => b.bottom - a.bottom || b.top - a.top);
-  const columnTop: number[] = [];
-  let group: typeof placed = [];
-  let groupTop = Infinity;
-  const closeGroup = () => {
-    const used = Math.max(0, ...group.map((s) => s.column)) + 1;
-    for (const s of group) s.columns = used;
-  };
-  for (const span of placed) {
-    if (span.bottom < groupTop) {
-      // Nothing still open reaches this span's rows: a new group of overlaps starts.
-      closeGroup();
-      group = [];
-      columnTop.length = 0;
-    }
-    let column = columnTop.findIndex((top) => top > span.bottom);
-    if (column === -1) column = columnTop.push(span.top) - 1;
-    else columnTop[column] = span.top;
-    span.column = column;
-    group.push(span);
-    groupTop = Math.min(...columnTop);
-  }
-  closeGroup();
-  const spans = placed
-    .filter((s) => s.column < maxColumns)
-    .map((s) => ({ ...s, columns: Math.min(s.columns, maxColumns) }));
-  return { spans, hidden: placed.length - spans.length };
-}
-
 /** How many turns a thought or check dialog reads before and after its moment. */
 export const MOMENT_BEFORE = 8;
 export const MOMENT_AFTER = 6;
@@ -434,15 +290,6 @@ export function toolChip(call: { function: { name: string; arguments: string | o
     if (key) target = rec[key] as string;
   }
   return { tool: call.function.name, target: target ? clip(target, 60) : null };
-}
-
-/** Each tool call's name by its id, so a tool's output can say which tool it came from. */
-export function toolNames(turns: SessionTurn[]) {
-  const names = new Map<string, string>();
-  for (const t of turns)
-    if (t.role === "assistant")
-      for (const c of t.tool_calls ?? []) names.set(c.id, c.function.name);
-  return names;
 }
 
 /**
@@ -511,6 +358,38 @@ export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment
     result,
     reason: colon === -1 ? null : clip(stripEnd(check.outcome.slice(colon + 1)), 140),
   };
+}
+
+// The stages one check goes through, in order, with the main path's name for each. A check
+// either takes the main path through a stage or leaves the workflow there by one of its exits.
+export const CYCLE_STAGES = ["seen", "checked", "spoke", "sent", "verdict"] as const;
+export type CycleStage = (typeof CYCLE_STAGES)[number];
+export const STAGE_EXITS: Record<CycleStage, FlowKey[]> = {
+  seen: [],
+  checked: ["skipped", "notChecked", "failed"],
+  spoke: ["silent"],
+  sent: ["repeat", "dropped"],
+  verdict: ["notNeeded", "wrong", "noAnswer"],
+};
+export type StopTone = "done" | "muted" | "warn" | "bad" | "good";
+
+/** How far one check went: the stage it stopped at, how it left there, and how that reads. */
+export function cycleOf(
+  check: Pick<SessionCheckRecord, "trigger" | "moment" | "outcome">,
+  note: Pick<SessionNoteLog, "feedback"> | undefined
+) {
+  const head = checkSummary(check).result;
+  const stop = (stage: CycleStage, exit: FlowKey | null, tone: StopTone) => ({ stage, exit, tone });
+  if (head === "notChecked") return stop("checked", "notChecked", "muted");
+  if (head === "skipped") return stop("checked", "skipped", "muted");
+  if (head === "error") return stop("checked", "failed", "bad");
+  if (head === "silent") return stop("spoke", "silent", "muted");
+  if (head === "repeat" || head === "dropped") return stop("sent", head, "warn");
+  const verdict = note?.feedback?.verdict;
+  if (verdict === "used") return stop("verdict", null, "good");
+  if (verdict === "wrong") return stop("verdict", "wrong", "bad");
+  if (verdict === "not_needed") return stop("verdict", "notNeeded", "muted");
+  return stop("verdict", "noAnswer", "muted");
 }
 
 /** A tool call's arguments as an object when they are JSON, else the text as sent. */

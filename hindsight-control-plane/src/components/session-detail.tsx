@@ -6,8 +6,9 @@ import {
   AlertTriangle,
   ArrowLeft,
   Ban,
+  Check,
   CheckCheck,
-  ChevronRight,
+  CircleStop,
   FileText,
   Hand,
   Lightbulb,
@@ -28,8 +29,6 @@ import {
 } from "@/lib/api";
 import { useBank } from "@/lib/bank-context";
 import {
-  buildTimeline,
-  deliveryRows,
   firstRange,
   mergeTurns,
   momentContext,
@@ -37,20 +36,21 @@ import {
   reachedStart,
   relativeTime,
   busiestColumn,
-  layoutCheckSpans,
   sessionFlow,
   checkSummary,
+  cycleOf,
+  CYCLE_STAGES,
+  STAGE_EXITS,
+  type CycleStage,
+  type StopTone,
   thoughtSummary,
   toolChip,
-  toolNames,
   MOMENT_AFTER,
   MOMENT_BEFORE,
   type FlowKey,
   type FlowTone,
   type LoadedRange,
   type PipelineCounts,
-  type TimelineFilters,
-  type TimelineItem,
 } from "@/lib/sessions";
 import { ResponsiveContainer, Sankey, Tooltip } from "recharts";
 import type { TooltipContentProps } from "recharts";
@@ -194,11 +194,6 @@ export function SessionDetail({
   const [range, setRange] = useState<LoadedRange | null>(null);
   const [turnsError, setTurnsError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState<"older" | "newer" | null>(null);
-  const [filters, setFilters] = useState<TimelineFilters>({
-    checks: true,
-    tools: true,
-    notesOnly: false,
-  });
   // The newest request wins: a slow response must not overwrite a newer one.
   const requestRef = useRef(0);
   // The range as of now, for reads that started before the last change to it.
@@ -316,18 +311,7 @@ export function SessionDetail({
     };
   }, [follow, load]);
 
-  // Older turns load by themselves when the end of the list scrolls into view.
-  const sentinelRef = useRef<HTMLDivElement>(null);
   const canLoadOlder = !!range && !range.start;
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !canLoadOlder || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) loadMoreRef.current("older");
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [canLoadOlder, tab]);
 
   // Opened from a search hit: scroll to that turn once it is on the page. The narrow and the
   // wide layouts both render it, so the visible copy is the one to scroll to.
@@ -353,26 +337,6 @@ export function SessionDetail({
     }
     setFocus(seq);
   };
-
-  const lanes = !!session?.thoughts;
-  // Hindsight's column only on the Thoughts tab: the trace is the conversation alone.
-  const lanesOn = lanes && tab === "thoughts";
-  const delivered = useMemo(
-    () => (session && lanes ? deliveryRows(turns, session.notes) : new Map<number, number[]>()),
-    [session, lanes, turns]
-  );
-  const names = useMemo(() => toolNames(turns), [turns]);
-  const timeline = useMemo(() => {
-    if (!session || !range) return [];
-    const f = lanesOn ? filters : { checks: false, tools: filters.tools, notesOnly: false };
-    return buildTimeline(
-      turns,
-      lanesOn ? (session.recent_checks ?? []) : [],
-      lanesOn ? session.notes : [],
-      range,
-      f
-    );
-  }, [session, lanesOn, turns, range, filters]);
 
   const back = (
     <button
@@ -406,100 +370,6 @@ export function SessionDetail({
   const harness = sessionHarness(session);
   const harnessLabel = resolveHarnessLogo(harness)?.label;
   const checks = Object.entries(session.checks).sort((a, b) => b[1] - a[1]);
-  const toggle = (key: keyof TimelineFilters) => setFilters((f) => ({ ...f, [key]: !f[key] }));
-  // Saves with drop_saved_turns delete the oldest turns: say so where they would be.
-  const oldest = turns.length ? turns[turns.length - 1].seq : null;
-  const dropped = !!range?.start && session.turn_count > 0 && (oldest === null || oldest > 1);
-
-  // The trace (conversation alone) and, on the Thoughts tab, the same turns with Hindsight's
-  // column beside them: one list, one loader, so switching tabs keeps what is loaded.
-  const timelineSection = (
-    <Section title={lanesOn ? t("timeline") : t("trace")} id="session-timeline">
-      <p className="mb-3 text-xs text-muted-foreground">
-        {lanesOn ? t("timelineHint") : t("traceHint")}
-      </p>
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        {lanesOn && (
-          <FilterChip on={filters.checks} onClick={() => toggle("checks")}>
-            {t("filterChecks")}
-          </FilterChip>
-        )}
-        <FilterChip on={filters.tools} onClick={() => toggle("tools")}>
-          {t("filterTools")}
-        </FilterChip>
-        {lanesOn && (
-          <FilterChip on={filters.notesOnly} onClick={() => toggle("notesOnly")}>
-            {t("filterNotesOnly")}
-          </FilterChip>
-        )}
-      </div>
-
-      {turnsError && (
-        <div className="mb-3 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-          {t("turnsError", { message: turnsError })}
-        </div>
-      )}
-
-      {range && !range.end && (
-        <div className="mb-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadMore("newer")}
-            disabled={!!loadingMore}
-          >
-            {loadingMore === "newer" && <Spinner size="sm" />}
-            {t("loadNewer")}
-          </Button>
-        </div>
-      )}
-
-      {!range ? (
-        <Spinner size="sm" />
-      ) : timeline.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <Lightbulb className="h-6 w-6 text-muted-foreground/60" />
-          <div className="text-sm font-medium">{t("timelineEmpty")}</div>
-          <p className="max-w-md text-xs text-muted-foreground">
-            {session.thoughts ? t("noNotesLive") : t("noNotesOff")}
-          </p>
-        </div>
-      ) : (
-        <Lanes
-          timeline={timeline}
-          delivered={delivered}
-          lanes={lanesOn}
-          names={names}
-          focusSeq={focus}
-          t={t}
-          locale={locale}
-          onOpen={setOpened}
-        />
-      )}
-
-      <div
-        ref={sentinelRef}
-        className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
-      >
-        {session.turn_count > 0 && (
-          <span>{t("turnsShown", { shown: turns.length, total: session.turn_count })}</span>
-        )}
-        {canLoadOlder && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadMore("older")}
-            disabled={!!loadingMore}
-          >
-            {loadingMore === "older" && <Spinner size="sm" />}
-            {t("loadOlder")}
-          </Button>
-        )}
-        {dropped && <span>{t("turnsDropped")}</span>}
-      </div>
-    </Section>
-  );
-
   return (
     <div>
       {back}
@@ -623,7 +493,7 @@ export function SessionDetail({
               locale={locale}
               onOpen={setOpened}
               onJumpToTimeline={() =>
-                document.getElementById("session-timeline")?.scrollIntoView({ behavior: "smooth" })
+                document.getElementById("session-cycles")?.scrollIntoView({ behavior: "smooth" })
               }
             />
             <div className="grid items-start gap-4">
@@ -668,7 +538,7 @@ export function SessionDetail({
                 )}
               </Section>
             </div>
-            {timelineSection}
+            <Cycles session={session} t={t} locale={locale} onOpen={setOpened} />
           </div>
         ))}
 
@@ -883,32 +753,6 @@ function Section({ title, id, children }: { title: string; id?: string; children
       </h2>
       {children}
     </section>
-  );
-}
-
-function FilterChip({
-  on,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs",
-        on
-          ? "border-primary/40 bg-primary/10 font-medium text-primary"
-          : "border-border text-muted-foreground hover:text-foreground"
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -1345,242 +1189,214 @@ function FlowTooltip({
 }
 
 /** What a click on the timeline opens in the dialog. */
-type Opened =
-  | { kind: "turn"; turn: SessionTurn }
-  | { kind: "check"; check: SessionCheckRecord }
-  | { kind: "note"; note: SessionNoteLog };
+const STOP_STYLE: Record<StopTone, string> = {
+  done: "border-primary/50 bg-primary/10 text-primary",
+  good: "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  muted: "border-muted-foreground/40 bg-muted text-foreground",
+  warn: "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  bad: "border-red-500/50 bg-red-500/10 text-red-600 dark:text-red-400",
+};
 
 /**
- * The timeline as two lanes aligned by time: the agent's conversation on the left, Hindsight
- * following along on the right, so the checks and thoughts read as a process running beside
- * the agent. Every item is one or two lines; a click opens its details in a dialog. A thought
- * points at the conversation line it went into.
- *
- * From md up, each check is a span over the conversation rows it lasted (seen → ended), with
- * overlapping ones side by side. Below md (and when there is no conversation to align to, or
- * `lanes` is off because thoughts are off) it is one column, each check a one-line row at its
- * end, Hindsight's items indented.
+ * One check at a time on the whole workflow: every stage a moment can go through, lit up to the
+ * one this check reached, and marked where it stopped (and how). The list on the left picks the
+ * check, newest first. Replaces the side-by-side lanes, which spread one check over many rows.
  */
-function Lanes({
-  timeline,
-  delivered,
-  lanes,
-  names,
-  focusSeq,
+function Cycles({
+  session,
   t,
   locale,
   onOpen,
 }: {
-  timeline: TimelineItem[];
-  delivered: Map<number, number[]>;
-  lanes: boolean;
-  names: Map<string, string>;
-  focusSeq: number | null;
+  session: Session;
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
 }) {
-  const hasLines = lanes && timeline.some((i) => i.kind === "turn");
-  const row = (turn: SessionTurn) => (
-    <TurnRow
-      turn={turn}
-      toolName={turn.role === "tool" ? names.get(turn.tool_call_id ?? "") : undefined}
-      focused={turn.seq === focusSeq}
-      t={t}
-      locale={locale}
-      onOpen={onOpen}
-    />
+  const checks = useMemo(() => [...(session.recent_checks ?? [])].reverse(), [session]);
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const index = Math.max(
+    0,
+    checks.findIndex((c) => checkKey(c) === pickedKey)
   );
-  const { rows, spans, hidden } = useMemo(() => {
-    const rows = timeline.filter((i) => i.kind !== "check");
-    const checks = timeline.flatMap((i) => (i.kind === "check" ? [i.check] : []));
-    return {
-      rows,
-      ...layoutCheckSpans(
-        rows.map((r) => r.at),
-        checks
-      ),
-    };
-  }, [timeline]);
-
-  const arrived = (turn: SessionTurn) =>
-    delivered.has(turn.seq) && (
-      <div className="mt-1 flex justify-end">
-        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-          <ArrowLeft className="h-3 w-3" />
-          {t("thoughtArrived", {
-            numbers: delivered
-              .get(turn.seq)!
-              .map((n) => `#${n}`)
-              .join(", "),
-          })}
-        </span>
-      </div>
+  const check = checks[index];
+  if (!check) {
+    return (
+      <Section title={t("cycleTitle")}>
+        <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
+      </Section>
     );
+  }
+  const note =
+    check.note_number != null
+      ? session.notes.find((n) => n.number === check.note_number)
+      : undefined;
+  const end = cycleOf(check, note);
+  const reached = CYCLE_STAGES.indexOf(end.stage);
+  const reason = checkSummary(check).reason;
+  const go = (i: number) => checks[i] && setPickedKey(checkKey(checks[i]));
+  const stageName = (stage: CycleStage) =>
+    stage === "seen"
+      ? t("flow.checked")
+      : stage === "checked"
+        ? t("cycleChecked")
+        : stage === "verdict"
+          ? t("flow.used")
+          : t(`flow.${stage}`);
 
   return (
-    <div className="relative">
-      {/* Orange for the agent, blue for Hindsight, as the earlier session timeline had it. */}
-      <div
-        className={cn(
-          "mb-2 hidden grid-cols-2 gap-6 text-xs font-medium uppercase tracking-wider text-muted-foreground",
-          hasLines && "md:grid"
-        )}
-      >
-        <div className="border-b-2 border-orange-500/60 pb-1">{t("laneAgent")}</div>
-        <div className="flex justify-between gap-2 border-b-2 border-primary/60 pb-1">
-          <span>{t("laneHindsight")}</span>
-          {hidden > 0 && (
-            <span className="normal-case tracking-normal">
-              {t("spansHidden", { count: hidden })}
+    <Section title={t("cycleTitle")} id="session-cycles">
+      <p className="mb-3 text-xs text-muted-foreground">{t("cycleHint")}</p>
+      <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(220px,2fr)_5fr]">
+        <ol className="max-h-[420px] min-w-0 space-y-px overflow-y-auto pr-1">
+          {checks.map((c, i) => {
+            const head = outcomeHead(c.outcome);
+            return (
+              <li key={checkKey(c)}>
+                <button
+                  type="button"
+                  onClick={() => go(i)}
+                  className={cn(
+                    "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-xs",
+                    i === index ? "bg-muted" : "hover:bg-muted/50"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-2 w-2 shrink-0 rounded-full",
+                      head ? OUTCOME_COLOR[head] : "bg-muted-foreground/40"
+                    )}
+                  />
+                  <span className="shrink-0 text-muted-foreground">
+                    {triggerLabel(t, c.trigger)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{c.moment}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                    {timeOf(c.seen_at ?? c.at, locale)}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="min-w-0 space-y-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>{t("cycleOf", { n: index + 1, total: checks.length })}</span>
+            <span className="inline-flex gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={index === 0}
+                onClick={() => go(index - 1)}
+              >
+                {t("cycleNewer")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={index === checks.length - 1}
+                onClick={() => go(index + 1)}
+              >
+                {t("cycleOlder")}
+              </Button>
             </span>
-          )}
+          </div>
+
+          {/* The workflow: each stage, lit when this check got through it. */}
+          <div className="max-w-full overflow-x-auto">
+            <ol className="flex min-w-[560px] items-start">
+              {CYCLE_STAGES.map((stage, i) => {
+                const passed = i < reached || (i === reached && end.exit === null);
+                const stopped = i === reached && end.exit !== null;
+                const label = stopped ? t(`flow.${end.exit!}`) : stageName(stage);
+                return (
+                  <li key={stage} className="flex min-w-0 flex-1 items-start">
+                    {i > 0 && (
+                      <span
+                        className={cn(
+                          "mt-4 h-0.5 w-4 shrink-0",
+                          i <= reached ? "bg-primary/60" : "border-t border-dashed border-border"
+                        )}
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={cn(
+                          "flex min-h-8 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium",
+                          passed
+                            ? STOP_STYLE[i === reached ? end.tone : "done"]
+                            : stopped
+                              ? cn(
+                                  STOP_STYLE[end.tone],
+                                  "shadow-sm ring-2 ring-border ring-offset-1 ring-offset-card"
+                                )
+                              : "border-dashed border-border text-muted-foreground/70"
+                        )}
+                      >
+                        {passed ? (
+                          <Check className="h-3 w-3 shrink-0" aria-hidden />
+                        ) : stopped ? (
+                          <CircleStop className="h-3 w-3 shrink-0" aria-hidden />
+                        ) : null}
+                        <span className="min-w-0 break-words">{label}</span>
+                      </div>
+                      {stopped && (
+                        <div className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          {t("cycleStopped")}
+                        </div>
+                      )}
+                      {/* The ways out of this stage, so the whole workflow reads on one line. */}
+                      {STAGE_EXITS[stage].length > 0 && (
+                        <div className="mt-1 text-[10px] leading-tight text-muted-foreground/70">
+                          {STAGE_EXITS[stage]
+                            .filter((x) => !(stopped && x === end.exit))
+                            .map((x) => t(`flow.${x}`))
+                            .join(" · ")}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
+            <div className="flex min-w-0 items-start gap-2">
+              <span className="shrink-0 rounded-full bg-background px-2 py-px text-[11px] text-muted-foreground">
+                {triggerLabel(t, check.trigger)}
+              </span>
+              <span className="min-w-0 break-words">{check.moment}</span>
+            </div>
+            {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
+              <span>{new Date(check.seen_at ?? check.at).toLocaleString(locale)}</span>
+              {check.ms != null && <span>{seconds(check.ms)}</span>}
+              {check.gate != null && <span>gate {Math.round(check.gate * 100)}%</span>}
+              {check.turn_seq != null && <span>#{check.turn_seq}</span>}
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "check", check })}>
+                {t("cycleOpenCheck")}
+              </Button>
+              {note && (
+                <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "note", note })}>
+                  {t("cycleOpenThought", { number: note.number })}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
-
-      {hasLines && (
-        // 12fr for the agent and 12 × 1fr for Hindsight: halves, with Hindsight's half split
-        // into 12 sub-columns so 1, 2, 3 or 4 overlapping spans share it evenly.
-        <div
-          className="relative hidden md:grid"
-          style={{
-            gridTemplateColumns: "minmax(0,12fr) repeat(12, minmax(0,1fr))",
-            rowGap: 6,
-          }}
-        >
-          <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-border" />
-          {rows.map((item, i) =>
-            item.kind === "turn" ? (
-              <div
-                key={`turn-${item.turn.seq}`}
-                data-seq={item.turn.seq}
-                className="min-w-0 scroll-mt-24 pr-6"
-                style={{ gridRow: i + 1, gridColumn: "1" }}
-              >
-                {row(item.turn)}
-                {arrived(item.turn)}
-              </div>
-            ) : null
-          )}
-          {spans.map((span) => (
-            <div
-              key={`span-${checkKey(span.check)}`}
-              className="min-w-0 px-0.5"
-              style={{
-                gridRow: `${span.top + 1} / ${span.bottom + 2}`,
-                gridColumn: `${2 + (span.column * 12) / span.columns} / span ${12 / span.columns}`,
-              }}
-            >
-              <CheckSpanBox check={span.check} t={t} onOpen={onOpen} />
-            </div>
-          ))}
-          {rows.map((item, i) =>
-            item.kind === "note" ? (
-              <div
-                key={`note-${item.note.seq}`}
-                className="relative z-10 min-w-0 pl-0.5"
-                style={{ gridRow: i + 1, gridColumn: "2 / span 12" }}
-              >
-                {/* The connector: from the thought, across the divider, into the agent's lane. */}
-                {item.note.handed_at && (
-                  <span className="absolute -left-6 top-4 h-px w-6 bg-primary/60" />
-                )}
-                <NoteRow note={item.note} t={t} onOpen={onOpen} />
-              </div>
-            ) : null
-          )}
-        </div>
-      )}
-
-      <ol className={cn("space-y-1.5", hasLines && "md:hidden")}>
-        {timeline.map((item) =>
-          item.kind === "turn" ? (
-            <li key={`turn-${item.turn.seq}`} data-seq={item.turn.seq} className="min-w-0">
-              {row(item.turn)}
-              {arrived(item.turn)}
-            </li>
-          ) : (
-            <li
-              key={item.kind === "note" ? `note-${item.note.seq}` : `check-${checkKey(item.check)}`}
-              className="ml-4 min-w-0 border-l-2 border-primary/40 pl-2"
-            >
-              {item.kind === "check" ? (
-                <CheckRow check={item.check} t={t} locale={locale} onOpen={onOpen} />
-              ) : (
-                <NoteRow note={item.note} t={t} onOpen={onOpen} />
-              )}
-            </li>
-          )
-        )}
-      </ol>
-    </div>
+    </Section>
   );
 }
 
-const SPAN_STYLE: Record<Outcome, { box: string; solid: string }> = {
-  note: { box: "border-primary/70 bg-primary/10", solid: "bg-primary/60" },
-  silent: { box: "border-muted-foreground/40 bg-muted/40", solid: "bg-muted-foreground/40" },
-  repeat: { box: "border-amber-500/60 bg-amber-500/10", solid: "bg-amber-500/50" },
-  dropped: { box: "border-amber-500/60 bg-amber-500/10", solid: "bg-amber-500/50" },
-  error: { box: "border-red-500/60 bg-red-500/10", solid: "bg-red-500/50" },
-  skipped: { box: "border-dashed border-muted-foreground/40", solid: "bg-muted-foreground/20" },
-  notChecked: { box: "border-dashed border-muted-foreground/40", solid: "bg-muted-foreground/20" },
-};
-
-// The wait before a check began, drawn hatched so it reads apart from the check itself.
-const HATCH =
-  "repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklab, var(--muted-foreground) 25%, transparent) 4px 6px)";
-
-/**
- * One check over the rows it lasted: the check itself (started → ended, solid) above the wait
- * before it (seen → started, hatched), split by how long each took. A moment never checked is
- * only its outline.
- */
-function CheckSpanBox({
-  check,
-  t,
-  onOpen,
-}: {
-  check: SessionCheckRecord;
-  t: Translate;
-  onOpen: (item: Opened) => void;
-}) {
-  const head = outcomeHead(check.outcome);
-  const style = SPAN_STYLE[head ?? "silent"];
-  const end = Date.parse(check.at);
-  const seen = check.seen_at ? Date.parse(check.seen_at) : end;
-  const started = check.started_at ? Date.parse(check.started_at) : null;
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen({ kind: "check", check })}
-      title={`${triggerLabel(t, check.trigger)} · ${check.moment} → ${outcomeLabel(t, check.outcome)}`}
-      className={cn(
-        "relative flex h-full min-h-6 w-full flex-col overflow-hidden rounded border text-left hover:ring-1 hover:ring-primary/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-        style.box
-      )}
-    >
-      {started !== null && (
-        <>
-          <span
-            className={cn("min-h-1 w-full", style.solid)}
-            style={{ flexGrow: Math.max(end - started, 1) }}
-          />
-          <span
-            className="min-h-1 w-full"
-            style={{ flexGrow: Math.max(started - seen, 0), backgroundImage: HATCH }}
-          />
-        </>
-      )}
-      <span className="absolute inset-x-1 top-0.5 flex min-w-0 items-center gap-1 text-xs font-medium">
-        <OutcomeIcon outcome={check.outcome} />
-        <span className="truncate">
-          {triggerLabel(t, check.trigger)} → {outcomeLabel(t, check.outcome)}
-        </span>
-      </span>
-    </button>
-  );
-}
+type Opened =
+  | { kind: "turn"; turn: SessionTurn }
+  | { kind: "check"; check: SessionCheckRecord }
+  | { kind: "note"; note: SessionNoteLog };
 
 function timeOf(iso: string, locale: string) {
   return new Date(iso).toLocaleTimeString(locale, {
@@ -1592,85 +1408,6 @@ function timeOf(iso: string, locale: string) {
 
 const ROW_BUTTON =
   "block w-full min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50";
-
-/** One turn on the page: what the user or the agent said, or a tool's output (folded). */
-function TurnRow({
-  turn,
-  toolName,
-  focused,
-  t,
-  locale,
-  onOpen,
-}: {
-  turn: SessionTurn;
-  toolName?: string;
-  focused: boolean;
-  t: Translate;
-  locale: string;
-  onOpen: (item: Opened) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const time = (
-    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-      {timeOf(turn.at, locale)}
-    </span>
-  );
-  const ring = focused && "ring-2 ring-primary ring-offset-2 ring-offset-background";
-  if (turn.role === "tool") {
-    const first = turn.content.split("\n").find((l) => l.trim()) ?? "";
-    return (
-      <div className={cn("rounded", ring)}>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className={cn(
-            ROW_BUTTON,
-            "flex items-center gap-2 rounded px-1 text-xs hover:bg-muted/40",
-            turn.is_error ? "text-red-600 dark:text-red-400" : "text-muted-foreground"
-          )}
-        >
-          <ChevronRight
-            className={cn("h-3 w-3 shrink-0 transition-transform", open && "rotate-90")}
-          />
-          {turn.is_error ? (
-            <AlertTriangle className="h-3 w-3 shrink-0" />
-          ) : (
-            <Wrench className="h-3 w-3 shrink-0" />
-          )}
-          <span className="max-w-[40%] shrink-0 truncate font-medium">
-            {toolName ?? t("toolOutput")}
-          </span>
-          <span className="min-w-0 flex-1 truncate font-mono">{first}</span>
-          {time}
-        </button>
-        {open && <ToolOutput text={turn.content} error={!!turn.is_error} t={t} />}
-      </div>
-    );
-  }
-  const user = turn.role === "user";
-  return (
-    <div className={cn("flex", user ? "justify-end" : "justify-start")}>
-      <button
-        type="button"
-        onClick={() => onOpen({ kind: "turn", turn })}
-        className={cn(
-          ROW_BUTTON,
-          "w-auto max-w-[90%] rounded-xl px-3 py-1.5 hover:ring-1 hover:ring-border",
-          user ? "bg-orange-500/10" : "border border-border/60 bg-muted/40",
-          ring
-        )}
-      >
-        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <span>{user ? t("roleUser") : t("roleAgent")}</span>
-          {time}
-        </div>
-        {turn.content && <div className="line-clamp-3 break-words text-sm">{turn.content}</div>}
-        {turn.role === "assistant" && <ToolChips calls={turn.tool_calls} />}
-      </button>
-    </div>
-  );
-}
 
 /** The tools an agent turn called, one compact chip each: the tool and what it acts on. */
 function ToolChips({
@@ -1753,54 +1490,6 @@ function OutcomeIcon({ outcome }: { outcome: string }) {
   const head = outcomeHead(outcome);
   const Icon = head ? OUTCOME_ICON[head] : Minus;
   return <Icon className={cn("h-3.5 w-3.5 shrink-0", head && OUTCOME_TEXT[head])} />;
-}
-
-function CheckRow({
-  check,
-  t,
-  locale,
-  onOpen,
-}: {
-  check: SessionCheckRecord;
-  t: Translate;
-  locale: string;
-  onOpen: (item: Opened) => void;
-}) {
-  const head = outcomeHead(check.outcome);
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen({ kind: "check", check })}
-      className={cn(
-        ROW_BUTTON,
-        "flex items-center gap-2 rounded-md border border-border/40 px-2 py-1 text-xs hover:bg-muted/40",
-        head === "skipped" && "opacity-60"
-      )}
-    >
-      <OutcomeIcon outcome={check.outcome} />
-      <span className="shrink-0 text-muted-foreground">{triggerLabel(t, check.trigger)}</span>
-      <span className="min-w-0 flex-1 truncate font-mono">{check.moment}</span>
-      <span
-        className={cn(
-          "max-w-[45%] shrink-0 truncate font-medium",
-          head === "error" && "text-red-600 dark:text-red-400"
-        )}
-      >
-        {outcomeHead(check.outcome) === "skipped"
-          ? t("outcome.skipped")
-          : outcomeLabel(t, check.outcome)}
-        {check.note_number != null && ` #${check.note_number}`}
-      </span>
-      {check.gate != null && (
-        <span className="hidden shrink-0 text-muted-foreground sm:inline">
-          {t("gateShort", { p: check.gate.toFixed(2) })}
-        </span>
-      )}
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-        {timeOf(check.at, locale)}
-      </span>
-    </button>
-  );
 }
 
 const VERDICT_STYLE = {

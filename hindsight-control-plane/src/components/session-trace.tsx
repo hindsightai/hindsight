@@ -200,6 +200,7 @@ export function SessionTrace({
   );
   const newestKey = chronological.at(-1)?.key ?? null;
   const [picked, setPicked] = useState<Pick | null>(null);
+  const [raw, setRaw] = useState(false);
   // Turns the reader opened or closed, against the default (open: the newest and the picked one).
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
@@ -344,7 +345,27 @@ export function SessionTrace({
       </div>
 
       <div className="min-w-0 self-start rounded-xl border border-border/60 bg-card p-4 md:sticky md:top-4 md:max-h-[calc(75vh+2.5rem)] md:overflow-y-auto">
-        {currentStep ? (
+        <div className="float-right ml-2 inline-flex rounded-md bg-muted/60 p-0.5 text-[11px]">
+          {([false, true] as const).map((on) => (
+            <button
+              key={String(on)}
+              type="button"
+              onClick={() => setRaw(on)}
+              className={cn(
+                "rounded px-2 py-0.5",
+                raw === on ? "bg-background font-medium shadow-sm" : "text-muted-foreground"
+              )}
+            >
+              {on ? t("traceRaw") : t("traceFormatted")}
+            </button>
+          ))}
+        </div>
+        {raw && currentGroup ? (
+          <JsonViewer
+            value={rawTurns(turns, currentGroup, currentStep)}
+            className="clear-both bg-muted/60 max-h-[70vh] overflow-y-auto"
+          />
+        ) : currentStep ? (
           <StepDetail key={currentStep.key} step={currentStep} t={t} locale={locale} />
         ) : currentGroup ? (
           <TurnDetail
@@ -435,12 +456,15 @@ function GroupRows({
       </div>
       {open && group.steps.length > 0 && (
         <ol className="mb-1 ml-[13px] border-l border-border/70">
-          {group.steps.map((step) => (
+          {group.steps.map((step, i) => (
             <li key={step.key} className="relative">
               {/* The tree's elbow into this step. */}
               <span className="absolute left-0 top-3 h-px w-2 bg-border/70" aria-hidden />
               <StepRow
                 step={step}
+                fallback={step.kind === "assistant" ? calledTools(group.steps, i) : ""}
+                start={group.start}
+                span={Math.max(group.end - group.start, 1)}
                 selected={picked === step.key}
                 onClick={() => onPick(step.key)}
                 t={t}
@@ -453,19 +477,58 @@ function GroupRows({
   );
 }
 
+/** The turns as the server stores them, behind a turn or one of its steps: what Raw shows. */
+function rawTurns(turns: SessionTurn[], group: TraceGroup, step: TraceStep | null) {
+  if (step) {
+    return turns.filter(
+      (x) =>
+        x.seq === step.seq ||
+        x.seq === step.outputSeq ||
+        (step.callId !== undefined && x.role === "assistant" && x.model_call?.id === step.callId)
+    );
+  }
+  const seqs = [group.prompt?.seq, ...group.steps.flatMap((x) => [x.seq, x.outputSeq])].filter(
+    (n): n is number => n !== undefined
+  );
+  const lo = Math.min(...seqs);
+  const hi = Math.max(...seqs);
+  return turns.filter((x) => x.seq >= lo && x.seq <= hi).sort((a, b) => a.seq - b.seq);
+}
+
+/** The tools a model call called: the tool steps after it, up to the next call. A call that wrote
+ *  no text (only tool calls; its thinking is not sent) is summed up by them, "→ Bash, Read". */
+function calledTools(steps: TraceStep[], i: number) {
+  const names: string[] = [];
+  for (const s of steps.slice(i + 1)) {
+    if (s.kind === "assistant") break;
+    if (s.kind === "tool" && s.tool && !names.includes(s.tool)) names.push(s.tool);
+  }
+  return names.length ? `→ ${names.join(", ")}` : "";
+}
+
 /** One step, like a span in a trace tree: its icon and name, a summary, then duration and tokens. */
 function StepRow({
   step,
+  fallback,
+  start,
+  span,
   selected,
   onClick,
   t,
 }: {
   step: TraceStep;
+  /** Said when the step has no text of its own: a model call that only called tools. */
+  fallback: string;
+  /** The turn's start and length: the bar puts the step where it fell in its turn. */
+  start: number;
+  span: number;
   selected: boolean;
   onClick: () => void;
   t: Translate;
 }) {
-  const summary = step.text.split("\n").find((l) => l.trim()) ?? "";
+  const summary = step.text.split("\n").find((l) => l.trim()) ?? fallback;
+  const left = Math.min(98, Math.max(0, ((step.start - start) / span) * 100));
+  const width = Math.max(2, Math.min(100 - left, ((step.end - step.start) / span) * 100));
   return (
     <button
       type="button"
@@ -487,8 +550,24 @@ function StepRow({
           </span>
         )}
       </div>
-      <div className="pl-[22px]">
-        <Metrics ms={step.end - step.start} value={step.tokens ?? null} />
+      <div className="flex min-w-0 items-center gap-2 pl-[22px]">
+        <span className="w-[92px] shrink-0">
+          <Metrics ms={step.end - step.start} value={step.tokens ?? null} />
+        </span>
+        {/* A waterfall: when the step ran in its turn, and for how long. */}
+        <span className="relative h-1.5 min-w-0 flex-1 rounded-full bg-muted/50">
+          <span
+            className={cn(
+              "absolute top-0 h-full rounded-full",
+              step.error
+                ? "bg-red-500/80"
+                : step.kind === "tool"
+                  ? "bg-violet-500/70"
+                  : "bg-sky-500/70"
+            )}
+            style={{ left: `${left}%`, width: `${width}%` }}
+          />
+        </span>
       </div>
     </button>
   );

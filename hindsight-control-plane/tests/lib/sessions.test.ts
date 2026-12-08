@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { SessionCheckRecord, SessionDetail, SessionNoteLog, SessionTurn } from "@/lib/api";
+import type { SessionDetail, SessionNoteLog, SessionTurn } from "@/lib/api";
 import {
-  buildTimeline,
   buildTrace,
   busiestColumn,
   checkSummary,
-  deliveryRows,
+  cycleOf,
   firstRange,
   highlightParts,
   isActive,
-  layoutCheckSpans,
   mergeTurns,
   momentContext,
   pipelineCounts,
@@ -19,7 +17,6 @@ import {
   sessionFlow,
   thoughtSummary,
   toolChip,
-  toolNames,
 } from "@/lib/sessions";
 
 // A turn at 19:<minute>:00, its seq the minute.
@@ -44,15 +41,6 @@ const agent = (
   })),
 });
 
-const range = (lo: number, hi: number, start = false, end = true) => ({ lo, hi, start, end });
-
-const check = (minute: number, outcome = "silent"): SessionCheckRecord => ({
-  at: `2026-10-19T19:${String(minute).padStart(2, "0")}:30Z`,
-  trigger: "edit",
-  moment: "pay/rounding.py",
-  outcome,
-});
-
 const note = (minute: number, verdict?: "used" | "wrong"): SessionNoteLog => ({
   seq: minute,
   number: 100 + minute,
@@ -64,8 +52,6 @@ const note = (minute: number, verdict?: "used" | "wrong"): SessionNoteLog => ({
   handed_at: null,
   feedback: verdict ? { verdict, reason: "" } : null,
 });
-
-const all = { checks: true, tools: true, notesOnly: false };
 
 describe("sessions", () => {
   it("is live only when recently written, otherwise idle", () => {
@@ -105,37 +91,6 @@ describe("sessions", () => {
     // Saves delete the oldest turns: a page that starts late or is empty is the start.
     expect(reachedStart(3, [turn("e", 5)])).toBe(true);
     expect(reachedStart(3, [])).toBe(true);
-  });
-
-  it("merges turns, checks and notes newest first, within the loaded turns", () => {
-    const turns = [turn("ran tests", 5, "tool"), turn("fix rounding", 4)];
-    const at4 = { ...check(4), turn_seq: 4 };
-    const at1 = { ...check(4), turn_seq: 1 };
-    const items = buildTimeline(turns, [at1, at4], [{ ...note(4), turn_seq: 4 }], range(4, 5), all);
-    expect(items.map((i) => i.kind)).toEqual(["turn", "note", "check", "turn"]);
-
-    // Once every older turn is loaded, the check on turn 1 shows too.
-    expect(buildTimeline(turns, [at1], [], range(4, 5, true), all)).toHaveLength(3);
-    // Opened around a hit: a check on a turn newer than the loaded ones waits for them.
-    expect(
-      buildTimeline(turns, [{ ...check(9), turn_seq: 9 }], [], range(4, 5, false, false), all)
-    ).toHaveLength(2);
-    // Records from before turn_seq was kept fall back to their time.
-    expect(buildTimeline(turns, [check(1), check(4)], [note(1)], range(4, 5), all)).toHaveLength(3);
-  });
-
-  it("filters tool turns, checks, or everything but notes", () => {
-    const turns = [turn("ran tests", 5, "tool"), turn("fix rounding", 4)];
-    const kinds = (f: typeof all) =>
-      buildTimeline(turns, [check(4)], [note(4)], range(1, 5, true), f).map((i) => i.kind);
-    expect(kinds({ ...all, tools: false })).toEqual(["note", "check", "turn"]);
-    expect(kinds({ ...all, checks: false })).toEqual(["turn", "note", "turn"]);
-    expect(kinds({ ...all, notesOnly: true })).toEqual(["note"]);
-  });
-
-  it("leaves out a user turn with no words", () => {
-    const turns = [turn("  ", 5), turn("fix rounding", 4)];
-    expect(buildTimeline(turns, [], [], range(4, 5, true), all)).toHaveLength(1);
   });
 
   it("counts each stage of the pipeline from the detail", () => {
@@ -228,69 +183,6 @@ describe("sessions", () => {
       })
     ).toEqual({ nodes: [], links: [] });
   });
-
-  it("places a thought at the first turn after it was handed over", () => {
-    const turns = [turn("c", 6), turn("b", 5), turn("a", 3)];
-    const handed = (n: SessionNoteLog, minute: number) => ({
-      ...n,
-      handed_at: `2026-10-19T19:0${minute}:10Z`,
-    });
-    const rows = deliveryRows(turns, [handed(note(1), 4), handed(note(2), 7), note(3)]);
-    // #101 handed at 19:04:10 goes in with turn 5; #102 is after every turn.
-    expect([...rows]).toEqual([[5, [101]]]);
-  });
-});
-
-describe("check spans", () => {
-  // Rows newest first, one per minute from 19:05 down to 19:01.
-  const rows = [5, 4, 3, 2, 1].map((m) => Date.parse(`2026-10-19T19:0${m}:00Z`));
-  const span = (seen: number, end: number, started?: number): SessionCheckRecord => ({
-    at: `2026-10-19T19:0${end}:30Z`,
-    seen_at: `2026-10-19T19:0${seen}:10Z`,
-    started_at: started === undefined ? null : `2026-10-19T19:0${started}:20Z`,
-    trigger: "edit",
-    moment: `${seen}-${end}`,
-    outcome: "silent",
-  });
-
-  it("runs from the row it was seen at up to the row it ended at", () => {
-    const { spans } = layoutCheckSpans(rows, [span(2, 4, 3)]);
-    expect(spans[0]).toMatchObject({ top: 1, bottom: 3, startRow: 2, column: 0, columns: 1 });
-  });
-
-  it("puts overlapping spans side by side and reuses a freed column", () => {
-    const { spans } = layoutCheckSpans(rows, [span(1, 3), span(2, 4), span(4, 5)]);
-    const byMoment = Object.fromEntries(spans.map((s) => [s.check.moment, s]));
-    expect(byMoment["1-3"]).toMatchObject({ column: 0, columns: 2 });
-    expect(byMoment["2-4"]).toMatchObject({ column: 1, columns: 2 });
-    // 4-5 overlaps 2-4 only: column 0 is free again.
-    expect(byMoment["4-5"].column).toBe(0);
-  });
-
-  it("starts a new group once nothing overlaps", () => {
-    const { spans } = layoutCheckSpans(rows, [span(1, 2), span(4, 5)]);
-    expect(spans.map((s) => s.columns)).toEqual([1, 1]);
-  });
-
-  it("clamps to the loaded rows and falls back to a one-row span without seen_at", () => {
-    const old = { ...span(1, 1), seen_at: "2026-10-19T18:00:00Z" };
-    const legacy = { ...span(3, 3), seen_at: undefined };
-    const { spans } = layoutCheckSpans(rows, [old, legacy]);
-    expect(spans.find((s) => s.check === old)).toMatchObject({ top: 4, bottom: 4 });
-    expect(spans.find((s) => s.check === legacy)).toMatchObject({
-      top: 2,
-      bottom: 2,
-      startRow: null,
-    });
-  });
-
-  it("hides spans past the column cap and counts them", () => {
-    const many = [1, 1, 1, 1, 1].map(() => span(1, 5));
-    const { spans, hidden } = layoutCheckSpans(rows, many, 4);
-    expect(spans).toHaveLength(4);
-    expect(hidden).toBe(1);
-    expect(layoutCheckSpans([], many).spans).toEqual([]);
-  });
 });
 
 describe("the moment", () => {
@@ -332,11 +224,6 @@ describe("tool calls", () => {
     expect(toolChip(bash)).toEqual({ tool: "Bash", target: "npm test" });
     expect(toolChip(odd)).toEqual({ tool: "lookup", target: "not json" });
     expect(toolChip(empty)).toEqual({ tool: "TodoWrite", target: null });
-  });
-
-  it("finds the tool a tool turn answers", () => {
-    const names = toolNames([agent(1, [["call_1", "Bash", {}]]), turn("ok", 2, "tool")]);
-    expect(names.get("call_1")).toBe("Bash");
   });
 });
 
@@ -485,5 +372,35 @@ describe("buildTrace", () => {
     expect((answer.end - answer.start) / 1000).toBe(2);
     expect(first.tokens?.output).toBe(200);
     expect((first.end - first.start) / 1000).toBe(8);
+  });
+});
+
+describe("one check on the workflow", () => {
+  const at = (outcome: string) => ({ trigger: "edit", moment: "pay.py", outcome });
+  it("stops where the check left the workflow, and says how", () => {
+    expect(cycleOf(at("not checked: the turn ended"), undefined)).toEqual({
+      stage: "checked",
+      exit: "notChecked",
+      tone: "muted",
+    });
+    expect(cycleOf(at("error: timeout"), undefined)).toMatchObject({
+      stage: "checked",
+      exit: "failed",
+    });
+    expect(cycleOf(at("silent"), undefined)).toMatchObject({ stage: "spoke", exit: "silent" });
+    expect(cycleOf(at("repeat"), undefined)).toMatchObject({ stage: "sent", exit: "repeat" });
+  });
+  it("follows a sent thought to the agent's answer", () => {
+    const sent = at("note");
+    expect(cycleOf(sent, { feedback: { verdict: "used", reason: "" } })).toEqual({
+      stage: "verdict",
+      exit: null,
+      tone: "good",
+    });
+    expect(cycleOf(sent, { feedback: { verdict: "wrong", reason: "" } })).toMatchObject({
+      exit: "wrong",
+      tone: "bad",
+    });
+    expect(cycleOf(sent, { feedback: null })).toMatchObject({ exit: "noAnswer" });
   });
 });
