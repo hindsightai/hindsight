@@ -133,6 +133,8 @@ export type FlowKey =
   | "messages"
   | "notMoment"
   | "checked"
+  | "looked"
+  | "wrote"
   | "skipped"
   | "notChecked"
   | "silent"
@@ -152,6 +154,8 @@ const TONE: Record<FlowKey, FlowTone> = {
   messages: "flow",
   notMoment: "quiet",
   checked: "flow",
+  looked: "flow",
+  wrote: "flow",
   skipped: "quiet",
   notChecked: "quiet",
   silent: "quiet",
@@ -178,19 +182,22 @@ export function sessionFlow(c: PipelineCounts) {
   const moments = c.checked + c.skippedTotal + c.notChecked;
   // The order is the drawing order (the chart keeps it): within each column the node that
   // carries the flow onward comes first, so no band crosses another.
+  // One column per decision: before the check (checked, not checked, skipped), the check (wrote a
+  // thought, nothing to add, failed), after it (sent, or the same words already sent), and the
+  // agent's answer. ("Held back" is from sessions checked before 2026-12-08, when a second
+  // decision call read the written thought.)
   const edges: Array<[FlowKey, FlowKey, number]> = [
     ["messages", "checked", moments],
     ["messages", "notMoment", c.messages - moments],
-    // A check that found something sends it, unless the same words went out before: reflect itself
-    // stays silent when a note would not be worth it. ("Held back" is from sessions checked before
-    // 2026-12-08, when a second decision call read the written note.)
-    ["checked", "sent", c.sent],
-    ["checked", "silent", c.silent],
-    ["checked", "repeat", c.repeat],
-    ["checked", "dropped", c.dropped],
-    ["checked", "skipped", c.skippedTotal],
-    ["checked", "failed", c.errors],
+    ["checked", "looked", c.checked],
     ["checked", "notChecked", c.notChecked],
+    ["checked", "skipped", c.skippedTotal],
+    ["looked", "wrote", c.sent + c.repeat + c.dropped],
+    ["looked", "silent", c.silent],
+    ["looked", "failed", c.errors],
+    ["wrote", "sent", c.sent],
+    ["wrote", "repeat", c.repeat],
+    ["wrote", "dropped", c.dropped],
     ["sent", "used", c.used],
     ["sent", "notNeeded", c.notNeeded],
     ["sent", "wrong", c.wrong],
@@ -208,17 +215,19 @@ const FLOW_COLUMN: Record<FlowKey, number> = {
   messages: 0,
   checked: 1,
   notMoment: 1,
-  sent: 2,
-  silent: 2,
-  repeat: 2,
-  dropped: 2,
-  skipped: 2,
-  failed: 2,
+  looked: 2,
   notChecked: 2,
-  used: 3,
-  notNeeded: 3,
-  wrong: 3,
-  noAnswer: 3,
+  skipped: 2,
+  wrote: 3,
+  silent: 3,
+  failed: 3,
+  sent: 4,
+  repeat: 4,
+  dropped: 4,
+  used: 5,
+  notNeeded: 5,
+  wrong: 5,
+  noAnswer: 5,
 };
 
 /** How many stages the fullest column holds: the chart's height grows with it. */
@@ -358,19 +367,22 @@ export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment
   };
 }
 
-// The stages one check goes through, in order, with the main path's name for each. A check
-// either takes the main path through a stage or leaves the workflow there by one of its exits.
-export const CYCLE_STAGES = ["seen", "checked", "sent", "verdict"] as const;
+// The stages one check goes through, one per decision, with the main path's name for each: a
+// check either takes the main path through a stage or leaves the workflow there by one of its
+// other outcomes. The agent's answer has no main path: it is one of three.
+export const CYCLE_STAGES = ["seen", "checked", "wrote", "sent", "verdict"] as const;
 export type CycleStage = (typeof CYCLE_STAGES)[number];
 export const STAGE_EXITS: Record<CycleStage, FlowKey[]> = {
   seen: [],
-  checked: ["skipped", "notChecked", "failed"],
-  sent: ["silent", "repeat"],
-  verdict: ["notNeeded", "wrong", "noAnswer"],
+  checked: ["notChecked", "skipped"],
+  wrote: ["silent", "failed"],
+  sent: ["repeat"],
+  verdict: ["used", "notNeeded", "wrong"],
 };
 export type StopTone = "done" | "muted" | "warn" | "bad" | "good";
 
-/** How far one check went: the stage it stopped at, how it left there, and how that reads. */
+/** How far one check went: the stage it stopped at, how it left there (null: it is past the stage
+ *  and waits on the next, the agent's answer), and how that reads. */
 export function cycleOf(
   check: Pick<SessionCheckRecord, "trigger" | "moment" | "outcome">,
   note: Pick<SessionNoteLog, "feedback"> | undefined
@@ -379,51 +391,48 @@ export function cycleOf(
   const stop = (stage: CycleStage, exit: FlowKey | null, tone: StopTone) => ({ stage, exit, tone });
   if (head === "notChecked") return stop("checked", "notChecked", "muted");
   if (head === "skipped") return stop("checked", "skipped", "muted");
-  if (head === "error") return stop("checked", "failed", "bad");
-  if (head === "silent") return stop("sent", "silent", "muted");
+  if (head === "error") return stop("wrote", "failed", "bad");
+  if (head === "silent") return stop("wrote", "silent", "muted");
   if (head === "repeat" || head === "dropped") return stop("sent", head, "warn");
   const verdict = note?.feedback?.verdict;
-  if (verdict === "used") return stop("verdict", null, "good");
+  if (verdict === "used") return stop("verdict", "used", "good");
   if (verdict === "wrong") return stop("verdict", "wrong", "bad");
   if (verdict === "not_needed") return stop("verdict", "notNeeded", "muted");
-  return stop("verdict", "noAnswer", "muted");
+  return stop("sent", null, "done");
 }
 
 /** The whole session on the same workflow one check goes through: how many moments got through
- *  each stage, and how many left it by each way out. */
+ *  each stage, and how many left it by each of its other outcomes. */
 export function workflowTotals(c: PipelineCounts): Array<{
   stage: CycleStage;
   count: number;
   exits: Array<{ key: FlowKey; count: number }>;
 }> {
   const pos = (n: number) => Math.max(0, Number.isFinite(n) ? n : 0);
-  const moments = c.checked + c.skippedTotal + c.notChecked;
   const exit = (key: FlowKey, count: number) => ({ key, count: pos(count) });
   return [
-    { stage: "seen", count: pos(moments), exits: [] },
+    { stage: "seen", count: pos(c.checked + c.skippedTotal + c.notChecked), exits: [] },
     {
       stage: "checked",
-      count: pos(moments - c.skippedTotal - c.notChecked - c.errors),
-      exits: [
-        exit("skipped", c.skippedTotal),
-        exit("notChecked", c.notChecked),
-        exit("failed", c.errors),
-      ],
+      count: pos(c.checked),
+      exits: [exit("notChecked", c.notChecked), exit("skipped", c.skippedTotal)],
+    },
+    {
+      stage: "wrote",
+      count: pos(c.sent + c.repeat + c.dropped),
+      exits: [exit("silent", c.silent), exit("failed", c.errors)],
     },
     {
       stage: "sent",
       count: pos(c.sent),
       // "Held back" only where a session has some, from before 2026-12-08 (see sessionFlow).
-      exits: [
-        exit("silent", c.silent),
-        exit("repeat", c.repeat),
-        ...(c.dropped > 0 ? [exit("dropped", c.dropped)] : []),
-      ],
+      exits: [exit("repeat", c.repeat), ...(c.dropped > 0 ? [exit("dropped", c.dropped)] : [])],
     },
     {
       stage: "verdict",
-      count: pos(c.used),
+      count: pos(c.used + c.notNeeded + c.wrong),
       exits: [
+        exit("used", c.used),
         exit("notNeeded", c.notNeeded),
         exit("wrong", c.wrong),
         exit("noAnswer", c.sent - c.used - c.notNeeded - c.wrong),

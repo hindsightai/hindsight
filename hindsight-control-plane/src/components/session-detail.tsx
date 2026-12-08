@@ -772,6 +772,8 @@ function Pipeline({
     messages: t("flowHint.messages"),
     notMoment: t("flowHint.notMoment"),
     checked: t("flowHint.checked"),
+    looked: t("flowHint.looked"),
+    wrote: t("flowHint.wrote"),
     skipped: t("flowHint.skipped"),
     notChecked: t("flowHint.notChecked"),
     silent: t("flowHint.silent"),
@@ -989,6 +991,8 @@ function FlowLink({
 // Which kept check records a stage of the chart holds.
 const NODE_RECORDS: Partial<Record<FlowKey, (outcome: string) => boolean>> = {
   checked: () => true,
+  looked: (o) => !o.startsWith("skipped") && !o.startsWith("not checked"),
+  wrote: (o) => o === "note" || o === "repeat" || o === "dropped",
   silent: (o) => o === "silent",
   failed: (o) => o === "error",
   skipped: (o) => o.startsWith("skipped"),
@@ -1219,9 +1223,9 @@ function cycleStageName(t: Translate, stage: CycleStage) {
   return stage === "seen"
     ? t("flow.checked")
     : stage === "checked"
-      ? t("cycleChecked")
+      ? t("flow.looked")
       : stage === "verdict"
-        ? t("flow.used")
+        ? t("cycleAnswer")
         : t(`flow.${stage}`);
 }
 
@@ -1252,7 +1256,13 @@ function CycleCard({
           {CYCLE_STAGES.map((stage, i) => {
             const passed = i < reached || (i === reached && end.exit === null);
             const stopped = i === reached && end.exit !== null;
-            const label = stopped ? t(`flow.${end.exit!}`) : cycleStageName(t, stage);
+            // A sent thought the agent has not answered yet waits at the last stage.
+            const waiting = stage === "verdict" && end.stage === "sent" && end.exit === null;
+            const label = stopped
+              ? t(`flow.${end.exit!}`)
+              : waiting
+                ? t("flow.noAnswer")
+                : cycleStageName(t, stage);
             return (
               <li key={stage} className="flex min-w-0 flex-1 items-start">
                 {i > 0 && (
@@ -1284,7 +1294,7 @@ function CycleCard({
                     ) : null}
                     <span className="min-w-0 break-words">{label}</span>
                   </div>
-                  {stopped && (
+                  {stopped && stage !== "verdict" && (
                     <div className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                       {t("cycleStopped")}
                     </div>

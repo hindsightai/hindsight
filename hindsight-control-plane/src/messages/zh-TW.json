@@ -3017,7 +3017,9 @@
       "notNeeded": "不需要",
       "wrong": "錯誤",
       "noAnswer": "尚未回應",
-      "notChecked": "未檢查"
+      "notChecked": "未檢查",
+      "looked": "已與記憶核對",
+      "wrote": "寫了一個想法"
     },
     "flowHint": {
       "messages": "代理用戶端送出的所有內容。",
@@ -3033,7 +3035,9 @@
       "notNeeded": "代理已經做過，或不適用。",
       "wrong": "代理說來源並沒有這麼說，或已過時。",
       "noAnswer": "代理還沒有對此表態。",
-      "notChecked": "檢查前被擱置：新請求先到，或回合已結束。"
+      "notChecked": "檢查前被擱置：新請求先到，或回合已結束。",
+      "looked": "用一次 reflect 呼叫與記憶核對。",
+      "wrote": "reflect 找到了值得告訴代理的內容。"
     },
     "thoughtTitle": "Hindsight 想法 #{number}",
     "openThought": "開啟 Hindsight 想法 #{number}",
@@ -3073,7 +3077,6 @@
     "traceRaw": "原始",
     "cycleTitle": "逐次檢查",
     "cycleHint": "Hindsight 在工作階段追蹤上的檢查：時刻標註了檢查的結果，其他步驟變淡。選一個時刻，查看它的檢查走到了哪一步。",
-    "cycleChecked": "已與記憶核對",
     "cycleStopped": "在此停止",
     "cycleOpenCheck": "開啟檢查",
     "cycleOpenThought": "開啟想法 #{number}",
@@ -3177,6 +3180,7 @@
       "skipped": "Hindsight 跳過了{what}：{reason}。",
       "notChecked": "Hindsight 沒有檢查{what}：{reason}。",
       "error": "檢查{what}失敗。"
-    }
+    },
+    "cycleAnswer": "代理的回應"
   }
 }

@@ -143,16 +143,19 @@ describe("sessions", () => {
     expect(edges(counts)).toEqual([
       "messages>checked=20",
       "messages>notMoment=20",
-      "checked>sent=2",
-      "checked>silent=8",
-      "checked>repeat=1",
-      "checked>dropped=1",
+      "checked>looked=12",
       "checked>skipped=8",
+      "looked>wrote=4",
+      "looked>silent=8",
+      "wrote>sent=2",
+      "wrote>repeat=1",
+      "wrote>dropped=1",
       "sent>used=1",
       "sent>noAnswer=1",
     ]);
-    // Columns: messages | checked, notMoment | sent, silent, repeat, dropped, skipped | used, noAnswer.
-    expect(busiestColumn(sessionFlow(counts).nodes)).toBe(5);
+    // One column per decision: messages | checked, notMoment | looked, skipped | wrote, silent |
+    // sent, repeat, dropped | used, noAnswer.
+    expect(busiestColumn(sessionFlow(counts).nodes)).toBe(3);
     // Moments set aside before a check count as seen, not as checked.
     expect(edges({ ...counts, notChecked: 3 })).toEqual(
       expect.arrayContaining(["messages>checked=23", "checked>notChecked=3"])
@@ -384,24 +387,25 @@ describe("one check on the workflow", () => {
       tone: "muted",
     });
     expect(cycleOf(at("error: timeout"), undefined)).toMatchObject({
-      stage: "checked",
+      stage: "wrote",
       exit: "failed",
     });
-    expect(cycleOf(at("silent"), undefined)).toMatchObject({ stage: "sent", exit: "silent" });
+    expect(cycleOf(at("silent"), undefined)).toMatchObject({ stage: "wrote", exit: "silent" });
     expect(cycleOf(at("repeat"), undefined)).toMatchObject({ stage: "sent", exit: "repeat" });
   });
   it("follows a sent thought to the agent's answer", () => {
     const sent = at("note");
     expect(cycleOf(sent, { feedback: { verdict: "used", reason: "" } })).toEqual({
       stage: "verdict",
-      exit: null,
+      exit: "used",
       tone: "good",
     });
     expect(cycleOf(sent, { feedback: { verdict: "wrong", reason: "" } })).toMatchObject({
       exit: "wrong",
       tone: "bad",
     });
-    expect(cycleOf(sent, { feedback: null })).toMatchObject({ exit: "noAnswer" });
+    // Not answered yet: past "sent", waiting on the agent.
+    expect(cycleOf(sent, { feedback: null })).toEqual({ stage: "sent", exit: null, tone: "done" });
   });
 });
 
@@ -423,22 +427,27 @@ describe("the workflow for the whole session", () => {
       wrong: 2,
     } as Parameters<typeof workflowTotals>[0];
     const totals = workflowTotals(totalsInput);
+    // One stage per decision, each with all its outcomes.
     expect(totals.map((x) => [x.stage, x.count])).toEqual([
       ["seen", 15],
-      ["checked", 9],
+      ["checked", 10],
+      ["wrote", 5],
       ["sent", 3],
-      ["verdict", 1],
+      ["verdict", 4],
     ]);
     expect(totals[1].exits).toEqual([
-      { key: "skipped", count: 3 },
       { key: "notChecked", count: 2 },
+      { key: "skipped", count: 3 },
+    ]);
+    expect(totals[2].exits).toEqual([
+      { key: "silent", count: 4 },
       { key: "failed", count: 1 },
     ]);
-    expect(totals[3].exits.find((x) => x.key === "noAnswer")?.count).toBe(0);
+    expect(totals[4].exits.map((x) => x.key)).toEqual(["used", "notNeeded", "wrong", "noAnswer"]);
+    expect(totals[4].exits.find((x) => x.key === "noAnswer")?.count).toBe(0);
     // Held back is shown only where a session has some: it is from before reflect alone decided.
-    expect(totals[2].exits.map((x) => x.key)).toEqual(["silent", "repeat", "dropped"]);
-    expect(workflowTotals({ ...totalsInput, dropped: 0 })[2].exits.map((x) => x.key)).toEqual([
-      "silent",
+    expect(totals[3].exits.map((x) => x.key)).toEqual(["repeat", "dropped"]);
+    expect(workflowTotals({ ...totalsInput, dropped: 0 })[3].exits.map((x) => x.key)).toEqual([
       "repeat",
     ]);
   });

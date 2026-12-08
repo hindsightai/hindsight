@@ -3017,7 +3017,9 @@
       "notNeeded": "Not needed",
       "wrong": "Wrong",
       "noAnswer": "No answer yet",
-      "notChecked": "Not checked"
+      "notChecked": "Not checked",
+      "looked": "Checked against memory",
+      "wrote": "Wrote a thought"
     },
     "flowHint": {
       "messages": "Everything the agent's client sent.",
@@ -3033,7 +3035,9 @@
       "notNeeded": "The agent already did it, or it does not apply.",
       "wrong": "The agent said its source does not say that, or it is outdated.",
       "noAnswer": "The agent has not said anything about it yet.",
-      "notChecked": "Set aside before a check: a new request came first, or the turn ended."
+      "notChecked": "Set aside before a check: a new request came first, or the turn ended.",
+      "looked": "Checked against memory with one reflect call.",
+      "wrote": "Reflect found something worth telling the agent."
     },
     "thoughtTitle": "Hindsight thought #{number}",
     "openThought": "Open Hindsight thought #{number}",
@@ -3073,7 +3077,6 @@
     "traceRaw": "Raw",
     "cycleTitle": "Check by check",
     "cycleHint": "Hindsight's checks on the session's trace: moments are marked with how their check ended, other steps fade. Pick a moment to see how far its check went.",
-    "cycleChecked": "Checked against memory",
     "cycleStopped": "Stopped here",
     "cycleOpenCheck": "Open the check",
     "cycleOpenThought": "Open thought #{number}",
@@ -3177,6 +3180,7 @@
       "skipped": "Hindsight skipped {what}: {reason}.",
       "notChecked": "Hindsight did not check {what}: {reason}.",
       "error": "The check of {what} failed."
-    }
+    },
+    "cycleAnswer": "The agent's answer"
   }
 }

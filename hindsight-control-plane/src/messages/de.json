@@ -3017,7 +3017,9 @@
       "notNeeded": "Nicht nötig",
       "wrong": "Falsch",
       "noAnswer": "Noch keine Antwort",
-      "notChecked": "Nicht geprüft"
+      "notChecked": "Nicht geprüft",
+      "looked": "Mit dem Gedächtnis geprüft",
+      "wrote": "Gedanke geschrieben"
     },
     "flowHint": {
       "messages": "Alles, was der Client des Agenten gesendet hat.",
@@ -3033,7 +3035,9 @@
       "notNeeded": "Der Agent hatte es schon getan, oder es trifft nicht zu.",
       "wrong": "Der Agent sagte, die Quelle sagt das nicht, oder es ist veraltet.",
       "noAnswer": "Der Agent hat sich noch nicht dazu geäußert.",
-      "notChecked": "Vor einer Prüfung beiseitegelegt: eine neue Anfrage kam zuerst, oder der Zug endete."
+      "notChecked": "Vor einer Prüfung beiseitegelegt: eine neue Anfrage kam zuerst, oder der Zug endete.",
+      "looked": "Mit einem Reflect-Aufruf gegen das Gedächtnis geprüft.",
+      "wrote": "Reflect fand etwas, das der Agent wissen sollte."
     },
     "thoughtTitle": "Hindsight-Gedanke #{number}",
     "openThought": "Hindsight-Gedanke #{number} öffnen",
@@ -3073,7 +3077,6 @@
     "traceRaw": "Roh",
     "cycleTitle": "Prüfung für Prüfung",
     "cycleHint": "Hindsights Prüfungen auf dem Verlauf der Sitzung: Momente sind mit dem Ergebnis ihrer Prüfung markiert, andere Schritte verblassen. Wähle einen Moment, um zu sehen, wie weit seine Prüfung kam.",
-    "cycleChecked": "Mit dem Gedächtnis geprüft",
     "cycleStopped": "Hier gestoppt",
     "cycleOpenCheck": "Prüfung öffnen",
     "cycleOpenThought": "Gedanke #{number} öffnen",
@@ -3177,6 +3180,7 @@
       "skipped": "Hindsight hat {what} übersprungen: {reason}.",
       "notChecked": "Hindsight hat {what} nicht geprüft: {reason}.",
       "error": "Die Prüfung von {what} ist fehlgeschlagen."
-    }
+    },
+    "cycleAnswer": "Antwort des Agenten"
   }
 }

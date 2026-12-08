@@ -3017,7 +3017,9 @@
       "notNeeded": "Desnecessários",
       "wrong": "Errados",
       "noAnswer": "Sem resposta ainda",
-      "notChecked": "Não verificados"
+      "notChecked": "Não verificados",
+      "looked": "Verificado com a memória",
+      "wrote": "Escreveu um pensamento"
     },
     "flowHint": {
       "messages": "Tudo o que o cliente do agente enviou.",
@@ -3033,7 +3035,9 @@
       "notNeeded": "O agente já tinha feito, ou não se aplica.",
       "wrong": "O agente disse que a fonte não diz isso, ou está desatualizado.",
       "noAnswer": "O agente ainda não disse nada sobre isso.",
-      "notChecked": "Posto de lado antes de verificar: chegou primeiro um pedido novo, ou o turno acabou."
+      "notChecked": "Posto de lado antes de verificar: chegou primeiro um pedido novo, ou o turno acabou.",
+      "looked": "Verificado com a memória numa chamada a reflect.",
+      "wrote": "O reflect encontrou algo que vale a pena dizer ao agente."
     },
     "thoughtTitle": "Pensamento do Hindsight #{number}",
     "openThought": "Abrir pensamento do Hindsight #{number}",
@@ -3073,7 +3077,6 @@
     "traceRaw": "Bruto",
     "cycleTitle": "Verificação a verificação",
     "cycleHint": "As verificações do Hindsight no traço da sessão: os momentos são marcados com o resultado da verificação, os outros passos ficam esmaecidos. Escolha um momento para ver até onde foi.",
-    "cycleChecked": "Verificado com a memória",
     "cycleStopped": "Parou aqui",
     "cycleOpenCheck": "Abrir a verificação",
     "cycleOpenThought": "Abrir pensamento #{number}",
@@ -3177,6 +3180,7 @@
       "skipped": "O Hindsight ignorou {what}: {reason}.",
       "notChecked": "O Hindsight não verificou {what}: {reason}.",
       "error": "A verificação de {what} falhou."
-    }
+    },
+    "cycleAnswer": "A resposta do agente"
   }
 }

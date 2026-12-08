@@ -3017,7 +3017,9 @@
       "notNeeded": "不要",
       "wrong": "誤り",
       "noAnswer": "未回答",
-      "notChecked": "未チェック"
+      "notChecked": "未チェック",
+      "looked": "メモリと照合",
+      "wrote": "思考を書いた"
     },
     "flowHint": {
       "messages": "エージェントのクライアントが送ったすべて。",
@@ -3033,7 +3035,9 @@
       "notNeeded": "エージェントはすでに対応済み、または当てはまらない。",
       "wrong": "エージェントは出典にそう書いていない、または古いと言った。",
       "noAnswer": "エージェントはまだ何も言っていない。",
-      "notChecked": "チェック前に保留：新しいリクエストが先に来たか、ターンが終わりました。"
+      "notChecked": "チェック前に保留：新しいリクエストが先に来たか、ターンが終わりました。",
+      "looked": "reflect を 1 回呼んでメモリと照合しました。",
+      "wrote": "reflect がエージェントに伝える価値のあることを見つけました。"
     },
     "thoughtTitle": "Hindsight の考え #{number}",
     "openThought": "Hindsight の考え #{number} を開く",
@@ -3073,7 +3077,6 @@
     "traceRaw": "生データ",
     "cycleTitle": "チェックごと",
     "cycleHint": "セッションのトレース上の Hindsight のチェック：モーメントはチェックの結果で印が付き、他のステップは薄く表示されます。モーメントを選ぶと、チェックがどこまで進んだか分かります。",
-    "cycleChecked": "メモリと照合",
     "cycleStopped": "ここで停止",
     "cycleOpenCheck": "チェックを開く",
     "cycleOpenThought": "思考 #{number} を開く",
@@ -3177,6 +3180,7 @@
       "skipped": "Hindsight は{what}をスキップしました：{reason}。",
       "notChecked": "Hindsight は{what}をチェックしませんでした：{reason}。",
       "error": "{what}のチェックに失敗しました。"
-    }
+    },
+    "cycleAnswer": "エージェントの返答"
   }
 }
