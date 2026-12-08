@@ -5,7 +5,6 @@ import {
   buildTrace,
   busiestColumn,
   checkSummary,
-  dayRange,
   deliveryRows,
   firstRange,
   highlightParts,
@@ -362,13 +361,6 @@ describe("search", () => {
       { text: ") c.*", hit: false },
     ]);
   });
-
-  it("turns the date filter's days into a range that covers the last day", () => {
-    const r = dayRange("2026-12-01", "2026-12-03");
-    expect(r.from).toBe(new Date("2026-12-01T00:00:00").toISOString());
-    expect(r.to).toBe(new Date("2026-12-04T00:00:00").toISOString());
-    expect(dayRange("", "")).toEqual({ from: undefined, to: undefined });
-  });
 });
 
 describe("bank session defaults", () => {
@@ -452,7 +444,7 @@ describe("buildTrace", () => {
       { seq: 5, id: "5", at: at(6), role: "user", content: " " },
       { seq: 6, id: "6", at: at(7), role: "user", content: "thanks" },
     ];
-    const [last, first] = buildTrace(turns);
+    const [first, last] = buildTrace(turns);
     expect(last.prompt?.text).toBe("thanks");
     expect(first.prompt?.text).toBe("list files");
     expect(first.steps.map((s) => s.kind)).toEqual(["tool", "assistant"]);

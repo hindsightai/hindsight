@@ -235,6 +235,8 @@ export interface SessionFlags {
 export interface SessionDetail extends SessionSummary {
   /** The user's latest request. */
   request: string;
+  /** The agent is mid-turn (messages after the last turn end). Missing on older servers. */
+  turn_open?: boolean;
   files: Array<{ path: string; added: number; removed: number }>;
   /** Check outcome -> count (note, silent, dropped, repeat, error, "skipped: host busy", ...). */
   checks: Record<string, number>;
@@ -1481,10 +1483,19 @@ export class ControlPlaneClient {
   /** A bank's sessions, most recently active first; `q` matches the id. */
   async listSessions(
     bankId: string,
-    options: { q?: string; limit?: number; offset?: number } = {}
+    options: {
+      q?: string;
+      limit?: number;
+      offset?: number;
+      /** Keep the sessions last active in this window (ISO-8601). */
+      start_date?: string;
+      end_date?: string;
+    } = {}
   ) {
     const params = new URLSearchParams();
     if (options.q) params.append("q", options.q);
+    if (options.start_date) params.append("start_date", options.start_date);
+    if (options.end_date) params.append("end_date", options.end_date);
     if (options.limit) params.append("limit", options.limit.toString());
     if (options.offset) params.append("offset", options.offset.toString());
     const query = params.toString();

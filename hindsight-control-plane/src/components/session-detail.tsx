@@ -72,7 +72,7 @@ import { useRouter } from "next/navigation";
 import { bankRoute } from "@/lib/bank-url";
 import { cn } from "@/lib/utils";
 import { HitRow, SessionStatusDot, sessionHarness } from "./sessions-view";
-import { SessionTrace, TraceFooter } from "./session-trace";
+import { SessionTrace } from "./session-trace";
 import { Input } from "@/components/ui/input";
 
 // The detail is one GET (summary, notes, the latest checks); turns are read by seq, and a
@@ -293,6 +293,11 @@ export function SessionDetail({
     load();
   }, [load]);
 
+  // The agent is in a turn now: one left open by a client that stopped (crashed) is not running.
+  const running =
+    !!session?.turn_open &&
+    !!session.last_event_at &&
+    now - Date.parse(session.last_event_at) < FOLLOW_WINDOW_MS;
   // Re-read only while the tab is visible and the session can still change.
   const follow =
     !!session &&
@@ -586,33 +591,14 @@ export function SessionDetail({
             <SessionTrace
               turns={turns}
               focusSeq={focus}
+              canLoadOlder={canLoadOlder}
+              canLoadNewer={!range.end}
+              loading={loadingMore}
+              onLoad={loadMore}
+              request={session.request}
+              running={running}
               t={t}
               locale={locale}
-              header={
-                !range.end && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => loadMore("newer")}
-                    disabled={!!loadingMore}
-                  >
-                    {loadingMore === "newer" && <Spinner size="sm" />}
-                    {t("loadNewer")}
-                  </Button>
-                )
-              }
-              footer={
-                <TraceFooter
-                  shown={turns.length}
-                  total={session.turn_count}
-                  canLoadOlder={canLoadOlder}
-                  loading={loadingMore === "older"}
-                  dropped={dropped}
-                  onLoadOlder={() => loadMore("older")}
-                  sentinelRef={sentinelRef}
-                  t={t}
-                />
-              }
             />
           )}
         </div>
@@ -640,17 +626,7 @@ export function SessionDetail({
                 document.getElementById("session-timeline")?.scrollIntoView({ behavior: "smooth" })
               }
             />
-            <div className="grid items-start gap-4 lg:grid-cols-3">
-              <Section title={t("request")}>
-                {session.request ? (
-                  <p className="line-clamp-6 whitespace-pre-wrap break-words text-sm">
-                    {session.request}
-                  </p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t("noRequest")}</p>
-                )}
-              </Section>
-
+            <div className="grid items-start gap-4 lg:grid-cols-2">
               <Section title={t("files")}>
                 {session.files.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{t("noChanges")}</p>

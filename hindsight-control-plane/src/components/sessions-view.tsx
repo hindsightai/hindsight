@@ -2,7 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { MessagesSquare, Search, CheckCheck } from "lucide-react";
+import { MessagesSquare, Search, CheckCheck, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   client,
   type SessionSearchHit,
@@ -10,7 +11,13 @@ import {
   type SessionSummary,
 } from "@/lib/api";
 import { useBank } from "@/lib/bank-context";
-import { dayRange, highlightParts, isActive, relativeTime } from "@/lib/sessions";
+import { highlightParts, isActive, relativeTime } from "@/lib/sessions";
+import {
+  type DateRangeBounds,
+  type DateRangePreset,
+  resolveCustomRange,
+  resolveDateRangePreset,
+} from "@/lib/date-range-preset";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -45,13 +52,30 @@ const ANY = "any";
 
 interface SearchState {
   query: string;
-  fromDay: string;
-  toDay: string;
+  /** The time window, as on the documents list: a preset, or `custom` with its two ends. */
+  range: DateRangePreset;
+  customFrom: string;
+  customTo: string;
   role: "user" | "assistant" | typeof ANY;
   session: string;
 }
 
-const NO_SEARCH: SearchState = { query: "", fromDay: "", toDay: "", role: ANY, session: ANY };
+const NO_SEARCH: SearchState = {
+  query: "",
+  range: "all",
+  customFrom: "",
+  customTo: "",
+  role: ANY,
+  session: ANY,
+};
+
+/** The window's bounds to send: the list keeps the sessions last active in it, the search the
+ *  turns said in it. */
+function windowOf(search: SearchState): DateRangeBounds {
+  return search.range === "custom"
+    ? resolveCustomRange(search.customFrom, search.customTo).bounds
+    : resolveDateRangePreset(search.range);
+}
 // ponytail: the last search lives in the module, so "All sessions" after opening a hit comes
 // back to the same results; a reload clears it. Move it to the URL if links to a search matter.
 let lastSearch: SearchState = NO_SEARCH;
@@ -153,6 +177,11 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
     return () => window.clearTimeout(id);
   }, [search]);
   const setFilter = (patch: Partial<SearchState>) => setSearch((s) => ({ ...s, ...patch }));
+  const tDocs = useTranslations("documentsView");
+  const filtered =
+    search.query !== "" || search.range !== "all" || search.role !== ANY || search.session !== ANY;
+  // A narrower window can leave the list's page past its end: start it over.
+  useEffect(() => setPage(1), [debounced.range, debounced.customFrom, debounced.customTo]);
 
   const load = useCallback(async () => {
     if (!currentBank) return;
@@ -161,6 +190,7 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
       const res = await client.listSessions(currentBank, {
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,
+        ...windowOf(debounced),
       });
       if (req !== requestRef.current) return;
       setItems(res.items);
@@ -175,7 +205,7 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
         setNow(Date.now());
       }
     }
-  }, [currentBank, page]);
+  }, [currentBank, page, debounced]);
 
   // Refresh in place (rows keyed by id, no spinner) so the table never flickers,
   // and only while the tab is visible and no search is shown over it.
@@ -198,73 +228,126 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
     <div>
       <p className="mb-4 text-sm text-muted-foreground max-w-2xl">{t("description")}</p>
 
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-96">
+      {/* The documents list's filter bar: search, time window (the list keeps sessions last active
+          in it, the search the turns said in it), and while searching who said it and where. */}
+      <div className="mb-3 flex flex-wrap items-start gap-3">
+        <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search.query}
             onChange={(e) => setFilter({ query: e.target.value })}
             placeholder={t("searchPlaceholder")}
             aria-label={t("searchPlaceholder")}
-            className="pl-8"
+            className="h-9 pl-8 pr-8"
           />
+          {search.query && (
+            <button
+              type="button"
+              onClick={() => setFilter({ query: "" })}
+              aria-label={tDocs("clearSearch")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
-        {loaded && !search.query && (
-          <span className="text-xs text-muted-foreground">
-            {t("sessionCount", { count: total })}
-          </span>
+        <Select
+          value={search.range}
+          onValueChange={(v) =>
+            setFilter(
+              v === "custom"
+                ? { range: "custom" }
+                : { range: v as DateRangePreset, customFrom: "", customTo: "" }
+            )
+          }
+        >
+          <SelectTrigger className="h-9 w-[150px]" aria-label={tDocs("dateRangeAriaLabel")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem value="all">{tDocs("dateRangeAll")}</SelectItem>
+            <SelectItem value="1h">{tDocs("dateRangeLastHour")}</SelectItem>
+            <SelectItem value="1d">{tDocs("dateRangeLast24Hours")}</SelectItem>
+            <SelectItem value="7d">{tDocs("dateRangeLast7Days")}</SelectItem>
+            <SelectItem value="30d">{tDocs("dateRangeLast30Days")}</SelectItem>
+            <SelectItem value="custom">{tDocs("dateRangeCustom")}</SelectItem>
+          </SelectContent>
+        </Select>
+        {search.range === "custom" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="sessions-range-from" className="text-xs text-muted-foreground">
+              {tDocs("dateRangeFrom")}
+            </label>
+            <Input
+              id="sessions-range-from"
+              type="datetime-local"
+              value={search.customFrom}
+              onChange={(e) => setFilter({ customFrom: e.target.value })}
+              className="h-9 w-[220px]"
+            />
+            <label htmlFor="sessions-range-to" className="text-xs text-muted-foreground">
+              {tDocs("dateRangeTo")}
+            </label>
+            <Input
+              id="sessions-range-to"
+              type="datetime-local"
+              value={search.customTo}
+              onChange={(e) => setFilter({ customTo: e.target.value })}
+              className="h-9 w-[220px]"
+            />
+            {resolveCustomRange(search.customFrom, search.customTo).reversed && (
+              <span className="text-xs text-destructive">{tDocs("dateRangeReversed")}</span>
+            )}
+          </div>
+        )}
+        {search.query && (
+          <>
+            <Select
+              value={search.role}
+              onValueChange={(v) => setFilter({ role: v as SearchState["role"] })}
+            >
+              <SelectTrigger className="h-9 w-[140px]" aria-label={t("filterRole")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value={ANY}>{t("roleAny")}</SelectItem>
+                <SelectItem value="user">{t("roleUser")}</SelectItem>
+                <SelectItem value="assistant">{t("roleAgent")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={search.session} onValueChange={(v) => setFilter({ session: v })}>
+              <SelectTrigger className="h-9 w-[200px] max-w-full" aria-label={t("filterSession")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value={ANY}>{t("sessionAny")}</SelectItem>
+                {/* The sessions on the list's page, plus the chosen one if it scrolled off it. */}
+                {[...new Set([...items.map((x) => x.session_id), search.session])]
+                  .filter((id) => id !== ANY)
+                  .map((id) => (
+                    <SelectItem key={id} value={id}>
+                      <span className="font-mono">{id}</span>
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+        {filtered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSearch(NO_SEARCH)}
+            className="h-9 shrink-0 gap-1 text-xs"
+          >
+            <X className="h-3.5 w-3.5" />
+            {tDocs("clearFilters")}
+          </Button>
         )}
       </div>
-
-      {search.query && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-          <label className="flex items-center gap-1.5 text-muted-foreground">
-            {t("filterFrom")}
-            <Input
-              type="date"
-              value={search.fromDay}
-              onChange={(e) => setFilter({ fromDay: e.target.value })}
-              className="h-8 w-auto"
-            />
-          </label>
-          <label className="flex items-center gap-1.5 text-muted-foreground">
-            {t("filterTo")}
-            <Input
-              type="date"
-              value={search.toDay}
-              onChange={(e) => setFilter({ toDay: e.target.value })}
-              className="h-8 w-auto"
-            />
-          </label>
-          <Select
-            value={search.role}
-            onValueChange={(v) => setFilter({ role: v as SearchState["role"] })}
-          >
-            <SelectTrigger className="h-8 w-auto" aria-label={t("filterRole")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>{t("roleAny")}</SelectItem>
-              <SelectItem value="user">{t("roleUser")}</SelectItem>
-              <SelectItem value="assistant">{t("roleAgent")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={search.session} onValueChange={(v) => setFilter({ session: v })}>
-            <SelectTrigger className="h-8 w-auto max-w-full" aria-label={t("filterSession")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>{t("sessionAny")}</SelectItem>
-              {/* The sessions on the list's page, plus the chosen one if it scrolled off it. */}
-              {[...new Set([...items.map((s) => s.session_id), search.session])]
-                .filter((id) => id !== ANY)
-                .map((id) => (
-                  <SelectItem key={id} value={id}>
-                    <span className="font-mono">{id}</span>
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+      {loaded && !searching && (
+        <div className="mb-4 text-sm text-muted-foreground">
+          {t("sessionCount", { count: total })}
         </div>
       )}
 
@@ -393,7 +476,7 @@ function SearchResults({
   useEffect(() => {
     if (!currentBank) return;
     let live = true;
-    const { from, to } = dayRange(search.fromDay, search.toDay);
+    const { start_date: from, end_date: to } = windowOf(search);
     Promise.all([
       client.searchSessions(currentBank, search.query, {
         from,
@@ -510,7 +593,11 @@ export function HitRow({
         </span>
         {!inSession && <span className="min-w-0 truncate font-mono">{hit.session_id}</span>}
         <span>#{hit.seq}</span>
-        <span title={new Date(hit.at).toLocaleString(locale)}>{relativeTime(hit.at, locale)}</span>
+        {/* When it was said, and how long ago: a hit is read for when as much as for what. */}
+        <span className="font-mono">
+          {new Date(hit.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}
+        </span>
+        <span>{relativeTime(hit.at, locale)}</span>
       </div>
       <p className="mt-1 break-words text-sm">
         {highlightParts(hit.snippet, query).map((part, i) =>

@@ -465,21 +465,6 @@ export function highlightParts(snippet: string, query: string) {
     .filter((p) => p.text !== "");
 }
 
-/**
- * A date filter's days (`YYYY-MM-DD`, the page's own time zone) as the search's `from`/`to`:
- * from the start of the first day up to the end of the last.
- */
-export function dayRange(fromDay: string, toDay: string) {
-  const start = (day: string) => new Date(`${day}T00:00:00`);
-  let to: string | undefined;
-  if (toDay) {
-    const end = start(toDay);
-    end.setDate(end.getDate() + 1);
-    to = end.toISOString();
-  }
-  return { from: fromDay ? start(fromDay).toISOString() : undefined, to };
-}
-
 type MomentKind = "task" | "plan" | "command" | "edit" | "failure" | "other";
 const MOMENT_KINDS = new Set(["task", "plan", "command", "edit", "failure"]);
 
@@ -567,8 +552,8 @@ export interface TraceGroup {
 }
 
 /**
- * The trace: the loaded turns as conversational turns (a user message and what followed it, oldest
- * step first), newest turn first. A tool call is one step with its output (matched by call id), so
+ * The trace: the loaded turns as conversational turns (a user message and what followed it), oldest
+ * first throughout, as a conversation reads. A tool call is one step with its output (matched by call id), so
  * its duration is from the call to the output. A user turn with no words is left out, as on the
  * timeline; an output whose call is not loaded is a step of its own.
  */
@@ -642,5 +627,5 @@ export function buildTrace(turns: SessionTurn[]): TraceGroup[] {
       });
     }
   }
-  return groups.reverse();
+  return groups;
 }
