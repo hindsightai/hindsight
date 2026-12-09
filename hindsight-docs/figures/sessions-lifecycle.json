@@ -425,14 +425,14 @@
               }
             ]
           },
-          "say": "With watch on, some moments are worth a look: a new request, a plan, a command that changes things, an edit, a failure.",
+          "say": "With watch on, some moments are worth a look: a new request, or a batch of the agent's work.",
           "ms": 3000
         },
         {
           "edges": [
             {
               "edge": "q-check",
-              "data": "session_check"
+              "data": "session_sync"
             },
             {
               "edge": "send",
@@ -549,7 +549,7 @@
         {
           "edges": {
             "edge": "q-save",
-            "data": "session_save"
+            "data": "session_sync"
           },
           "light": [
             "save"
@@ -582,7 +582,7 @@
         {
           "edges": {
             "edge": "q-idle",
-            "data": "session_save, postponed"
+            "data": "session_sync, parked until idle"
           },
           "show": {
             "idle": [

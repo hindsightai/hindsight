@@ -5413,10 +5413,8 @@ class MemoryEngine(MemoryEngineInterface):
                     await run_ingest_task(self, task_dict)
                 elif task_type == "webhook_delivery":
                     await self._handle_webhook_delivery(task_dict)
-                elif task_type == "session_check":
-                    await self.sessions.run_check(task_dict)
-                elif task_type == "session_save":
-                    await self.sessions.run_save(task_dict)
+                elif task_type == "session_sync":
+                    await self.sessions.run_sync(task_dict)
                 else:
                     logger.error(f"Unknown task type: {task_type}")
                     # Don't retry unknown task types

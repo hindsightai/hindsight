@@ -17,7 +17,7 @@ following along.
   3. The reply comes back right away: the notes the agent has not acknowledged yet, and whether a check is still running. The agent never waits.
   4. Anyone can read the session: its counts, the request and files the checks read, and every note with the agent's verdict. The control plane's Sessions view shows it.
 - **Watch check**
-  1. With watch on, some moments are worth a look: a new request, a plan, a command that changes things, an edit, a failure.
+  1. With watch on, some moments are worth a look: a new request, or a batch of the agent's work.
   2. The append queues a check and returns at once. The check waits until the session is quiet (1 s, or 3 s at most), so a plan and the command after it are one check.
   3. A check is one reflect over observations, with search queries and permission to abstain. A decision model settles most moments with no LLM call.
   4. Memory holds a decision this edit goes against.
