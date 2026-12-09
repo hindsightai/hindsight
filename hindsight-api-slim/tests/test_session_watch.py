@@ -248,6 +248,23 @@ def test_the_file_a_request_points_to_becomes_part_of_the_request():
     assert s.request_file == ""
 
 
+def test_every_file_the_request_names_is_kept_first_read_first():
+    s = W.WatchState()
+    W.read_step(s, W.Step(kind="ask", text="Do DEEP PASS 3: follow /jobs/a/JOB.md and add to /runs/7/summary.md."))
+    W.read_step(s, W.Step(kind="tool", id="1", tool="Read", input={"file_path": "/jobs/a/JOB.md"}))
+    W.read_step(s, W.Step(kind="result", id="1", text="Never a date-only bump."))
+    W.read_step(s, W.Step(kind="tool", id="2", tool="Read", input={"file_path": "/runs/7/summary.md"}))
+    W.read_step(s, W.Step(kind="result", id="2", text="Pass 2 done. " * 600))
+    # The longer summary no longer pushes the job's rules out.
+    assert s.request_file.startswith("/jobs/a/JOB.md:\nNever a date-only bump.")
+    assert W.REQUEST_FILE_SEP + "/runs/7/summary.md:\nPass 2 done." in s.request_file
+    # A longer read of a kept file replaces it where it is.
+    W.read_step(s, W.Step(kind="tool", id="3", tool="Read", input={"file_path": "/jobs/a/JOB.md"}))
+    W.read_step(s, W.Step(kind="result", id="3", text="Never a date-only bump. Link 3+ support pages."))
+    assert s.request_file.startswith("/jobs/a/JOB.md:\nNever a date-only bump. Link 3+ support pages.")
+    assert s.request_file.count("/runs/7/summary.md:") == 1
+
+
 def test_a_follow_up_keeps_the_earlier_requests_for_conflict_checks():
     """'ok continue' alone hid what the session was for: a conflict check sees the earlier requests too."""
     s = W.WatchState()

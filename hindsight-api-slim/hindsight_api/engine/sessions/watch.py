@@ -54,6 +54,13 @@ SENT_MEMORIES_KEPT = 300
 # what that file makes an exception to, because the check saw only "Read JOB.md and do what it says".
 REQUEST_FILE = re.compile(r"[\w./~-]+\.(?:md|txt|ya?ml|json|toml)\b")
 REQUEST_FILE_CAP = 8000
+# Every file the request names is kept, each its longest read, the first read first, up to this much in
+# all. Until 2026-12-09 only the longest read was: a job's request named JOB.md and the run's
+# summary.md, the summary was longer, and the checks, never shown JOB.md, recited its checklist back to
+# the agent (25 of 49 answers in an hour were "already had it: I followed JOB.md").
+REQUEST_FILES_CAP = 24000
+# Between two files in ``request_file`` (and in the check's context).
+REQUEST_FILE_SEP = "\n\n(next file my request points to)\n"
 # A tool result as the watcher reads it: the client sends up to 8000 chars. At 3000 a job's 8.5 KB
 # JOB.md came through cut at line 21, its linking rule (line 59) missing, and a note then contradicted
 # that rule; a failure's tail, where the error is, was cut off the same way. Never stored in the state.
@@ -243,6 +250,22 @@ def _file_the_request_names(goal: str, inp: dict[str, Any]) -> str:
     return ""
 
 
+def _add_request_file(files: str, path: str, text: str) -> str:
+    """``files`` with ``path`` read as ``text``: a longer read of a kept file replaces it in place, a new
+    file goes last while it fits. A refused or short read never replaces one."""
+    blocks = [b for b in files.split(REQUEST_FILE_SEP) if b] if files else []
+    read = f"{path}:\n{text}"
+    for i, block in enumerate(blocks):
+        if block.startswith(f"{path}:\n"):
+            if len(read) > len(block):
+                blocks[i] = read
+            break
+    else:
+        if sum(len(b) for b in blocks) + len(read) <= REQUEST_FILES_CAP:
+            blocks.append(read)
+    return REQUEST_FILE_SEP.join(blocks)
+
+
 def _is_own_note(state: WatchState, text: str) -> bool:
     return bool(OWN_NOTE_MARK.search(text)) or any(s[:80] in text for s in state.sent if len(s) >= 40)
 
@@ -323,9 +346,8 @@ def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list
         named = _file_the_request_names(state.goal, inp)
         # The longest read wins and a failed one never counts: in beta the first try was a `cat` the
         # harness refused for approval, and its refusal was kept as the job's file over the real Read.
-        read = f"{named}:\n{step.text[:REQUEST_FILE_CAP]}"
-        if named and not step.error and len(read) > len(state.request_file):
-            state.request_file = read
+        if named and not step.error:
+            state.request_file = _add_request_file(state.request_file, named, step.text[:REQUEST_FILE_CAP])
         if _is_own_note(state, step.text):
             _remember(state, "the agent was given the watcher's note")
             return []
