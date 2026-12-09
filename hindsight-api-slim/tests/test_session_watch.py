@@ -144,7 +144,7 @@ def test_the_situation_speaks_as_the_agent_and_lists_what_it_was_told():
         files=[W.FileChange(path="pay.py", added=3, removed=1)],
     )
     text = W.situation("Fix it", m, ["keep 7"])
-    assert text.startswith("MY REQUEST:\nFix it")
+    assert text.startswith("MY LATEST STEP:\nagent called Bash") and "\n\nMY REQUEST:\nFix it" in text
     assert 'WHAT I DID SINCE THE LAST CHECK:\nagent called Bash: {"command": "rm -rf build"}' in text
     assert "FILES I CHANGED SO FAR: pay.py (+3 -1)" in text  # which files, never their code
     assert text.endswith("ALREADY TOLD ME:\nkeep 7")
@@ -309,3 +309,10 @@ def test_a_note_that_says_nothing_is_wrong_is_not_sent():
     ):
         assert W.says_no_problem(text), text
     assert not W.says_no_problem("Keep `version` unchanged: versions are bumped only by scripts/release.sh.")
+
+
+def test_the_latest_step_comes_first_in_a_work_check():
+    m = W.Moment(trigger="work", text="agent called Bash: {}\nagent said: the dev key isn't on this machine", recent=[])
+    ctx = W.situation("run the evals on dev Gemma", m, [])
+    assert ctx.startswith("MY LATEST STEP:\nagent said: the dev key isn't on this machine")
+    assert not W.situation("run the evals", W.Moment(trigger="task", text="run the evals", recent=[]), []).startswith("MY LATEST")

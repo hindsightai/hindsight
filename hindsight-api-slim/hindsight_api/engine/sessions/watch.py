@@ -96,10 +96,12 @@ FILES_KEPT = 200
 # chose, work that already exists, an attempt that failed), not rules about the code it touched.
 QUESTION = (
     "Here is what I'm working on and what I just did or said. What do you know from memory that could help "
-    "me right now: a fact, a name, where something lives, how we did it before, what was tried and how it "
-    "went, a rule we follow? Only what I can't already see in my request or my work. Tell me in at most 60 "
-    "words, plainly, as a teammate would, copying exact values verbatim. If memory holds nothing related "
-    "to what I'm doing, reply with nothing. I am the agent doing this work: speak to me as 'you'."
+    "my latest step: a fact, a name, where something lives, how we did it before, what was tried and how it "
+    "went, a rule we follow? Search for what my latest step needs (something I am missing, unsure about, "
+    "about to try or got stuck on), not for my request in general. Never tell me what I just did, said or "
+    "asked, nor what my request already says: only what I can't see. Tell me in at most 60 words, plainly, "
+    "as a teammate would, copying exact values verbatim. If memory holds nothing that helps this step, "
+    "reply with nothing. I am the agent doing this work: speak to me as 'you'."
 )
 
 # How a delivered note reads when the agent's transcript carries it back.
@@ -357,6 +359,11 @@ def situation(
 ) -> str:
     """The moment as reflect's context: what the question is about, in the agent's own voice."""
     parts = [f"MY REQUEST:\n{goal[:3000]}"]
+    if m.trigger != "task" and m.text.strip():
+        # First, so reflect searches for what the step needs: with the request first it searched the
+        # request's words, and an agent that wrote "the dev Gemma key isn't on this machine" got Gemma
+        # prices, not where the key is (replay of real moments, 2026-12-09).
+        parts.insert(0, "MY LATEST STEP:\n" + m.text.strip().splitlines()[-1])
     if m.trigger != "task":
         # Not for a heads-up: it is about the new request alone.
         if earlier_goals:
