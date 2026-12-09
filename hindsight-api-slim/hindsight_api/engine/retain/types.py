@@ -198,6 +198,11 @@ class RetainContent:
     #: streaming and delta paths; trimmed to ``retain_chunk_context_tokens`` at prompt time.
     context_before: str = ""
     context_after: str = ""
+    #: Where this item sits in its document when it is one chunk already cut from a longer
+    #: one, so extraction labels it "Chunk: 3/5" rather than "1/1" (#7305). None for an item
+    #: that is a whole document: extraction then numbers the chunks it cuts itself.
+    document_chunk_index: int | None = None
+    document_chunk_count: int | None = None
 
     def __post_init__(self) -> None:
         # Drop null-valued metadata keys (issue #3209): the retain API accepts

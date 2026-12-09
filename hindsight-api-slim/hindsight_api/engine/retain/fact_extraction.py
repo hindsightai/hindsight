@@ -2052,6 +2052,24 @@ def _chunk_neighbours(limit: int, chunks: list[str], before: str, after: str) ->
     ]
 
 
+@dataclass(frozen=True)
+class _ChunkLabel:
+    index: int
+    total: int
+
+
+def _chunk_labels(count: int, document_index: int | None, document_count: int | None) -> list[_ChunkLabel]:
+    """Each chunk's place in its document, as the prompt's "Chunk: i/n" line shows it.
+
+    A text that is one chunk already cut from a longer document (``document_index`` set) is
+    labelled with that place, not as a whole document (#7305). Should it be cut again here,
+    its pieces share the label: the extra cut does not move it within the document.
+    """
+    if document_index is None or document_count is None:
+        return [_ChunkLabel(i, count) for i in range(count)]
+    return [_ChunkLabel(document_index, document_count)] * count
+
+
 def _build_user_message(
     chunk: str,
     chunk_index: int,
@@ -2940,6 +2958,8 @@ async def extract_facts_from_text(
     extraction_prompt: ExtractionPrompt | None = None,
     context_before: str = "",
     context_after: str = "",
+    document_chunk_index: int | None = None,
+    document_chunk_count: int | None = None,
 ) -> tuple[list[Fact], list[tuple[str, int]], TokenUsage]:
     """
     Extract semantic facts from conversational or narrative text using LLM.
@@ -3009,6 +3029,7 @@ async def extract_facts_from_text(
     # A chunk's neighbours are the text's own chunks; at the ends, what the caller says
     # surrounds this text (the streaming path hands each chunk in alone, with its neighbours).
     neighbours = _chunk_neighbours(config.retain_chunk_context_tokens, chunks, context_before, context_after)
+    labels = _chunk_labels(len(chunks), document_chunk_index, document_chunk_count)
 
     # Transient LLM failures (timeouts, rate limits) are already retried inside
     # the provider's inner loop.  Content-quality retries (malformed facts) are
@@ -3018,8 +3039,8 @@ async def extract_facts_from_text(
     tasks = [
         _extract_facts_with_auto_split(
             chunk=chunk,
-            chunk_index=i,
-            total_chunks=len(chunks),
+            chunk_index=labels[i].index,
+            total_chunks=labels[i].total,
             event_date=event_date,
             context=context,
             llm_config=llm_config,
@@ -3282,6 +3303,7 @@ async def extract_facts_from_contents_batch_api(
         neighbours = _chunk_neighbours(
             config.retain_chunk_context_tokens, chunks, item.context_before, item.context_after
         )
+        labels = _chunk_labels(len(chunks), item.document_chunk_index, item.document_chunk_count)
         for chunk_index_in_content, chunk in enumerate(chunks):
             all_chunks_info.append((chunk, content_index, chunk_index_in_content, item.event_date, item.context))
 
@@ -3291,8 +3313,8 @@ async def extract_facts_from_contents_batch_api(
             # Build user message using helper function
             user_message = _build_user_message(
                 chunk,
-                chunk_index_in_content,
-                len(chunks),
+                labels[chunk_index_in_content].index,
+                labels[chunk_index_in_content].total,
                 item.event_date,
                 item.context,
                 item.metadata or None,
@@ -3875,6 +3897,8 @@ async def extract_facts_from_contents(
             extraction_prompt=extraction_prompt,
             context_before=item.context_before,
             context_after=item.context_after,
+            document_chunk_index=item.document_chunk_index,
+            document_chunk_count=item.document_chunk_count,
         )
         fact_extraction_tasks.append(task)
 
