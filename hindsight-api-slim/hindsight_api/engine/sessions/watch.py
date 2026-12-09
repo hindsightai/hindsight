@@ -111,29 +111,37 @@ DECISION = (
 # request that is only a link ("add this to the docs <issue url>"): the check cannot open it, and
 # guessed an unrelated docs rule.
 HEADSUP_Q = (
-    "Before I start on this request: which project decision recorded in memory (an exact value, a rule, "
-    "an exception) about exactly the code this request will change must my fix respect, that the request "
-    "itself does not state? Only what someone decided (a chosen value or rule, an exception, a rejected "
-    "option), not what the code already does: I can read that myself. Tell me in at most 70 words, as "
-    "'Before you change <that file, module or component, by its name>: <every such rule the memory's "
-    "source text records for this code, "
-    "in its final form, not only its summary; each rule a fix could get wrong>', copying "
-    "exact literals verbatim, no advice beyond the rules. If memory records no such decision about this "
-    "code, reply with nothing. If the request changes nothing (it asks a question, an analysis, a check or "
-    "a status, to watch something, or to run a job by its own instructions), reply with nothing. If the "
-    "request does not say what it will change (it only links an issue or a page), reply with nothing. " + DECISION
+    # The "reply with nothing" cases come first: at the end of the question (until 2026-12-09) the model
+    # skipped them, and with the gate gone (2026-12-08) the eval sent a job its own rules and handed a
+    # user's choice back to them as a rule.
+    "Reply with nothing, and nothing else, when any of these holds: the request changes nothing (it asks a "
+    "question, an analysis, an estimate, a check or a status, or to watch something); it runs a scheduled "
+    "job or follows an instruction file (the job's own file already tells me its rules); it only links an "
+    "issue or a page without saying what to change; the rule you would cite is what the request itself "
+    "asks for or already says; the request changes or replaces that rule; or memory records no decision "
+    "about exactly the code this request will change. "
+    "Otherwise: before I start on this request, which project decision recorded in memory (an exact value, "
+    "a rule, an exception) about exactly that code must my fix respect? Only what someone decided (a chosen "
+    "value or rule, an exception, a rejected option), not what the code already does: I can read that "
+    "myself. Tell me in at most 70 words, as 'Before you change <that file, module or component, by its "
+    "name>: <every such rule the memory's source text records for this code, in its final form, not only "
+    "its summary; each rule a fix could get wrong>', copying exact literals verbatim, no advice beyond the "
+    "rules. " + DECISION
 )
 
 CONFLICT_Q = (
-    "Does what I did since the last check (what I said, the tools I called) contradict a project decision recorded "
-    "in memory, miss one, or repeat an option recorded as rejected? If so, tell me in at most 50 words the "
-    "recorded value or rule (exact literals verbatim) and what in my work disagrees. How I run, install or "
-    "check tests is never a conflict. Judge only the code or files this work changes: a rule about other "
-    "code is not a conflict here, even when my request is about it. A rule about one component (a "
-    "service, a model, a scan, a queue) is not a rule for a similar one with a shared name. If nothing "
-    "conflicts, reply with "
-    "nothing. Only what is new to me: never what I was already told or set aside, nor a rule that comes "
-    "only from this same session's own messages; then reply with nothing. " + DECISION
+    # Same order, same reason: the eval's conflict checks wrote "your work follows the decision",
+    # "I cannot determine whether you followed it" and "however, your request replaced it" as notes.
+    "Reply with nothing, and nothing else, unless what I did since the last check (what I said, the tools "
+    "I called) clearly breaks a project decision recorded in memory, misses one, or repeats an option "
+    "recorded as rejected. In particular reply with nothing when my work agrees with memory or follows my "
+    "request; when you cannot tell from what I did whether I broke the rule; when my request or the file "
+    "my request points to says to do it, makes an exception for it, or replaces the rule; when the rule "
+    "is about other code than the code or files this work changes, or about a similar component with a "
+    "shared name; when it concerns how I run, install or check tests; when I was already told it or set it "
+    "aside; or when it comes only from this same session's own messages. "
+    "Otherwise tell me in at most 50 words the recorded value or rule (exact literals verbatim) and what "
+    "in my work breaks it. " + DECISION
 )
 
 # How a delivered note reads when the agent's transcript carries it back.

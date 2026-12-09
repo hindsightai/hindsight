@@ -16,6 +16,7 @@ import pytest
 from hindsight_api.engine.response_models import LLMCallTrace, MemoryFact, ReflectResult, TokenUsage
 from hindsight_api.engine.sessions.models import SessionAppendRequest, SessionMessage, SessionOptions, SessionState
 from hindsight_api.engine.sessions.turns import TurnSearch
+from hindsight_api.engine.sessions.watch import HEADSUP_Q
 
 
 def _bank() -> str:
@@ -439,7 +440,7 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
         request_context=request_context,
     )
     # The check ran during the append (synchronous backend); the note comes back on the next append.
-    assert calls and calls[0]["abstain"] is True and calls[0]["query"].startswith("Before I start")
+    assert calls and calls[0]["abstain"] is True and calls[0]["query"] == HEADSUP_Q
     assert calls[0]["abstain_at"] == 0.5  # a heads-up abstains sooner than a conflict check
     assert calls[0]["fact_types"] == ["observation"] and calls[0]["exclude_mental_models"] is True
     detail = await s.get(bank, "s1", request_context=request_context)
