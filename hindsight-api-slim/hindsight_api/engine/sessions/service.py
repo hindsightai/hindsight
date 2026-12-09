@@ -1120,7 +1120,7 @@ class SessionService:
         source: SourcePick | None = None
         repeat: RepeatReason | None = None
         if text and not error:
-            if W.says_no_problem(text):
+            if W.says_no_problem(text) or W.retells_instructions(text):
                 text = ""
             elif repeat := (
                 W.is_repeat(state, text, memory_ids, aside, [n.text for n in recent_notes])

@@ -329,6 +329,21 @@ def test_a_note_that_says_nothing_is_wrong_is_not_sent():
     assert not W.says_no_problem("Keep `version` unchanged: versions are bumped only by scripts/release.sh.")
 
 
+def test_a_note_that_only_retells_the_agents_instructions_is_not_sent():
+    # Seen live (2026-12-09): a headless job told its own JOB.md back, rule by rule.
+    assert W.retells_instructions(
+        "The disk you are checking is `/System/Volumes/Data`, as specified in `JOB.md` rule 6."
+    )
+    assert W.retells_instructions(
+        "As a precedent, JOB.md rule 64 says to use `ls -t ~/dev` to find the 8 newest folders."
+    )
+    # Citing it against the step is a finding, and goes out.
+    assert not W.retells_instructions(
+        "Your recent edits are only date bumps, which fails the FULL CHECKLIST (JOB.md line 38)."
+    )
+    assert not W.retells_instructions("Keep `version` unchanged: versions are bumped only by scripts/release.sh.")
+
+
 def test_the_latest_step_comes_first_in_a_work_check():
     m = W.Moment(trigger="work", text="agent called Bash: {}\nagent said: the dev key isn't on this machine", recent=[])
     ctx = W.situation("run the evals on dev Gemma", m, [])

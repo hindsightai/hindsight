@@ -505,6 +505,20 @@ def says_no_problem(text: str) -> bool:
     return bool(_NO_PROBLEM.search(text))
 
 
+# The files an agent already has in front of it: its job's or its repo's instructions. A note that only
+# retells one ("`JOB.md` rule 6 names the disk") tells the agent its own instructions back, even with
+# the request file in the context and the question saying not to: of 59 such notes judged on
+# 2026-12-09, none helped (22 already known, 35 not needed, 2 wrong). Citing one against the step is
+# different ("your edits are only date bumps, which fails JOB.md line 38"): 2 of those 18 were used,
+# so a note that names a conflict still goes out.
+_INSTRUCTION_FILE = re.compile(r"\b(?:JOB|CLAUDE|AGENTS|SKILL)\.md\b", re.I)
+_CONFLICT = re.compile(r"\b(?:violat\w*|break\w*|fails?|but|instead|mandates|contradict\w*|against)\b", re.I)
+
+
+def retells_instructions(text: str) -> bool:
+    return bool(_INSTRUCTION_FILE.search(text)) and not _CONFLICT.search(text)
+
+
 RepeatReason = Literal["same_words", "same_memories", "set_aside", "recent"]
 
 _STOP = frozenset(
