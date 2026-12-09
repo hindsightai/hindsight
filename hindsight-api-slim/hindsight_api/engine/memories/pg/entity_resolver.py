@@ -20,6 +20,7 @@ from functools import lru_cache
 from typing import Any, Final, cast
 
 from ...db_utils import acquire_with_retry, use_or_acquire
+from ...retain.entity_labels import EntityLabelsConfig
 from ...retain.entity_labels import (
     build_labels_lookup as _build_labels_lookup_from_config,
 )
@@ -861,8 +862,8 @@ class EntityResolver:
         # Label texts never go further: they resolve by exact match only (#3187).
         label_set = self._label_texts(entity_texts, taxonomy_lookup, labels_cfg)
 
-        exact_rows: list = []
-        probed_rows: list = []
+        exact_rows: list[Any] = []
+        probed_rows: list[Any] = []
 
         # One hold for the candidate probes; the grouping and scoring below run without it.
         async with use_or_acquire(self.pool, conn) as read_conn:
@@ -934,15 +935,17 @@ class EntityResolver:
         )
 
     @staticmethod
-    def _usable_exact_rows(rows: list, label_set: set[str]) -> list:
+    def _usable_exact_rows(rows: list[Any], label_set: set[str]) -> list[Any]:
         """Keep the exact-name rows each text may resolve to.
 
         A label text takes whatever row has its name. A regular text never takes a label
         row, the same rule the fuzzy probes apply in SQL. For a regular text the kept row
         is final: an identical name scores 1.0, which no other candidate can exceed, so the
         similarity probe and the co-occurrence read could not change the pick (#7244).
-        Only case is ignored — "service-1" does not match "service 1" here; that pair
-        still goes through the probe and scoring.
+        Before, only label texts took this lookup (#3187) and every regular name was probed,
+        paying for up to ``max_candidates`` look-alikes and all their co-occurrence edges just
+        to reach a pick the name already decided. Only case is ignored — "service-1" does
+        not match "service 1" here; that pair still goes through the probe and scoring.
         """
         return [row for row in rows if row["query_text"] in label_set or row["entity_kind"] != "label"]
 
@@ -952,16 +955,15 @@ class EntityResolver:
         bank_id: str,
         entities_data: list[dict],
         unit_event_date: datetime | None,
-        exact_rows: list,
-        probed_rows: list,
+        exact_rows: list[Any],
+        probed_rows: list[Any],
         taxonomy_lookup: set[str] | None,
-        labels_cfg,
+        labels_cfg: EntityLabelsConfig | None,
     ) -> list[ResolvedEntity]:
         """Score the candidates of both lookups, reading co-occurrence only where it can matter."""
-        rows = [*exact_rows, *probed_rows]
         # Group candidates by query_text
         all_candidates: dict[str, list] = {e["text"]: [] for e in entities_data}
-        for row in rows:
+        for row in [*exact_rows, *probed_rows]:
             query_text = row["query_text"]
             all_candidates[query_text].append(
                 (row["id"], row["canonical_name"], row["metadata"], row["last_seen"], row["mention_count"])
@@ -981,10 +983,16 @@ class EntityResolver:
                 if e["text"] not in exact_texts
                 for n in e.get("nearby_entities", [])
             }
-            candidate_id_list = list(
-                {row["id"] for row in probed_rows}
-                | {row["id"] for row in exact_rows if row["canonical_name"].lower() in nearby_of_undecided}
-            )
+            # Rows whose full neighbourhood is fetched below, so _build_cooccurrence_index sees
+            # exactly the ids it may count degrees for.
+            fetched = {
+                row["id"]: row["canonical_name"].lower()
+                for row in [
+                    *probed_rows,
+                    *(row for row in exact_rows if row["canonical_name"].lower() in nearby_of_undecided),
+                ]
+            }
+            candidate_id_list = list(fetched)
             async with use_or_acquire(self.pool, conn) as read_conn:
                 cooc_rows = await read_conn.fetch(
                     f"""
@@ -995,13 +1003,7 @@ class EntityResolver:
                     """,
                     candidate_id_list,
                 )
-            # Build name lookup for co-occurrence mapping
-            id_to_name = {
-                row["id"]: row["canonical_name"].lower()
-                for cands in all_candidates.values()
-                for row in [{"id": c[0], "canonical_name": c[1]} for c in cands]
-            }
-            cooccurrences = _build_cooccurrence_index(cooc_rows, id_to_name)
+            cooccurrences = _build_cooccurrence_index(cooc_rows, fetched)
             cooccurrence_map = cooccurrences.by_entity
             cooccurrence_degrees = cooccurrences.degree_by_name
 
@@ -1051,8 +1053,8 @@ class EntityResolver:
             # returns 0-100; threshold 70 is kept loose (see the docstring).
             # Bounded batches mirror the PG trigram path so very wide retain
             # batches don't time out a single JOIN on large banks.
-            exact_rows: list = []
-            probed_rows: list = []
+            exact_rows: list[Any] = []
+            probed_rows: list[Any] = []
             async with use_or_acquire(self.pool, conn) as read_conn:
                 # Exact names first, as on PG: a hit is final (see _usable_exact_rows).
                 for entity_text_batch in self._chunked(entity_texts, self.entity_resolution_batch_size):
