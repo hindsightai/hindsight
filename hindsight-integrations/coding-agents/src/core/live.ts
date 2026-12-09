@@ -69,7 +69,7 @@ export const LIVE_DECLARATION =
   "Ask one question: did you do " +
   "anything differently because of it (fix, add, avoid or undo something)? If yes:\n" +
   `${NOTE_CREDIT} <what you did differently>\n` +
-  "If no, but it is right and bears on your work (you already knew it or were already doing it):\n" +
+  "If no, but it is right and bears on your work (you already knew it, were already doing it, or it guides what you do next):\n" +
   `${NOTE_DISMISS} <what it said>; already had it: <how you had it>\n` +
   "If no, because it does not apply to your work or only repeats what you just did or said:\n" +
   `${NOTE_DISMISS} <what it said>; no change: <why>\n` +

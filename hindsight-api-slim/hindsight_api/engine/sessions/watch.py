@@ -97,13 +97,18 @@ FILES_KEPT = 200
 # conflict question spoke 0 times, while this one spoke 10 times (7 judged helpful). Over 421 live
 # thoughts, the 32 the agent used were mostly what it could not see in the code (a port, a name we
 # chose, work that already exists, an attempt that failed), not rules about the code it touched.
+# Every thought says where it comes from (2026-12-09): "remember the launch script beats… use the
+# tagline" reached an agent making a different video as an order for its own work, and was dismissed
+# as not needed; "the Dec 1 launch video used these beats" is a precedent the agent can weigh.
 QUESTION = (
     "Here is what I'm working on and what I just did or said. What do you know from memory that could help "
     "my latest step: a fact, a name, where something lives, how we did it before, what was tried and how it "
     "went, a rule we follow? Search for what my latest step needs (something I am missing, unsure about, "
     "about to try or got stuck on), not for my request in general. Never tell me what I just did, said or "
-    "asked, nor what my request already says: only what I can't see. Tell me in at most 60 words, plainly, "
-    "as a teammate would, copying exact values verbatim. If memory holds nothing that helps this step, "
+    "asked, nor what my request already says: only what I can't see. Always say where it comes from: when, "
+    "in which work or for what, and who decided it if memory says. How something else was done is a "
+    "precedent for my work, not an instruction for it: say so. Tell me in at most 80 words, plainly, as a "
+    "teammate would, copying exact values and quotes verbatim. If memory holds nothing that helps this step, "
     "reply with nothing. I am the agent doing this work: speak to me as 'you'."
 )
 
