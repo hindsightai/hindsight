@@ -328,6 +328,29 @@ def native_call_reply(response_format: Any, tool_calls: Any) -> str | None:
     return json.dumps({"call": {"name": name, "arguments": arguments}}, ensure_ascii=False)
 
 
+def with_schema_on_turn(messages: list[dict[str, Any]], schema_msg: str) -> list[dict[str, Any]] | None:
+    """A tool turn's messages with its prompt-injected schema at the end, or None for any other call.
+
+    For a provider that takes the reply schema in the prompt. A tool turn's schema changes with
+    the turn (a forced search, a free turn, the closing ``done``), and a prompt cache serves only
+    the prefix up to the first changed byte: written into the system message, the schema made
+    every turn pay again for the whole conversation behind it (#6422). At the end of the turn's
+    request it sits where the next turn's prompt differs anyway. A single-shot call keeps it in
+    front (None): its schema is the same on every call, so it rides the cached prefix there.
+    """
+    from ..llm_trace import current_schema_tool_turn
+
+    last = messages[-1] if messages else None
+    if (
+        current_schema_tool_turn() is None
+        or last is None
+        or last.get("role") != "user"
+        or not isinstance(last.get("content"), str)
+    ):
+        return None
+    return [*messages[:-1], {**last, "content": last["content"] + schema_msg}]
+
+
 def _declarations(tools: list[dict[str, Any]]) -> str:
     functions = [{k: v for k, v in _function(t).items() if k in ("name", "description", "parameters")} for t in tools]
     return "## Functions\n\nYou act by calling these functions:\n\n" + json.dumps(
