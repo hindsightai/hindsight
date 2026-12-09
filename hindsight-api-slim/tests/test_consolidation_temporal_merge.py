@@ -192,6 +192,12 @@ async def test_dedup_create_fold_widens_bounds_of_the_twin(memory: MemoryEngine,
     await memory.delete_bank(bank_id, request_context=request_context)
 
 
+async def _observation_texts(memory: MemoryEngine, request_context, bank_id: str) -> dict[str, str]:
+    """Observation id -> text, through the engine's read API (what the stats tests assert on)."""
+    listed = await memory.list_memory_units(bank_id, fact_type="observation", request_context=request_context)
+    return {str(item["id"]): item["text"] for item in listed["items"]}
+
+
 @pytest.mark.asyncio
 @pytest.mark.memory_backend_incompatible
 async def test_dedup_create_fold_is_reported_as_a_merge(memory: MemoryEngine, request_context, observations_enabled):
@@ -216,7 +222,7 @@ async def test_dedup_create_fold_is_reported_as_a_merge(memory: MemoryEngine, re
     ):
         result = await run_consolidation_job(memory_engine=memory, bank_id=bank_id, request_context=request_context)
 
-    assert len(await _observations(memory, bank_id)) == 1, "the CREATE should have folded into the twin"
+    assert len(await _observation_texts(memory, request_context, bank_id)) == 1, "the CREATE should have folded"
     assert (result["observations_merged"], result["observations_created"]) == (1, 0), result
 
     await memory.delete_bank(bank_id, request_context=request_context)
@@ -240,7 +246,7 @@ async def test_dedup_update_fold_is_reported_as_a_merge(memory: MemoryEngine, re
         await _execute_create_action(
             pool=await memory._get_backend(), memory_engine=memory, bank_id=bank_id, source_memory_ids=[fact], text=text
         )
-    ids = {r["text"]: r["id"] for r in await _observations(memory, bank_id)}
+    ids = {text: oid for oid, text in (await _observation_texts(memory, request_context, bank_id)).items()}
     twin_id, updated_id = ids[twin_text], ids[old_text]
     new_fact = await _retain_fact(
         memory, request_context, observations_enabled, bank_id, "Carla trains at dawn for marathons.", "dawn"
@@ -270,7 +276,7 @@ async def test_dedup_update_fold_is_reported_as_a_merge(memory: MemoryEngine, re
     ):
         result = await run_consolidation_job(memory_engine=memory, bank_id=bank_id, request_context=request_context)
 
-    assert [r["id"] for r in await _observations(memory, bank_id)] == [twin_id], "the updated row folds away"
+    assert list(await _observation_texts(memory, request_context, bank_id)) == [twin_id], "the updated row folds away"
     assert (result["observations_updated"], result["observations_merged"]) == (1, 1), result
 
     await memory.delete_bank(bank_id, request_context=request_context)
