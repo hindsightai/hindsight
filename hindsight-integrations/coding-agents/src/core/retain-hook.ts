@@ -36,12 +36,15 @@ import {
 } from "./session-cache";
 import { SESSION_HARNESSES } from "./session-events";
 import { sessionsUnsupported, type SyncResult } from "./session-sync";
-import { notesKey, sessionStateDir, syncHarnessSession } from "./live-entry";
+import { notesKey, sessionStateDir, startSync, syncHarnessSession } from "./live-entry";
 import { notesForUser } from "./live";
 import { readClaudeTranscript } from "./transcript";
 import { appendJournalTurn, journalPath, readJournalTranscript } from "./turn-journal";
 import { stripInjectedMemory } from "./transcript-util";
 import { recordUsage, type UsageCursorStore } from "./usage";
+
+/** How long a Stop whose sync failed keeps retrying it in the background. */
+const STOP_RETRY_MS = 15 * 60_000;
 
 /** Headroom left before the host's kill: the response still has to come back after the last wait. */
 const HOST_DEADLINE_MARGIN_MS = 2000;
@@ -417,6 +420,18 @@ export async function runRetainHook(
     } catch (e) {
       failed = true;
       diag(spec.harness, "session_sync_failed", { error: describeError(e) });
+      // Nothing after a Stop sends this turn again: hand it to a background sync that retries while
+      // the server comes back. The messages are safe to resend (they carry their ids).
+      startSync(spec.harness, {
+        session_id: sessionId,
+        transcript_path: transcriptPath,
+        cwd,
+        ...(lastAssistantMessage
+          ? { reply: spec.readLastMessage?.(lastAssistantMessage) ?? lastAssistantMessage }
+          : {}),
+        turn_end: true,
+        retry_until: Date.now() + STOP_RETRY_MS,
+      });
     }
     // A headless run (`claude -p`: a scheduled job) has no next prompt to hand a note over to: in
     // beta the checks of a job's last steps finished after it exited, and their notes, real catches

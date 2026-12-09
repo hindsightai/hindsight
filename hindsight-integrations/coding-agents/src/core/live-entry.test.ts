@@ -76,3 +76,19 @@ describe("every live harness is wired to its session", () => {
     }
   });
 });
+
+describe("retrying", () => {
+  it("tries again until it works, and gives up once the deadline is past", async () => {
+    let calls = 0;
+    const flaky = async () => {
+      if (++calls < 3) throw new Error("down");
+      return "ok";
+    };
+    const { retrying } = await import("./live-entry");
+    expect(await retrying(flaky, Date.now() + 1_000, 1)).toBe("ok");
+    expect(calls).toBe(3);
+    await expect(retrying(async () => Promise.reject(new Error("down")), 0, 1)).rejects.toThrow(
+      "down"
+    );
+  });
+});

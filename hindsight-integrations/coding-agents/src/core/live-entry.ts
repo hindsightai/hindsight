@@ -47,7 +47,14 @@ interface LiveEvent {
   prompt?: string;
   /** The turn's final reply, when the Stop hook started this sync. */
   reply?: string;
+  /** The turn ended (a Stop hook's sync handed over to the background). */
+  turn_end?: boolean;
+  /** Retry a failed sync until this time (ms since epoch): a Stop whose sync failed hands it over. */
+  retry_until?: number;
 }
+
+/** How long a failed sync waits before it tries again, while it may retry. */
+const RETRY_EVERY_MS = 15_000;
 
 /** Start a sync without waiting for it: the sync outlives the hook. The prompt hook starts one
  *  too, so the heads-up check starts while the agent reads its first files, not at its first tool
@@ -117,13 +124,36 @@ export async function syncHarnessSession(
   return r.unsupported ? null : r;
 }
 
+/** Run `fn`, trying again every `everyMs` while it fails and another try still starts before `until`. */
+export async function retrying<T>(
+  fn: () => Promise<T>,
+  until: number,
+  everyMs = RETRY_EVERY_MS
+): Promise<T> {
+  for (;;) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (Date.now() + everyMs > until) throw e;
+      await new Promise((r) => setTimeout(r, everyMs));
+    }
+  }
+}
+
 /** The background half: send what the session did, and leave its notes for the next tool call. */
 async function backgroundSync(harness: string, ev: LiveEvent): Promise<void> {
   if (!ev.session_id) return;
   const resolved = liveConfig(harness, ev.cwd ?? process.cwd());
   if (!resolved) return;
   await ensureDaemon(resolved.cfg, harness, { waitMs: DAEMON_WAIT_RETAIN_MS });
-  const synced = await syncHarnessSession(harness, ev, resolved);
+  // A Stop hook whose sync failed (the server restarting) hands it here with a deadline: the turn's
+  // last reply carries the agent's verdicts on its thoughts, and with no next prompt in the session it
+  // was never sent (live, 2026-12-09: a server restart under load took four minutes and a session
+  // that ended in it lost its two "Thanks" lines).
+  const synced = await retrying(
+    () => syncHarnessSession(harness, ev, resolved, ev.turn_end === true),
+    ev.retry_until ?? 0
+  );
   if (!synced) return;
   for (const note of synced.notes) stashPendingContext(notesKey(harness), ev.session_id, note);
   if (synced.notes.length) diag(harness, "live_notes", { count: synced.notes.length });

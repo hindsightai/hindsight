@@ -15,7 +15,7 @@ import {
 } from "./retain-hook";
 import { HOOK_HARNESSES } from "../harness/hook-lifecycle";
 import { NOTE_LEAD } from "./live";
-import { notesKey } from "./live-entry";
+import { notesKey, startSync } from "./live-entry";
 import { takePendingContext } from "./session-cache";
 import { fingerprintTurns, memoryCursorStore, type RetainCursorStore } from "./retain-cursor";
 import { readClaudeTranscript } from "./transcript";
@@ -56,7 +56,7 @@ vi.mock("./config", async (importOriginal) => {
 let syncAnswer: () => Promise<unknown> = async () => null;
 vi.mock("./live-entry", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./live-entry")>();
-  return { ...actual, syncHarnessSession: vi.fn(() => syncAnswer()) };
+  return { ...actual, syncHarnessSession: vi.fn(() => syncAnswer()), startSync: vi.fn() };
 });
 
 let root: string;
@@ -1383,12 +1383,19 @@ describe("runRetainHook with the live session on a session", () => {
     expect(written).toEqual([]);
   });
 
-  it("never writes back itself when the session sync failed: the session saves the turn later", async () => {
+  it("never writes back itself when the session sync failed: a background sync retries the turn", async () => {
     syncAnswer = async () => Promise.reject(new Error("down"));
+    vi.mocked(startSync).mockClear();
     const { retain, makeClient } = stubClient();
+    const before = Date.now();
     await runRetainHook(spec, makeClient);
     expect(retain).not.toHaveBeenCalled();
     expect(written).toEqual([]);
+    // The turn's end (and its reply, with the agent's verdicts) goes to a retry with a deadline:
+    // nothing after a Stop would send it again.
+    const [, ev] = vi.mocked(startSync).mock.calls[0];
+    expect(ev).toMatchObject({ session_id: `sess-live-${basename(root)}`, turn_end: true });
+    expect(ev.retry_until).toBeGreaterThan(before);
   });
 
   it("streams to the session without the live session too: the session saves, no note is handed over", async () => {
