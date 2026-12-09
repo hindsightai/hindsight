@@ -44,7 +44,7 @@ from ..tracing import get_span_recorder
 from .aiohttp_session import LoopLocalSession, UpstreamHTTPError, per_phase_timeout, raise_for_status
 from .bank_attribution import reranker_bank_attribution_headers
 from .decision_rerank_interface import MAX_QUERY_TOKENS, DecisionRerank, EvidenceImage
-from .remote_retry import RetryPolicy, acall_with_retry
+from .remote_retry import RetryPolicy, acall_with_retry, is_transient_remote_error
 from .token_encoding import count_tokens, truncate_to_tokens
 
 logger = logging.getLogger(__name__)
@@ -160,6 +160,15 @@ def overflowed_window(exc: BaseException) -> bool:
 
 class DecisionRefusedError(Exception):
     """The provider refused to answer a question (OpenAI's ``refusal`` answer)."""
+
+
+class DecisionModelUnavailableError(Exception):
+    """The endpoint kept failing, so requests are not sent to it for a while.
+
+    Not transient, so the retry loop gives up at once and the caller falls back right away
+    (consolidation triage to the LLM, recall to its reranker) instead of every request
+    waiting out its own retries against an endpoint that is down (#7251).
+    """
 
 
 class _CloudflareEnvelope(BaseModel):
@@ -339,6 +348,10 @@ class DecisionModel:
         # since it is the model that refuses a request past its window.
         self.tokenizer = tokenizer
         self.retry_policy = retry_policy or RetryPolicy()
+        # Endpoint-down guard, shared by every request of this client (one per operation, cached
+        # for the process): once a request has failed through all its retries, nothing is sent
+        # for DOWN_COOLDOWN_SECONDS (see _ask_guarded).
+        self._down_until = 0.0
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -402,12 +415,22 @@ class DecisionModel:
         """
         try:
             return await acall_with_retry(
-                lambda: self._ask_traced(state, questions, scope, assets, headers),
+                lambda: self._ask_guarded(state, questions, scope, assets, headers),
                 policy=self.retry_policy,
                 budget=self.retry_policy.new_budget(),
                 provider=f"decision_model:{self.provider}",
             )
         except Exception as e:
+            # A whole retry chain failed on a transient error: the endpoint is down, not blipping
+            # (a 429 burst or one dropped connection is ridden out by the retries above). A client
+            # without retries of its own (the deprecated typesafe reranker, retried by its caller)
+            # has seen one failed attempt, which says nothing about the endpoint.
+            if self.retry_policy.max_retries > 0 and is_transient_remote_error(e):
+                self._down_until = time.monotonic() + self.DOWN_COOLDOWN_SECONDS
+                logger.warning(
+                    f"Decision model: request failed after its retries, not asking {self.base_url} "
+                    f"for {self.DOWN_COOLDOWN_SECONDS:.0f}s: {str(e)[:200]}"
+                )
             if not overflowed_window(e) or len(questions) < 2:
                 raise
         items = list(questions.items())
@@ -424,6 +447,30 @@ class DecisionModel:
                 output_tokens=first.usage.output_tokens + second.usage.output_tokens,
             ),
         )
+
+    # Same idea and length as MultiCrossEncoder.MEMBER_COOLDOWN_SECONDS (cross_encoder.py):
+    # an outage costs one request's retries per cooldown, not every request's.
+    # ponytail: fixed cooldown, make it a setting if operators ask to tune it
+    DOWN_COOLDOWN_SECONDS = 30.0
+
+    async def _ask_guarded(
+        self,
+        state: str | dict[str, Any],
+        questions: dict[str, DecisionQuestion],
+        scope: str,
+        assets: dict[str, DecisionAsset] | None,
+        headers: Mapping[str, str] | None,
+    ) -> DecisionResponse:
+        """One attempt, refused at once while the endpoint is marked down.
+
+        Checked on every attempt, so requests already retrying stop too once one of them
+        marks the endpoint down.
+        """
+        if time.monotonic() < self._down_until:
+            raise DecisionModelUnavailableError(
+                f"decision model {self.provider} at {self.base_url} is down, not asked until the cooldown ends"
+            )
+        return await self._ask_traced(state, questions, scope, assets, headers)
 
     async def ask_all(
         self,
