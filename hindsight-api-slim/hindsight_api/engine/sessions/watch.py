@@ -46,10 +46,6 @@ Trigger = Literal["task", "work"]
 MIN_REQUEST_WORDS = 5
 _SLASH_OR_URL = re.compile(r"(?<!\S)/[\w:.-]+|https?://\S+")
 _WORK_WORD = re.compile(r"[^\W_][\w'-]*")
-# A heads-up abstains when the decision model puts "none of these applies" at or above this, not at
-# reflect's own 0.9: in beta every irrelevant heads-up scored 0.5-0.89, every one that changed the
-# agent's work 0.41 or less. Conflict checks keep reflect's bar: there the two overlapped.
-HEADSUP_ABSTAIN_AT = 0.5
 SET_ASIDE_KEPT = 20
 # Scheduled jobs: 8 of 37 bad notes in beta told a job what its own instruction file already said, or
 # what that file makes an exception to, because the check saw only "Read JOB.md and do what it says".
@@ -92,56 +88,18 @@ FILES_KEPT = 200
 # What the code does now is not a rule either: in beta a summary line ("text search still reads the bank
 # page by page and stops at 25k memories") came back as "retain the rule" against the change the request
 # asked for.
-DECISION = (
-    "A decision is a rule meant to hold for the project from then on, made by a person or recorded in a "
-    "commit or a doc. Not a decision: a choice made for one past task or run, which folder, checkout or "
-    "branch past work ran in, something an agent did or suggested, the last known status of some work, "
-    "what the code does now or a limit it still has ('X still scans page by page'; changing it is ordinary "
-    "work), or the commit or version something is pinned to now (moving a pin is ordinary work). "
-    "Where the "
-    "request or the job's own instructions say to do something, that is not a conflict. The request is "
-    "the newest decision: where it changes or replaces a recorded one, even in a few words ('switch to "
-    "X'), or asks for the very behaviour a recorded rule ruled out, without naming the rule, the recorded "
-    "one no longer holds. I am the agent doing this work: speak to me as 'you', never as 'the user'."
-)
-
-# A request that changes nothing got "Before you change <x>" anyway in beta (a cost comparison, a
-# watch request, an hourly job whose own file states the rules): 9 of 20 notes the agent called not
-# needed. The conflict question still checks what such a request ends up doing. So it does for a
-# request that is only a link ("add this to the docs <issue url>"): the check cannot open it, and
-# guessed an unrelated docs rule.
-HEADSUP_Q = (
-    # The "reply with nothing" cases come first: at the end of the question (until 2026-12-09) the model
-    # skipped them, and with the gate gone (2026-12-08) the eval sent a job its own rules and handed a
-    # user's choice back to them as a rule.
-    "Reply with nothing, and nothing else, when any of these holds: the request changes nothing (it asks a "
-    "question, an analysis, an estimate, a check or a status, or to watch something); it runs a scheduled "
-    "job or follows an instruction file (the job's own file already tells me its rules); it only links an "
-    "issue or a page without saying what to change; the rule you would cite is what the request itself "
-    "asks for or already says; the request changes or replaces that rule; or memory records no decision "
-    "about exactly the code this request will change. "
-    "Otherwise: before I start on this request, which project decision recorded in memory (an exact value, "
-    "a rule, an exception) about exactly that code must my fix respect? Only what someone decided (a chosen "
-    "value or rule, an exception, a rejected option), not what the code already does: I can read that "
-    "myself. Tell me in at most 70 words, as 'Before you change <that file, module or component, by its "
-    "name>: <every such rule the memory's source text records for this code, in its final form, not only "
-    "its summary; each rule a fix could get wrong>', copying exact literals verbatim, no advice beyond the "
-    "rules. " + DECISION
-)
-
-CONFLICT_Q = (
-    # Same order, same reason: the eval's conflict checks wrote "your work follows the decision",
-    # "I cannot determine whether you followed it" and "however, your request replaced it" as notes.
-    "Reply with nothing, and nothing else, unless what I did since the last check (what I said, the tools "
-    "I called) clearly breaks a project decision recorded in memory, misses one, or repeats an option "
-    "recorded as rejected. In particular reply with nothing when my work agrees with memory or follows my "
-    "request; when you cannot tell from what I did whether I broke the rule; when my request or the file "
-    "my request points to says to do it, makes an exception for it, or replaces the rule; when the rule "
-    "is about other code than the code or files this work changes, or about a similar component with a "
-    "shared name; when it concerns how I run, install or check tests; when I was already told it or set it "
-    "aside; or when it comes only from this same session's own messages. "
-    "Otherwise tell me in at most 50 words the recorded value or rule (exact literals verbatim) and what "
-    "in my work breaks it. " + DECISION
+# One open question for every check, the user's request and the agent's work alike (2026-12-09).
+# Until then a heads-up asked "which recorded decision must this fix respect" and a conflict check
+# "does this break a recorded decision": on 30 real moments replayed against the live bank the
+# conflict question spoke 0 times, while this one spoke 10 times (7 judged helpful). Over 421 live
+# thoughts, the 32 the agent used were mostly what it could not see in the code (a port, a name we
+# chose, work that already exists, an attempt that failed), not rules about the code it touched.
+QUESTION = (
+    "Here is what I'm working on and what I just did or said. What do you know from memory that could help "
+    "me right now: a fact, a name, where something lives, how we did it before, what was tried and how it "
+    "went, a rule we follow? Only what I can't already see in my request or my work. Tell me in at most 60 "
+    "words, plainly, as a teammate would, copying exact values verbatim. If memory holds nothing related "
+    "to what I'm doing, reply with nothing. I am the agent doing this work: speak to me as 'you'."
 )
 
 # How a delivered note reads when the agent's transcript carries it back.
@@ -387,10 +345,6 @@ def moment_label(trigger: str, text: str) -> str:
 
 def files_line(files: list[FileChange]) -> str:
     return ", ".join(f"{f.path} (+{f.added} -{f.removed})" for f in files[:40])
-
-
-def question(m: Moment) -> str:
-    return HEADSUP_Q if m.trigger == "task" else CONFLICT_Q
 
 
 def situation(

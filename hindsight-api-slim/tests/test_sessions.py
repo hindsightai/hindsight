@@ -16,7 +16,7 @@ import pytest
 from hindsight_api.engine.response_models import LLMCallTrace, MemoryFact, ReflectResult, TokenUsage
 from hindsight_api.engine.sessions.models import SessionAppendRequest, SessionMessage, SessionOptions, SessionState
 from hindsight_api.engine.sessions.turns import TurnSearch
-from hindsight_api.engine.sessions.watch import HEADSUP_Q
+from hindsight_api.engine.sessions.watch import QUESTION
 
 
 def _bank() -> str:
@@ -440,8 +440,8 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
         request_context=request_context,
     )
     # The check ran during the append (synchronous backend); the note comes back on the next append.
-    assert calls and calls[0]["abstain"] is True and calls[0]["query"] == HEADSUP_Q
-    assert calls[0]["abstain_at"] == 0.5  # a heads-up abstains sooner than a conflict check
+    assert calls and calls[0]["abstain"] is True and calls[0]["query"] == QUESTION
+    assert "abstain_at" not in calls[0]  # reflect's own bar, as for every check
     assert calls[0]["fact_types"] == ["observation"] and calls[0]["exclude_mental_models"] is True
     detail = await s.get(bank, "s1", request_context=request_context)
     assert detail.checks == {"note": 1} and [(n.seq, n.trigger) for n in detail.notes] == [(1, "task")]
@@ -461,7 +461,7 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     assert [n.text for n in r.notes] == ["You used HALF_UP; the rule is HALF_DOWN."]
     assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[1]["context"]
     assert '"new_string": "HALF_UP"' in calls[1]["context"] and "search_queries" not in calls[1]
-    assert calls[1]["abstain_at"] is None
+    assert "abstain_at" not in calls[1]
 
     await s.append(bank, "s1", _req(*_edit("2", "HALF_UP  # still")), request_context=request_context)
     # Whether a reworded note says the same again is reflect's to judge: it is told both.

@@ -934,14 +934,15 @@ class SessionService:
             result = await asyncio.wait_for(
                 self._engine.reflect_async(
                     bank_id=bank_id,
-                    query=W.question(m),
+                    query=W.QUESTION,
                     context=context,
                     budget=Budget.LOW,
                     max_tokens=REFLECT_MAX_TOKENS,
                     fact_types=["observation"],
                     exclude_mental_models=True,
                     abstain=True,
-                    abstain_at=W.HEADSUP_ABSTAIN_AT if m.trigger == "task" else None,
+                    # Reflect's own bar for every check: a stricter one for requests (0.5, from beta's
+                    # rule-only heads-ups) was dropped with the open question, which should lean to speaking.
                     request_context=rc,
                 ),
                 timeout=CHECK_TIMEOUT_S,
