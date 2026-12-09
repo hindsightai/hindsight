@@ -150,8 +150,8 @@ export interface RawConfig {
    *  timeout. The automatic session-start reflect is NOT affected — it always uses "low" to fit
    *  its hook window. */
   reflectBudget?: "low" | "mid" | "high";
-  /** What to inject on the session's first prompt (default "live" on Claude Code and Codex,
-   *  "reflect" elsewhere):
+  /** What to inject on the session's first prompt (default "reflect"; "live" is opt-in, Claude Code
+   *  and Codex only, and needs a server with live sessions on: HINDSIGHT_API_ENABLE_SESSIONS):
    *    "reflect" — one low-budget reflect synthesis (falls back to pages, then recall, on timeout/5xx)
    *    "pages"   — the pages matching the prompt by search (retrieval only, no LLM)
    *    "recall"  — the bank's memories recalled for the prompt (`recallOptions`; no LLM)

@@ -312,6 +312,13 @@ from hindsight_api.schema_context import _current_schema
 logger = logging.getLogger(__name__)
 
 
+def _require_sessions() -> None:
+    """Live sessions are not launched yet: their routes answer 404 unless HINDSIGHT_API_ENABLE_SESSIONS is
+    on. Read per request, as the knowledge-bank routes do, so the flag can flip without a restart."""
+    if not get_config().enable_sessions:
+        raise HTTPException(status_code=404, detail="Sessions are not enabled on this server")
+
+
 def _internal_error(exc: Exception, where: str) -> HTTPException:
     """Log an unhandled handler exception with its traceback, and map it to a 500.
 
@@ -4370,6 +4377,7 @@ class FeaturesInfo(BaseModel):
     document_export_api: bool = Field(description="Whether the document export endpoint is enabled")
     document_import_api: bool = Field(description="Whether the document import endpoint is enabled")
     knowledge_banks: bool = Field(default=False, description="Whether knowledge banks are enabled")
+    sessions: bool = Field(default=False, description="Whether live sessions are enabled")
     audit_log: bool = Field(description="Whether audit logging is enabled by default (overridable per bank)")
     llm_trace: bool = Field(description="Whether per-bank LLM request tracing is enabled")
     store_document_text: bool = Field(
@@ -5284,6 +5292,7 @@ def _register_routes(app: FastAPI):
                 document_export_api=config.enable_document_export_api,
                 document_import_api=config.enable_document_import_api,
                 knowledge_banks=config.enable_kb,
+                sessions=config.enable_sessions,
                 audit_log=config.audit_log_enabled,
                 llm_trace=config.llm_trace_enabled,
                 store_document_text=config.store_document_text,
@@ -7846,6 +7855,7 @@ def _register_routes(app: FastAPI):
         ),
         operation_id="append_session_events",
         tags=["Sessions"],
+        dependencies=[Depends(_require_sessions)],
     )
     async def api_append_session_events(
         bank_id: str,
@@ -7869,6 +7879,7 @@ def _register_routes(app: FastAPI):
         description="The bank's sessions, most recently active first.",
         operation_id="list_sessions",
         tags=["Sessions"],
+        dependencies=[Depends(_require_sessions)],
     )
     async def api_list_sessions(
         bank_id: str,
@@ -7913,6 +7924,7 @@ def _register_routes(app: FastAPI):
         "`GET .../sessions/{session_id}/turns`. Text search only: no embeddings.",
         operation_id="search_sessions",
         tags=["Sessions"],
+        dependencies=[Depends(_require_sessions)],
     )
     async def api_search_sessions(
         bank_id: str,
@@ -7949,6 +7961,7 @@ def _register_routes(app: FastAPI):
         "agent made of each.",
         operation_id="get_session",
         tags=["Sessions"],
+        dependencies=[Depends(_require_sessions)],
     )
     async def api_get_session(
         bank_id: str,
@@ -7975,6 +7988,7 @@ def _register_routes(app: FastAPI):
         "(`drop_saved_turns`) are not there.",
         operation_id="list_session_turns",
         tags=["Sessions"],
+        dependencies=[Depends(_require_sessions)],
     )
     async def api_list_session_turns(
         bank_id: str,
@@ -8007,6 +8021,7 @@ def _register_routes(app: FastAPI):
         "left out stay as they are.",
         operation_id="update_session",
         tags=["Sessions"],
+        dependencies=[Depends(_require_sessions)],
     )
     async def api_update_session(
         bank_id: str,
@@ -8033,6 +8048,7 @@ def _register_routes(app: FastAPI):
         "the bank stays (delete it as a document); memories extracted from it are not touched.",
         operation_id="delete_session",
         tags=["Sessions"],
+        dependencies=[Depends(_require_sessions)],
     )
     async def api_delete_session(
         bank_id: str,

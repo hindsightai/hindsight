@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import httpx
 import pytest
 
 from hindsight_api.engine.response_models import LLMCallTrace, MemoryFact, ReflectResult, TokenUsage
@@ -140,11 +141,30 @@ def _env(monkeypatch, name: str, value: str) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _fresh_config():
+def _fresh_config(monkeypatch):
+    """Sessions on (they are off by default until launched), and a fresh config after each test."""
     from hindsight_api.config import clear_config_cache
 
+    monkeypatch.setenv("HINDSIGHT_API_ENABLE_SESSIONS", "true")
+    clear_config_cache()
     yield
     clear_config_cache()
+
+
+async def test_sessions_are_off_by_default_routes_answer_404_and_mcp_tools_refuse(memory, monkeypatch):
+    from hindsight_api.api import create_app
+    from hindsight_api.config import clear_config_cache
+    from hindsight_api.mcp_tools import _ToolError, _sessions_list
+
+    monkeypatch.delenv("HINDSIGHT_API_ENABLE_SESSIONS")
+    clear_config_cache()
+    transport = httpx.ASGITransport(app=create_app(memory, initialize_memory=False))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        r = await c.get(f"/v1/default/banks/{_bank()}/sessions")
+        assert r.status_code == 404 and "not enabled" in r.json()["detail"]
+        assert (await c.get("/v1/version")).json()["features"]["sessions"] is False
+    with pytest.raises(_ToolError, match="not enabled"):
+        await _sessions_list(memory, None, _bank(), None, None, None, 10)
 
 
 def _record_retains(memory, monkeypatch) -> list[dict]:

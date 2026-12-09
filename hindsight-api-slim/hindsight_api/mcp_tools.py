@@ -140,6 +140,14 @@ _KNOWLEDGE_TOOLS: frozenset[str] = frozenset(
     }
 )
 _ALL_TOOLS = _ALL_TOOLS | _KNOWLEDGE_TOOLS
+# Live session tools, hidden and refused while live sessions are not launched (HINDSIGHT_API_ENABLE_SESSIONS).
+_SESSION_TOOLS: frozenset[str] = frozenset({"sessions_list", "sessions_search", "sessions_read"})
+
+
+def _require_sessions() -> None:
+    if not get_config().enable_sessions:
+        raise _ToolError("Sessions are not enabled on this server")
+
 
 logger = logging.getLogger(__name__)
 
@@ -947,6 +955,9 @@ def _apply_bank_tool_filtering(mcp: FastMCP, memory: MemoryEngine, config: MCPTo
         # Knowledge tools are hidden when knowledge banks are off (checked per request, as the
         # HTTP routes do, so the flag can flip without a restart).
         hidden = _KNOWLEDGE_TOOLS if not get_config().enable_kb else frozenset()
+        # Session tools likewise, while live sessions are not launched (HINDSIGHT_API_ENABLE_SESSIONS).
+        if not get_config().enable_sessions:
+            hidden = hidden | _SESSION_TOOLS
 
         # Layer 1: bank config filter (existing)
         bank_cfg = await memory._config_resolver.get_bank_config(bank_id, request_context)
@@ -5590,6 +5601,7 @@ async def _sessions_list(
     cursor: str | None,
     limit: int,
 ) -> dict[str, Any]:
+    _require_sessions()
     limit = max(1, min(limit, _SESSIONS_LIST_MAX))
     if cursor and not cursor.isdigit():
         raise _ToolError(f"cursor: {cursor!r} is not a cursor; pass the next_cursor of the previous page")
@@ -5620,6 +5632,7 @@ async def _sessions_search(
     role: Literal["user", "assistant"] | None,
     limit: int,
 ) -> dict[str, Any]:
+    _require_sessions()
     from .engine.sessions.turns import TurnSearch
 
     found = await memory.sessions.search(
@@ -5646,6 +5659,7 @@ async def _sessions_read(
     to_seq: int | None,
     limit: int,
 ) -> dict[str, Any]:
+    _require_sessions()
     from .engine.sessions import SessionNotFoundError
 
     try:

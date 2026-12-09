@@ -11513,6 +11513,11 @@ components:
           description: Whether knowledge banks are enabled
           title: Knowledge Banks
           type: boolean
+        sessions:
+          default: false
+          description: Whether live sessions are enabled
+          title: Sessions
+          type: boolean
         audit_log:
           description: Whether audit logging is enabled by default (overridable per
             bank)

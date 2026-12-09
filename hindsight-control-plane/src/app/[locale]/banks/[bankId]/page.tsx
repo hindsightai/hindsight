@@ -118,8 +118,10 @@ export default function BankPage() {
   const view = (
     rawView === "knowledge" ? "pages" : rawView === "sessions" ? "documents" : rawView
   ) as NavItem;
+  // Live sessions are not launched yet: the server reports whether they are on.
+  const sessionsEnabled = features?.sessions ?? false;
   const documentsTab: DocumentsTab =
-    rawView === "sessions" || searchParams.get("documentsTab") === "sessions"
+    sessionsEnabled && (rawView === "sessions" || searchParams.get("documentsTab") === "sessions")
       ? "sessions"
       : "documents";
   // Memories reopens on the sub-tab the user last picked, not always World —
@@ -229,7 +231,7 @@ export default function BankPage() {
     if (!bankId) return;
     router.push(bankRoute(bankId, `?view=documents&documentsTab=${tab}`));
   };
-  const documentsTabs = (
+  const documentsTabs = !sessionsEnabled ? undefined : (
     <UnderlineTabs
       value={documentsTab}
       onChange={handleDocumentsTabChange}

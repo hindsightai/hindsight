@@ -3171,6 +3171,12 @@ export type FeaturesInfo = {
    */
   knowledge_banks?: boolean;
   /**
+   * Sessions
+   *
+   * Whether live sessions are enabled
+   */
+  sessions?: boolean;
+  /**
    * Audit Log
    *
    * Whether audit logging is enabled by default (overridable per bank)

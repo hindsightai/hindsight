@@ -1072,6 +1072,7 @@ ENV_DEFAULT_TIMEZONE = "HINDSIGHT_API_DEFAULT_TIMEZONE"
 ENV_ENABLE_DOCUMENT_EXPORT_API = "HINDSIGHT_API_ENABLE_DOCUMENT_EXPORT_API"
 ENV_ENABLE_DOCUMENT_IMPORT_API = "HINDSIGHT_API_ENABLE_DOCUMENT_IMPORT_API"
 ENV_ENABLE_KB = "HINDSIGHT_API_ENABLE_KB"
+ENV_ENABLE_SESSIONS = "HINDSIGHT_API_ENABLE_SESSIONS"
 
 # Observations settings (consolidated knowledge from facts)
 ENV_ENABLE_OBSERVATIONS = "HINDSIGHT_API_ENABLE_OBSERVATIONS"
@@ -2229,6 +2230,9 @@ DEFAULT_ENABLE_DOCUMENT_IMPORT_API = True
 # Off, the knowledge bank HTTP routes answer 404, reflect ignores linked knowledge banks and the UI
 # hides them.
 DEFAULT_ENABLE_KB = True
+# Live sessions (append, notes, thoughts) are not launched yet: off, their HTTP routes answer 404, their
+# MCP tools are hidden and the UI hides the Sessions tab.
+DEFAULT_ENABLE_SESSIONS = False
 
 # Observations defaults (consolidated knowledge from facts)
 DEFAULT_ENABLE_OBSERVATIONS = True  # Observations enabled by default
@@ -4205,6 +4209,7 @@ class HindsightConfig:
     enable_document_export_api: bool
     enable_document_import_api: bool
     enable_kb: bool
+    enable_sessions: bool
 
     # Observations settings (consolidated knowledge from facts)
     enable_observations: bool
@@ -6200,6 +6205,7 @@ class HindsightConfig:
             ).lower()
             == "true",
             enable_kb=os.getenv(ENV_ENABLE_KB, str(DEFAULT_ENABLE_KB)).lower() == "true",
+            enable_sessions=_parse_boolean_env(ENV_ENABLE_SESSIONS, DEFAULT_ENABLE_SESSIONS),
             # Observations settings (consolidated knowledge from facts)
             enable_observations=os.getenv(ENV_ENABLE_OBSERVATIONS, str(DEFAULT_ENABLE_OBSERVATIONS)).lower() == "true",
             enable_auto_consolidation=os.getenv(
