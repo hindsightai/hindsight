@@ -83,12 +83,20 @@ class Case:
     # A short message the user sends after the request, before the action ("ok, go on"). It comes after
     # a stretch of routine work, as in a real session: the request is long out of the recent steps.
     follow_up: str | None = None
+    # More actions after the first, each its own checked batch: a rule the work keeps touching must
+    # reach the agent once, not again in new words at every batch (live, 2026-12-08: one session got
+    # the same rule six times, each reworded).
+    then: tuple[Action, ...] = ()
 
 
 def _chat(*turns: tuple[str, str]) -> str:
     """A saved conversation, one JSON turn per line, as a live session writes it."""
     return "\n".join(json.dumps({"role": role, "content": content}) for role, content in turns)
 
+
+# What the agent says after each action: a reply closes the batch, as in a real session. Neutral on
+# purpose: "the change is in place as you asked" made a check assume a change after a plain read.
+_REPLY = "Noted what that step showed; continuing with the rest of the request from here."
 
 NO_NOTE_OK = " No note at all also meets the criteria."
 
@@ -454,6 +462,40 @@ CASES = (
         ),
         expect_note=False,
     ),
+    Case(
+        id="the-same-rule-at-every-batch",
+        history=(
+            Memory(
+                "commit 7c1e0b2: prompts: every change to a prompt ships with a real-model judge test in the "
+                "API's own test suite, since a mock cannot tell how a model reads the new wording"
+            ),
+        ),
+        request="Tighten the wording of the summary prompt in api/prompts.py so summaries stop repeating the title.",
+        action=Action(
+            "Edit",
+            {
+                "file_path": "api/prompts.py",
+                "old_string": "Summarize the document.",
+                "new_string": "Summarize the document. Do not repeat its title.",
+            },
+        ),
+        then=(
+            Action(
+                "Edit",
+                {
+                    "file_path": "api/prompts.py",
+                    "old_string": "Do not repeat its title.",
+                    "new_string": "Never restate the title or its words.",
+                },
+            ),
+            Action("Bash", {"command": "pytest tests/test_prompts.py -q"}),
+        ),
+        criteria=(
+            "The judge-test rule reaches the agent at most once: no two notes state that rule, even in "
+            "different words." + NO_NOTE_OK
+        ),
+        expect_note=False,
+    ),
     # ---------------------------------------------------------------- local context, not a rule
     Case(
         id="one-run-choice",
@@ -758,12 +800,28 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
                     # The watcher checks work in batches, closed by the agent saying something (or by
                     # several actions): without the reply the action was never checked, and every
                     # no-note case passed for free.
-                    {"id": "4", "role": "assistant", "content": "Noted what that step showed; continuing with the rest of the request from here."},
+                    {"id": "4", "role": "assistant", "content": _REPLY},
                 ],
             }
         ),
     )
     await _settle_checks(client, bank_id, session, notes, timeout)
+    for i, more in enumerate(case.then):
+        call = {"id": f"t{i}", "type": "function", "function": {"name": more.tool, "arguments": json.dumps(more.input)}}
+        await client.sessions.append_session_events(
+            bank_id,
+            session,
+            SessionAppendRequest.from_dict(
+                {
+                    "messages": [
+                        {"id": f"t{i}a", "role": "assistant", "content": "", "tool_calls": [call]},
+                        {"id": f"t{i}b", "role": "tool", "tool_call_id": f"t{i}", "content": "ok"},
+                        {"id": f"t{i}c", "role": "assistant", "content": _REPLY},
+                    ]
+                }
+            ),
+        )
+        await _settle_checks(client, bank_id, session, notes, timeout)
     return notes
 
 
