@@ -16,7 +16,7 @@ from __future__ import annotations
 import pytest
 
 from hindsight_system_tests import reflect_loop, wait_until_settled
-from hindsight_system_tests.payloads import DeltaOperations, RemoveBlock, add_section, extracted, fact
+from hindsight_system_tests.payloads import DeltaOperations, RemoveBlock, add_section, consolidation, extracted, fact
 from hindsight_system_tests.rulebook import ChatRequest
 from hindsight_system_tests.steps import anchor_for
 
@@ -37,9 +37,8 @@ def _by_member(request: ChatRequest) -> DeltaOperations:
 
 async def test_an_edit_that_misses_the_page_is_answered_by_the_next_member(chain_client, llm, chain_bank):
     client, bank_id = chain_client, chain_bank
-    await client.banks.update_bank_config(
-        bank_id, {"updates": {"enable_observations": False, "enable_auto_consolidation": False}}
-    )
+    # Consolidation runs on the chain too and is awaited; the page refreshes only when asked.
+    llm.on_step("consolidate").returns(consolidation())
     llm.on_step("extract_facts", contains=REVIEWER).returns(extracted(fact(REVIEWER, entities=["checkout"])))
     await client.aretain(bank_id=bank_id, content=REVIEWER)
     reflect_loop(llm, answer=PAGE, query=QUERY)
@@ -48,14 +47,21 @@ async def test_an_edit_that_misses_the_page_is_answered_by_the_next_member(chain
         {
             "name": "Checkout deploys",
             "source_query": QUERY,
-            "trigger": {"mode": "delta", "fact_types": ["world"], "exclude_mental_models": True},
+            "trigger": {
+                "mode": "delta",
+                "fact_types": ["world"],
+                "exclude_mental_models": True,
+                "refresh_after_consolidation": False,
+            },
         },
     )
     await wait_until_settled(client, bank_id)
 
     llm.reset()
+    llm.on_step("consolidate").returns(consolidation())
     llm.on_step("extract_facts", contains=CANARY).returns(extracted(fact(CANARY, entities=["checkout"])))
     await client.aretain(bank_id=bank_id, content=CANARY)
+    await wait_until_settled(client, bank_id)
     reflect_loop(llm, answer=CANARY, query=QUERY)
     llm.on_step("mental_model_delta").answers_with(_by_member)
     await client.mental_models.refresh_mental_model(bank_id, created.mental_model_id)
