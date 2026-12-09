@@ -444,6 +444,27 @@ async def test_without_live_no_check_runs(memory, request_context, monkeypatch):
     assert calls == [] and r.thoughts == [] and not r.checking
 
 
+async def test_a_rewording_of_a_thought_sent_minutes_ago_is_held_back(memory, request_context, monkeypatch):
+    """The agent answers at its turn's end: a reworded thought on new memories, before any verdict, is a repeat."""
+    calls: list[dict] = []
+    answers = [
+        (
+            "Before you change pay/rounding.py: half cents round down (HALF_DOWN), decided 2026-11-02.",
+            [str(uuid.uuid4())],
+        ),
+        ("Half cents round down in pay/rounding.py (HALF_DOWN), as decided 2026-11-02.", [str(uuid.uuid4())]),
+    ]
+    monkeypatch.setattr(memory, "reflect_async", _reflect_stub(answers, calls))
+    bank, s = _bank(), memory.sessions
+    request = {"id": "1", "role": "user", "text": "Fix the rounding in pay/rounding.py"}
+    await s.append(bank, "s1", _req(request, thoughts=True, document=False), request_context=request_context)
+    await s.append(bank, "s1", _req(*_edit("1", "HALF_UP")), request_context=request_context)
+    detail = await s.get(bank, "s1", request_context=request_context)
+    assert len(calls) == 2 and detail.outcomes == {"thought": 1, "repeat": 1}
+    repeat = detail.recent_moments[-1]
+    assert (repeat.repeat_reason, repeat.repeat_of) == ("recent", detail.thoughts[0].number)
+
+
 async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, request_context, monkeypatch):
     calls: list[dict] = []
     m1, m2 = str(uuid.uuid4()), str(uuid.uuid4())

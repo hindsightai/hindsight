@@ -520,8 +520,9 @@ def is_repeat(
     set_aside: list[str] | None = None,
     recent: list[str] | None = None,
 ) -> RepeatReason | None:
-    """The same words already sent, or a note built only from memories earlier notes in this session
-    were built from.
+    """The same words already sent, a note built only from memories earlier notes in this session were
+    built from, or the same claim reworded (``rewords``) as a thought the agent set aside or found wrong,
+    or as one sent in the last ``RECENT_REWORD_S`` seconds.
 
     The memory rule was dropped on 2026-12-08 (the same memory can back a different point) and left to
     reflect, which reads what the agent was already told. Reflect kept rewording them anyway: on
