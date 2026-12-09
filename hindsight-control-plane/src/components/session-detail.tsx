@@ -2135,7 +2135,14 @@ function UnderTheHood({
       title: t("stepQuestion"),
       body: (
         <>
-          <p>{tr.question === "headsup" ? t("questionHeadsup") : t("questionConflict")}</p>
+          {/* The question as sent; notes before 2026-12-09 hold the name of one of two old ones. */}
+          <p>
+            {tr.question === "headsup"
+              ? t("questionHeadsup")
+              : tr.question === "conflict"
+                ? t("questionConflict")
+                : tr.question}
+          </p>
           <details>
             <summary className="cursor-pointer text-xs text-muted-foreground">
               {t("contextSent")}

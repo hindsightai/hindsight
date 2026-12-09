@@ -114,7 +114,7 @@ SAVE_MAX_TURNS = 2000
 # The ids of the latest messages, kept so a retried append stores nothing twice. A client resends
 # at most its last unacknowledged batch (the coding-agents plugin: 200 messages), so this covers it.
 SEEN_IDS_KEPT = 2000
-# The notes a session keeps: at most MAX_NOTES per request, so this spans hundreds of requests.
+# The notes a session keeps, newest last.
 NOTES_KEPT = 500
 # The moments a session keeps a short record of (checked or set aside, how each ended), newest last.
 RECENT_CHECKS = 200
@@ -124,15 +124,16 @@ RECENT_CHECKS = 200
 # One line can name several notes ("live session #10 / #21"): in beta reading only the first left
 # the other counted as not needed.
 # The coding-agents plugin has the agent name notes as thoughts: "**Thanks to Hindsight thought #12**"
-# only when it changed the work, else one plain "🧠 Hindsight thought #12 — ..." (not needed; the
-# earlier ", already done" / ", set aside" lines still count so). The note lines stay counted too.
+# only when it changed the work, else one plain "🧠 Hindsight thought #12 — ..." with its verdict.
 # Short requests ("go on", "fix it") repeat across unrelated sessions: only a longer one names a job.
 INHERIT_MIN_GOAL_CHARS = 40
 CREDIT_RE = re.compile(
     r"From Hindsight memory \(live session (#\d+[^)]*)\)|Hindsight thought (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)\*\*"
 )
 DISMISS_RE = re.compile(
-    r"Hindsight note \(live session (#\d+[^)]*)\)|Hindsight thought (#\d+(?:\s*(?:/|,|and)\s*#\d+)*), (?:set aside|already done)"
+    # "Hindsight note (live session #N)" is the Hermes plugin's line; the older ", set aside" and
+    # ", already done" endings are no client's any more (dropped 2026-12-09).
+    r"Hindsight note \(live session (#\d+[^)]*)\)"
     # Agents drift from the asked "#N — ...; no change:": beta also had "#N: ... . No change:", and
     # live "#N said <it>. Wrong: <why>" with nothing after the number, which matched nothing: 26 lines
     # over two weeks lost their verdict, wrong ones among them (2026-11-13). Any 🧠 line naming a
@@ -649,14 +650,11 @@ class SessionService:
                 counts.credits += 1
                 if before is not None:  # it was counted as not needed
                     counts.dismissed -= 1
-                    state.dismissed = [s for s in state.dismissed if s != note.seq]
-                state.credited.append(note.seq)
                 state.set_aside = [t for t in state.set_aside if t != note.text]
                 state.found_wrong = [t for t in state.found_wrong if t != note.text]
                 continue
             if before is None:
                 counts.dismissed += 1
-                state.dismissed.append(note.seq)
                 state.set_aside = [*state.set_aside, note.text][-W.SET_ASIDE_KEPT :]
             if fb.verdict == "wrong" and note.text not in state.found_wrong:
                 state.found_wrong = [*state.found_wrong, note.text][-W.SET_ASIDE_KEPT :]
@@ -698,8 +696,11 @@ class SessionService:
         )
         taken = [t for r in earlier if not r["credit_count"] for t in (conn.parse_json(r["set_aside"]) or [])]
         state.set_aside = list(dict.fromkeys(state.set_aside + taken))[-W.SET_ASIDE_KEPT :]
+        # What any earlier run called wrong is set aside too, used notes or not. It was carried into
+        # found_wrong, which no check read (2026-12-09 audit): the check is told set_aside only.
         wrong = [t for r in earlier for t in (conn.parse_json(r["found_wrong"]) or [])]
         state.found_wrong = list(dict.fromkeys(state.found_wrong + wrong))[-W.SET_ASIDE_KEPT :]
+        state.set_aside = list(dict.fromkeys(state.set_aside + wrong))[-W.SET_ASIDE_KEPT :]
 
     async def _poll(self, bank_id: str, session_id: str, ack: int | None) -> SessionAppendResponse:
         """An append with nothing in it: what a client sends to fetch notes. No lock unless a note goes
@@ -1039,14 +1040,12 @@ class SessionService:
                             trigger=m.trigger,
                             moment=record.moment,
                             turn_seq=record.turn_seq,
-                            gate=record.gate,
                             memory_ids=memory_ids,
                             source=source.source if source else None,
                             # Every step that made the note, so a reader can follow it (notes are few).
                             trace=NoteTrace(
-                                question="headsup" if m.trigger == "task" else "conflict",
+                                question=W.QUESTION,
                                 context=context[:4000],
-                                search_queries=[],
                                 steps=steps,
                                 memories=memories,
                                 answer=text,

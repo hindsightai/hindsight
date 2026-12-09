@@ -31,6 +31,9 @@ logger = logging.getLogger(__name__)
 class SessionNote:
     seq: int
     text: str
+    # The bank-wide number the server matches the agent's verdict line by (seq only counts within the
+    # session, so naming a note by it credited the wrong note or none). 0 from a server before numbers.
+    number: int = 0
     quote: str = ""
     document_id: str = ""
 
@@ -70,6 +73,7 @@ class _NoteSource(BaseModel):
 
 class _Note(BaseModel):
     seq: int
+    number: int = 0  # absent on a server before bank-wide note numbers
     text: str = ""
     source: _NoteSource | None = None
 
@@ -122,6 +126,7 @@ class SessionLink:
             SessionNote(
                 seq=n.seq,
                 text=n.text,
+                number=n.number,
                 quote=n.source.quote if n.source else "",
                 document_id=n.source.document_id if n.source else "",
             )
@@ -171,7 +176,7 @@ def notes_block(notes: list[SessionNote]) -> str:
         "Never use the first line for a note you did not use.",
     ]
     for n in notes:
-        lines.append(f"\n- Note #{n.seq}: {n.text}")
+        lines.append(f"\n- Note #{n.number or n.seq}: {n.text}")
         if n.quote:
             lines.append(f'  Source ({n.document_id}): "{n.quote}"')
     return "\n".join(lines)

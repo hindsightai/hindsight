@@ -70,7 +70,7 @@ OPEN_TOOL_CALLS = 64
 # The files changed so far, as the client last sent them: names and line counts, never code.
 FILES_KEPT = 200
 
-# What counts as a decision, for both questions. In beta the check noted one run's own choice ("no new
+# What counts as a decision, for the heads-up and conflict questions this replaced. In beta the check noted one run's own choice ("no new
 # article this run"), the folder a past session ran a command in, and a past status ("not shipped") as
 # project rules — each time against the request the agent had been given. And a user's "ok let's
 # switch to python then" got a conflict quoting the Rust choice it replaced, two minutes earlier.
@@ -105,10 +105,9 @@ QUESTION = (
     "reply with nothing. I am the agent doing this work: speak to me as 'you'."
 )
 
-# How a delivered note reads when the agent's transcript carries it back.
-# Notes are numbered since the client names the one it credits ("Note #12 from this project's memory"):
-# the plain substring missed every numbered note, leaving only the sent-text match to catch them.
-OWN_NOTE_MARK = re.compile(r"Note (#\d+ )?from this project's memory|Hindsight thought #\d+:")
+# How a delivered note reads when the agent's transcript carries it back (the coding-agents plugin's
+# "Hindsight thought #12:"). The older "Note #12 from this project's memory" is no client's any more.
+OWN_NOTE_MARK = re.compile(r"Hindsight thought #\d+:")
 
 
 class Pending(BaseModel):
@@ -150,15 +149,11 @@ class WatchState(BaseModel):
     # The memories the sent notes were built from: a note built only from these is a repeat.
     sent_memories: list[str] = Field(default_factory=list)
     judged: list[str] = Field(default_factory=list)
-    # The notes (by seq) the agent told the user it used, and the ones it said it did not need.
-    credited: list[int] = Field(default_factory=list)
-    dismissed: list[int] = Field(default_factory=list)
-    # The notes the agent set aside (their text): the check and the gate are told not to raise them
-    # again. In beta one rule the agent had set aside twice ("only my suggestion") came back a third
+    # The notes the agent set aside (their text): the check is told not to raise them again. In beta one rule the agent had set aside twice ("only my suggestion") came back a third
     # time, reworded each time.
     set_aside: list[str] = Field(default_factory=list)
-    # The set-aside notes the agent called wrong. Those stay muted whatever comes; one it set aside
-    # because it was already doing it does not mute a conflict, when the work later breaks that rule.
+    # The notes the agent called wrong: the next run of the same request sets them aside even when
+    # this run used other notes (see the service's _inherit).
     found_wrong: list[str] = Field(default_factory=list)
     # The file the request points to, as the agent read it ("Read JOB.md and do what it says"): a
     # scheduled job's request is one line, so its rules, and the exceptions they make, live there.

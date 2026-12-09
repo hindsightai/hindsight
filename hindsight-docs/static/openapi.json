@@ -14199,7 +14199,7 @@
           "outcome": {
             "type": "string",
             "title": "Outcome",
-            "description": "note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up)."
+            "description": "note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
           },
           "gate": {
             "anyOf": [
@@ -22589,7 +22589,7 @@
           "question": {
             "type": "string",
             "title": "Question",
-            "description": "headsup (a new request) or conflict (a step of the work)."
+            "description": "The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced."
           },
           "context": {
             "type": "string",
@@ -22601,7 +22601,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Search Queries"
+            "title": "Search Queries",
+            "description": "Empty: kept for notes made before 2026-12-09."
           },
           "steps": {
             "items": {
@@ -22656,7 +22657,6 @@
         "required": [
           "question",
           "context",
-          "search_queries",
           "steps",
           "memories",
           "answer",

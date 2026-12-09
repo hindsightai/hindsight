@@ -21,11 +21,12 @@ var _ MappedNullable = &NoteTrace{}
 
 // NoteTrace How the server made a note, step by step. Kept for notes only: they are few.
 type NoteTrace struct {
-	// headsup (a new request) or conflict (a step of the work).
+	// The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced.
 	Question string `json:"question"`
 	// What reflect was told about the work, as sent (cut at 4000 characters).
 	Context string `json:"context"`
-	SearchQueries []string `json:"search_queries"`
+	// Empty: kept for notes made before 2026-12-09.
+	SearchQueries []string `json:"search_queries,omitempty"`
 	// Reflect's searches and model calls, in order.
 	Steps []TraceStep `json:"steps"`
 	// The memories the note was written from.
@@ -43,11 +44,10 @@ type _NoteTrace NoteTrace
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewNoteTrace(question string, context string, searchQueries []string, steps []TraceStep, memories []TraceMemory, answer string, reflectMs int32) *NoteTrace {
+func NewNoteTrace(question string, context string, steps []TraceStep, memories []TraceMemory, answer string, reflectMs int32) *NoteTrace {
 	this := NoteTrace{}
 	this.Question = question
 	this.Context = context
-	this.SearchQueries = searchQueries
 	this.Steps = steps
 	this.Memories = memories
 	this.Answer = answer
@@ -111,26 +111,34 @@ func (o *NoteTrace) SetContext(v string) {
 	o.Context = v
 }
 
-// GetSearchQueries returns the SearchQueries field value
+// GetSearchQueries returns the SearchQueries field value if set, zero value otherwise.
 func (o *NoteTrace) GetSearchQueries() []string {
-	if o == nil {
+	if o == nil || IsNil(o.SearchQueries) {
 		var ret []string
 		return ret
 	}
-
 	return o.SearchQueries
 }
 
-// GetSearchQueriesOk returns a tuple with the SearchQueries field value
+// GetSearchQueriesOk returns a tuple with the SearchQueries field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 func (o *NoteTrace) GetSearchQueriesOk() ([]string, bool) {
-	if o == nil {
+	if o == nil || IsNil(o.SearchQueries) {
 		return nil, false
 	}
 	return o.SearchQueries, true
 }
 
-// SetSearchQueries sets field value
+// HasSearchQueries returns a boolean if a field has been set.
+func (o *NoteTrace) HasSearchQueries() bool {
+	if o != nil && !IsNil(o.SearchQueries) {
+		return true
+	}
+
+	return false
+}
+
+// SetSearchQueries gets a reference to the given []string and assigns it to the SearchQueries field.
 func (o *NoteTrace) SetSearchQueries(v []string) {
 	o.SearchQueries = v
 }
@@ -327,7 +335,9 @@ func (o NoteTrace) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["question"] = o.Question
 	toSerialize["context"] = o.Context
-	toSerialize["search_queries"] = o.SearchQueries
+	if !IsNil(o.SearchQueries) {
+		toSerialize["search_queries"] = o.SearchQueries
+	}
 	toSerialize["steps"] = o.Steps
 	toSerialize["memories"] = o.Memories
 	toSerialize["answer"] = o.Answer
@@ -348,7 +358,6 @@ func (o *NoteTrace) UnmarshalJSON(data []byte) (err error) {
 	requiredProperties := []string{
 		"question",
 		"context",
-		"search_queries",
 		"steps",
 		"memories",
 		"answer",

@@ -87,13 +87,20 @@ def test_notes_are_injected_before_the_next_turn_and_acknowledged_once(provider,
     instance, _ = _session_provider(provider, server)
     instance.on_turn_start(1, "Fix the rounding")
     server.notes = [
-        {"seq": 7, "text": "Half cents round down.", "trigger": "task", "source": {"document_id": "d", "quote": "q"}}
+        {
+            "seq": 7,
+            "number": 2848,
+            "text": "Half cents round down.",
+            "trigger": "task",
+            "source": {"document_id": "d", "quote": "q"},
+        }
     ]
     block = instance.prefetch("Fix the rounding")
     assert "Half cents round down." in block and 'Source (d): "q"' in block
     assert "From Hindsight memory (live session #<note number>)" in block  # the agent is asked to credit it
     assert "Hindsight note (live session #<note number>)" in block  # and to mention it even when not needed
-    assert "Note #" in block  # each note carries the number to name it by
+    # Named by its bank-wide number, the one the server reads verdicts by, not its seq in the session.
+    assert "Note #2848: Half cents round down." in block
     # Delivered: the next request acknowledges it, and it is not injected again.
     assert instance.prefetch("next") == ""
     assert server.bodies[-1]["ack"] == 7

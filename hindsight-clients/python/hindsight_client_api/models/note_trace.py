@@ -28,9 +28,9 @@ class NoteTrace(BaseModel):
     """
     How the server made a note, step by step. Kept for notes only: they are few.
     """ # noqa: E501
-    question: StrictStr = Field(description="headsup (a new request) or conflict (a step of the work).")
+    question: StrictStr = Field(description="The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced.")
     context: StrictStr = Field(description="What reflect was told about the work, as sent (cut at 4000 characters).")
-    search_queries: List[StrictStr]
+    search_queries: Optional[List[StrictStr]] = Field(default=None, description="Empty: kept for notes made before 2026-12-09.")
     steps: List[TraceStep] = Field(description="Reflect's searches and model calls, in order.")
     memories: List[TraceMemory] = Field(description="The memories the note was written from.")
     answer: StrictStr = Field(description="What reflect wrote, before the note went out.")

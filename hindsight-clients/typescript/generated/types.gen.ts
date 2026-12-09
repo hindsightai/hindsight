@@ -1394,7 +1394,7 @@ export type CheckRecord = {
   /**
    * Outcome
    *
-   * note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).
+   * note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
    */
   outcome: string;
   /**
@@ -6638,7 +6638,7 @@ export type NoteTrace = {
   /**
    * Question
    *
-   * headsup (a new request) or conflict (a step of the work).
+   * The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced.
    */
   question: string;
   /**
@@ -6649,8 +6649,10 @@ export type NoteTrace = {
   context: string;
   /**
    * Search Queries
+   *
+   * Empty: kept for notes made before 2026-12-09.
    */
-  search_queries: Array<string>;
+  search_queries?: Array<string>;
   /**
    * Steps
    *

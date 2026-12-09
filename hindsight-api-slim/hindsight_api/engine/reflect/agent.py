@@ -179,8 +179,6 @@ _NOTHING_TO_SEARCH = "NONE"
 # these states it" at or above this. Below it the LLM reads what was picked and may still answer
 # nothing: on sde-bench the watcher's no-conflict moments sat at 0.93-1.0, its real misses at 0.52-0.61.
 _ABSTAIN_AT = 0.9
-# A caller can lower it (``abstain_at``): a live session's heads-up at the start of a request scored
-# none 0.5-0.89 on every irrelevant one in beta, and <= 0.41 on every one that changed the work.
 # What an ``abstain`` reflect's answer reads: the candidates picked at least this likely (and the
 # likeliest one always), instead of the whole pruned round.
 _PICK_FLOOR = 0.1
@@ -630,8 +628,6 @@ async def _run_reflect_agent_inner(
     abstain: bool = False,
     search_queries: list[str] | None = None,
     pick_evidence_fn: Callable[[str, str | None, list[str]], Awaitable["EvidencePick"]] | None = None,
-    abstain_at: float | None = None,
-    settled_llm_config: "AnyLLMProvider | None" = None,
     *,
     reflect_id: str,
     tz: tzinfo = timezone.utc,
@@ -684,8 +680,6 @@ async def _run_reflect_agent_inner(
             depends on, or none. With ``abstain``, asked of the first round in place of its pruning and the
             sufficiency check: a likely "none" answers nothing with no LLM call, and otherwise
             the answer reads only the picked candidates.
-        settled_llm_config: writes the answer of a settled pick (only the answer, see
-            ``_answer_picked``) in place of ``llm_config``; unset, ``llm_config`` writes it.
 
     Returns:
         ReflectAgentResult with final answer and metadata
@@ -1121,7 +1115,6 @@ async def _run_reflect_agent_inner(
                 ),
                 synthesis_max_completion_tokens,
                 response_format=SettledAbstainAnswer if settled else AbstainAnswer,
-                llm=settled_llm_config if settled else None,
             ),
             settled=settled,
         )
@@ -2040,7 +2033,7 @@ async def _run_reflect_agent_inner(
                 if abstain and pick_evidence_fn is not None and iteration == 0:
                     pick_start = time.perf_counter()
                     picked_round = await _pick_round(
-                        query, context, tool_results, pick_evidence_fn, reflect_id, abstain_at or _ABSTAIN_AT, tz
+                        query, context, tool_results, pick_evidence_fn, reflect_id, _ABSTAIN_AT, tz
                     )
                     _record_llm(
                         {

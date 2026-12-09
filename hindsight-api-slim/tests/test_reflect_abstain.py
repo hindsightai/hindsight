@@ -109,20 +109,6 @@ async def test_nothing_answers_returns_empty_with_no_llm_call():
 
 
 @pytest.mark.asyncio
-async def test_a_caller_can_lower_the_bar_for_answering_nothing():
-    """A live session's heads-up abstains at none 0.5, not reflect's 0.9."""
-    provider = _ScriptedProvider([])
-    pick = AsyncMock(return_value=EvidencePick(none=0.6, candidates=[0.3, 0.1]))
-
-    result = await _reflect(provider, pick=pick, abstain_at=0.5)
-
-    assert result.abstained and result.text == "" and provider.tool_choices == []
-    assert [c.detail for c in result.llm_trace if c.scope == "decision_pick"] == [
-        "none=0.60 of 2 offered: silent, no LLM"
-    ]
-
-
-@pytest.mark.asyncio
 async def test_the_answer_reads_only_what_the_decision_model_picked():
     provider = _ScriptedProvider([], answer="Memory suffixes are binary: K=1024.")
     pick = AsyncMock(return_value=EvidencePick(none=0.2, candidates=[0.78, 0.02]))
@@ -363,34 +349,6 @@ async def test_a_settled_pick_writes_the_answer_then_whether_it_applies():
             assert not result.abstained and result.text == kept
         else:
             assert result.abstained and result.text == ""
-
-
-@pytest.mark.asyncio
-async def test_the_writer_model_writes_a_settled_answer_and_only_that():
-    """With a writer model set, a settled pick's answer is written by it; a pick the LLM still has to judge
-    is answered by the reflect model."""
-
-    def scripted(reply: dict) -> _ScriptedProvider:
-        p = _ScriptedProvider([])
-
-        def call(**k):
-            prompt = k["messages"][-1]["content"]
-            if "## Memories" not in prompt:
-                return LLMCallResult(content=prompt, usage=TokenUsage(input_tokens=1, output_tokens=1))
-            p.answer_prompts.append(prompt)
-            return LLMCallResult(content=json.dumps(reply), usage=TokenUsage(input_tokens=1, output_tokens=1))
-
-        p.call = AsyncMock(side_effect=call)  # type: ignore[method-assign]
-        return p
-
-    for none, writes in ((0.02, "writer"), (0.5, "reflect")):
-        reflect_llm = scripted({"check": "K differs.", "applies": True, "answer": "From reflect."})
-        writer = scripted({"answer": "From writer."})
-        pick = AsyncMock(return_value=EvidencePick(none=none, candidates=[0.97, 0.01]))
-        result = await _reflect(reflect_llm, pick=pick, settled_llm_config=writer)
-        assert result.text == ("From writer." if writes == "writer" else "From reflect."), none
-        assert len((writer if writes == "writer" else reflect_llm).answer_prompts) == 1
-        assert not (reflect_llm if writes == "writer" else writer).answer_prompts
 
 
 @pytest.mark.asyncio

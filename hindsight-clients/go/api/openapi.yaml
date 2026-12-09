@@ -9519,7 +9519,7 @@ components:
           description: "note, silent, repeat (already sent, or built from this session's\
             \ own turns), dropped, error, `skipped: <why>` (taken but not checked),\
             \ or `not checked: <why>` (set aside before a check: replaced by a newer\
-            \ moment, the request's thoughts used up)."
+            \ moment, or the turn ended first)."
           title: Outcome
           type: string
         gate:
@@ -15818,7 +15818,9 @@ components:
           detail: ""
       properties:
         question:
-          description: headsup (a new request) or conflict (a step of the work).
+          description: "The question reflect was asked. Notes before 2026-12-09 hold\
+            \ headsup (a new request) or conflict (a step of the work), from the two\
+            \ questions the open one replaced."
           title: Question
           type: string
         context:
@@ -15827,6 +15829,7 @@ components:
           title: Context
           type: string
         search_queries:
+          description: "Empty: kept for notes made before 2026-12-09."
           items:
             type: string
           type: array
@@ -15859,7 +15862,6 @@ components:
       - memories
       - question
       - reflect_ms
-      - search_queries
       - steps
       title: NoteTrace
     ObservationIdSample:

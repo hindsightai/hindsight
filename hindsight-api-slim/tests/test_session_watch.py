@@ -31,8 +31,7 @@ def test_a_system_reminder_or_own_note_in_the_user_turn_is_not_a_request():
     _feed(
         s,
         ("message", "user", {"text": "<system-reminder>stuff</system-reminder>"}),
-        ("message", "user", {"text": "🧠 Note from this project's memory (past sessions): keep 7"}),
-        ("message", "user", {"text": "🧠 Note #12 from this project's memory (past sessions and commits): keep 7"}),
+        ("message", "user", {"text": "🧠 Hindsight thought #12: keep 7. Source: a past session."}),
     )
     assert s.pending is None and s.goal == ""
 
@@ -212,7 +211,7 @@ def test_a_saved_reply_leaves_out_the_lines_about_notes():
     reply = (
         "Freed 12 GB from the build caches.\n"
         "> 🧠 **Thanks to Hindsight thought #129**, I left ~/.cache/huggingface alone.\n"
-        "> 🧠 *Hindsight thought #130, set aside* — the 15-folder list; does not apply: no drop.\n"
+        "> 🧠 Hindsight thought #130 — the 15-folder list; no change: no drop.\n"
         "> 🧠 **From Hindsight memory (live session #131)** — K is 1024."
     )
 
@@ -223,7 +222,7 @@ def test_a_saved_reply_leaves_out_the_lines_about_notes():
         ]
 
     assert lines(reply) == ["Freed 12 GB from the build caches."]
-    assert lines("> 🧠 *Hindsight thought #9, already done* — x") == []
+    assert lines("> 🧠 Hindsight thought #9 — x; already had it: y") == []
 
 
 def test_the_file_a_request_points_to_becomes_part_of_the_request():

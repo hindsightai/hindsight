@@ -3471,15 +3471,6 @@ class MemoryEngine(MemoryEngineInterface):
         _reflect_base_llm = _reflect_llm(reflect_model, config.reflect_llm_extra_body or config.llm_extra_body)
         self._reflect_llm_config = _build_llm(_reflect_base_llm, config, "reflect_", reflect_call_defaults)
         self._reflect_llm_config_at_init = self._reflect_llm_config
-        # An abstain reflect whose decision model already picked the memories that answer has no judgement
-        # left, only the note to write, so a faster model can write it: the client-side memory watcher
-        # wrote its notes with flash-lite while the decision model chose. The reflect model's thinking
-        # settings (extra_body) need not fit another model, so it writes without them.
-        self._reflect_abstain_writer_llm = (
-            _reflect_llm(config.reflect_abstain_writer_llm_model, None)
-            if config.reflect_abstain_writer_llm_model
-            else None
-        )
 
         # Mental-model refresh LLM config - the automatic refresh runs the reflect
         # pipeline in the background, where a human is not waiting and the job must
@@ -16528,7 +16519,6 @@ class MemoryEngine(MemoryEngineInterface):
         answer_as_document: bool = False,
         abstain: bool = False,
         search_queries: list[str] | None = None,
-        abstain_at: float | None = None,
         _skip_span: bool = False,
         _operation_label: str = "reflect",
     ) -> ReflectResult:
@@ -16973,12 +16963,6 @@ class MemoryEngine(MemoryEngineInterface):
                             abstain=abstain,
                             search_queries=search_queries,
                             pick_evidence_fn=decision_model.pick_answering if decision_model and abstain else None,
-                            abstain_at=abstain_at,
-                            settled_llm_config=self._reflect_abstain_writer_llm.with_config(
-                                resolved_reflect_config, bank_id=bank_id, operation=_operation_label
-                            )
-                            if self._reflect_abstain_writer_llm is not None and abstain
-                            else None,
                             reflect_id=reflect_id,
                             tz=bank_timezone(resolved_reflect_config),
                         )

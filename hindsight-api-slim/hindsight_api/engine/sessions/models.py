@@ -290,9 +290,12 @@ class TraceMemory(BaseModel):
 class NoteTrace(BaseModel):
     """How the server made a note, step by step. Kept for notes only: they are few."""
 
-    question: str = Field(description="headsup (a new request) or conflict (a step of the work).")
+    question: str = Field(
+        description="The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) "
+        "or conflict (a step of the work), from the two questions the open one replaced."
+    )
     context: str = Field(description="What reflect was told about the work, as sent (cut at 4000 characters).")
-    search_queries: list[str]
+    search_queries: list[str] = Field(default_factory=list, description="Empty: kept for notes made before 2026-12-09.")
     steps: list[TraceStep] = Field(description="Reflect's searches and model calls, in order.")
     memories: list[TraceMemory] = Field(description="The memories the note was written from.")
     answer: str = Field(description="What reflect wrote, before the note went out.")
@@ -337,7 +340,7 @@ class CheckRecord(BaseModel):
     turn_seq: int | None = Field(default=None, description="The `seq` of the turn that made the moment.")
     outcome: str = Field(
         description="note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or "
-        "`not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up)."
+        "`not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
     )
     gate: float | None = Field(default=None, description="The decision model's send probability, when it was asked.")
     ms: int | None = Field(default=None, description="How long the check took.")

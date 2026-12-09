@@ -461,7 +461,6 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     )
     # The check ran during the append (synchronous backend); the note comes back on the next append.
     assert calls and calls[0]["abstain"] is True and calls[0]["query"] == QUESTION
-    assert "abstain_at" not in calls[0]  # reflect's own bar, as for every check
     assert calls[0]["fact_types"] == ["observation"] and calls[0]["exclude_mental_models"] is True
     detail = await s.get(bank, "s1", request_context=request_context)
     assert detail.checks == {"note": 1} and [(n.seq, n.trigger) for n in detail.notes] == [(1, "task")]
@@ -481,7 +480,6 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     assert [n.text for n in r.notes] == ["You used HALF_UP; the rule is HALF_DOWN."]
     assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[1]["context"]
     assert '"new_string": "HALF_UP"' in calls[1]["context"] and "search_queries" not in calls[1]
-    assert "abstain_at" not in calls[1]
 
     await s.append(bank, "s1", _req(*_edit("2", "HALF_UP  # still")), request_context=request_context)
     # Reflect is told both, and a reworded note on the same memories is held back anyway.
@@ -1139,13 +1137,13 @@ async def test_a_wrong_verdict_mutes_the_note_and_a_later_credit_wins(memory, re
     wrong = f"🧠 Hindsight thought #{n.number} said K is 1000. Wrong: the commit sets 1024."
     await s.append(bank, "s1", _req({"id": "a", "role": "assistant", "text": wrong}), request_context=request_context)
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
-    assert state.found_wrong == [note] and state.set_aside == [note] and state.dismissed == [n.seq]
+    assert state.found_wrong == [note] and state.set_aside == [note]
     credit = f"> 🧠 **Thanks to Hindsight thought #{n.number}**, I kept K after all."
     await s.append(bank, "s1", _req({"id": "b", "role": "assistant", "text": credit}), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
     assert (detail.credit_count, detail.dismissed_count) == (1, 0) and detail.notes[0].feedback.verdict == "used"
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
-    assert (state.found_wrong, state.set_aside, state.dismissed, state.credited) == ([], [], [], [n.seq])
+    assert (state.found_wrong, state.set_aside) == ([], [])
 
 
 async def test_notes_are_numbered_across_the_bank_and_found_by_number(memory, request_context, monkeypatch):
@@ -1194,7 +1192,7 @@ async def test_a_note_keeps_every_step_that_made_it_and_each_check_leaves_a_shor
     (sent,) = detail.notes
     assert (sent.moment, sent.gate) == ("Fix the half cent rounding in pay/rounding.py", None)
     trace = sent.trace
-    assert trace is not None and trace.question == "headsup" and trace.answer == note
+    assert trace is not None and trace.question == QUESTION and trace.answer == note
     # Reflect picks its own searches: none are handed to it.
     assert "Fix the half cent rounding" in trace.context and trace.search_queries == []
     assert [m.id for m in trace.memories] == [memory_id]
