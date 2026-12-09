@@ -3164,7 +3164,8 @@
       "same_words": "想法 #{number} 已经一字不差地说过了。",
       "same_memories": "它与想法 #{number} 来自相同的记忆。",
       "own_session": "它只来自本次会话自己的对话，代理已经有了。",
-      "set_aside": "它换了说法，重复了智能体已搁置的想法 #{number}。"
+      "set_aside": "它换了说法，重复了智能体已搁置的想法 #{number}。",
+      "recent": "它换了说法，重复了几分钟前的想法 #{number}。"
     },
     "momentSteps": "{count} 步",
     "heldBack": "已保留",
@@ -3173,7 +3174,8 @@
       "same_words": "与 #{number} 文字相同",
       "same_memories": "与 #{number} 记忆相同",
       "own_session": "来自本会话自己的轮次",
-      "set_aside": "换说法的 #{number}，已搁置"
+      "set_aside": "换说法的 #{number}，已搁置",
+      "recent": "换说法的 #{number}"
     },
     "sectionHeld": "本来要说的话",
     "momentStarts": "时刻开始",

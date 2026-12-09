@@ -441,6 +441,21 @@ async def _thoughts(
     return [ThoughtLog.model_validate(conn.parse_json(r["thought"])) for r in rows]
 
 
+async def _recent_thoughts(conn: Any, bank_id: str, session_id: str, since: datetime) -> list[ThoughtLog]:
+    """The session's thoughts sent since ``since``: the agent answers at its turn's end, so a thought
+    written minutes ago may not have its verdict yet."""
+    rows = await conn.fetch(
+        f"""
+        SELECT thought FROM {fq_table("session_moments")}
+        WHERE bank_id = $1 AND session_id = $2 AND thought_seq IS NOT NULL AND at >= $3 ORDER BY thought_seq
+        """,
+        bank_id,
+        session_id,
+        since,
+    )
+    return [ThoughtLog.model_validate(conn.parse_json(r["thought"])) for r in rows]
+
+
 async def _thoughts_numbered(
     conn: Any, bank_id: str, numbers: list[int], session_id: str | None = None
 ) -> list[ThoughtLog]:
@@ -1051,6 +1066,9 @@ class SessionService:
         # words come from the thoughts' rows.
         async with acquire_with_retry(await self._engine._get_backend()) as conn:
             aside_notes = await _thoughts_numbered(conn, bank_id, list(state.set_aside))
+            recent_notes = await _recent_thoughts(
+                conn, bank_id, session_id, datetime.now(timezone.utc) - timedelta(seconds=W.RECENT_REWORD_S)
+            )
         aside = [n.text for n in aside_notes]
         context = W.situation(goal, m, list(state.sent), aside, state.request_file, list(state.earlier_goals))
         text, error = "", None
@@ -1105,7 +1123,7 @@ class SessionService:
             if W.says_no_problem(text):
                 text = ""
             elif repeat := (
-                W.is_repeat(state, text, memory_ids, aside)
+                W.is_repeat(state, text, memory_ids, aside, [n.text for n in recent_notes])
                 or ("own_session" if await self._from_this_session(bank_id, session_id, memory_ids, rc) else None)
             ):
                 outcome = "repeat"
@@ -1152,8 +1170,9 @@ class SessionService:
                     record.repeat_of = next(
                         (n.number for n in reversed(notes) if set(n.memory_ids) & set(memory_ids)), None
                     )
-                elif repeat == "set_aside":
-                    record.repeat_of = next((n.number for n in aside_notes if W.rewords(text, [n.text])), None)
+                elif repeat in ("set_aside", "recent"):
+                    pool = aside_notes if repeat == "set_aside" else recent_notes
+                    record.repeat_of = next((n.number for n in pool if W.rewords(text, [n.text])), None)
                 if outcome == "thought":
                     W.record_note(state, text, memory_ids)
                     # A note's number counts the bank's notes, so "#123" names one note in the bank.

@@ -3164,7 +3164,8 @@
       "same_words": "Thought #{number} already said this, word for word.",
       "same_memories": "It came from the same memories as thought #{number}.",
       "own_session": "It came only from this session's own conversation, which the agent already has.",
-      "set_aside": "It says again, reworded, what thought #{number} said, which the agent set aside."
+      "set_aside": "It says again, reworded, what thought #{number} said, which the agent set aside.",
+      "recent": "It says again, reworded, what thought #{number} said minutes earlier."
     },
     "momentSteps": "{count, plural, one {# step} other {# steps}}",
     "heldBack": "Held back",
@@ -3173,7 +3174,8 @@
       "same_words": "same words as #{number}",
       "same_memories": "same memories as #{number}",
       "own_session": "from this session's own turns",
-      "set_aside": "reworded #{number}, set aside"
+      "set_aside": "reworded #{number}, set aside",
+      "recent": "reworded #{number}"
     },
     "sectionHeld": "What it would have said",
     "momentStarts": "the moment starts",

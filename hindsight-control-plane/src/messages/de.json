@@ -3164,7 +3164,8 @@
       "same_words": "Gedanke #{number} hat das schon wortgleich gesagt.",
       "same_memories": "Er stammt aus denselben Erinnerungen wie Gedanke #{number}.",
       "own_session": "Er stammt nur aus dem Gespräch dieser Sitzung, das der Agent schon hat.",
-      "set_aside": "Er sagt, anders formuliert, was Gedanke #{number} sagte, den der Agent beiseitegelegt hat."
+      "set_aside": "Er sagt, anders formuliert, was Gedanke #{number} sagte, den der Agent beiseitegelegt hat.",
+      "recent": "Er sagt, anders formuliert, was Gedanke #{number} Minuten zuvor sagte."
     },
     "momentSteps": "{count, plural, one {# Schritt} other {# Schritte}}",
     "heldBack": "Zurückgehalten",
@@ -3173,7 +3174,8 @@
       "same_words": "gleicher Wortlaut wie #{number}",
       "same_memories": "gleiche Erinnerungen wie #{number}",
       "own_session": "aus den eigenen Zügen dieser Sitzung",
-      "set_aside": "umformuliert #{number}, beiseitegelegt"
+      "set_aside": "umformuliert #{number}, beiseitegelegt",
+      "recent": "umformuliert #{number}"
     },
     "sectionHeld": "Was er gesagt hätte",
     "momentStarts": "der Moment beginnt",

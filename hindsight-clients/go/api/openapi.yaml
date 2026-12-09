@@ -15670,6 +15670,7 @@ components:
           - same_memories
           - own_session
           - set_aside
+          - recent
           nullable: true
           type: string
         repeat_of:

@@ -3164,7 +3164,8 @@
       "same_words": "諗法 #{number} 已經一字不差咁講過。",
       "same_memories": "佢同諗法 #{number} 嚟自同一啲記憶。",
       "own_session": "佢淨係嚟自呢個工作階段自己嘅對話，代理已經有。",
-      "set_aside": "佢換咗講法，重複咗代理已經擱置嘅諗法 #{number}。"
+      "set_aside": "佢換咗講法，重複咗代理已經擱置嘅諗法 #{number}。",
+      "recent": "佢換咗講法，重複咗幾分鐘前嘅諗法 #{number}。"
     },
     "momentSteps": "{count} 步",
     "heldBack": "留低咗",
@@ -3173,7 +3174,8 @@
       "same_words": "同 #{number} 一字不差",
       "same_memories": "同 #{number} 嚟自同一啲記憶",
       "own_session": "嚟自呢個工作階段自己嘅輪次",
-      "set_aside": "換講法嘅 #{number}，已擱置"
+      "set_aside": "換講法嘅 #{number}，已擱置",
+      "recent": "換講法嘅 #{number}"
     },
     "sectionHeld": "本來會講嘅嘢",
     "momentStarts": "時刻開始",

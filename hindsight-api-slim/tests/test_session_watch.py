@@ -340,3 +340,5 @@ def test_a_rewording_of_a_thought_the_agent_set_aside_is_a_repeat():
     assert W.is_repeat(state, other, ["m9"], aside) is None
     # A rule the agent used is not in what it set aside: raising it again when it is broken again goes out.
     assert W.is_repeat(state, again, ["m9"], []) is None
+    # A rewording of a thought sent minutes ago is held even before the agent answered it.
+    assert W.is_repeat(state, again, ["m9"], [], [aside[0]]) == "recent"

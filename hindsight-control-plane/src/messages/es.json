@@ -3164,7 +3164,8 @@
       "same_words": "El pensamiento #{number} ya lo dijo, palabra por palabra.",
       "same_memories": "Salió de los mismos recuerdos que el pensamiento #{number}.",
       "own_session": "Salió solo de la conversación de esta sesión, que el agente ya tiene.",
-      "set_aside": "Repite, con otras palabras, lo que dijo el pensamiento #{number}, que el agente dejó de lado."
+      "set_aside": "Repite, con otras palabras, lo que dijo el pensamiento #{number}, que el agente dejó de lado.",
+      "recent": "Repite, con otras palabras, lo que dijo el pensamiento #{number} minutos antes."
     },
     "momentSteps": "{count, plural, one {# paso} other {# pasos}}",
     "heldBack": "Retenido",
@@ -3173,7 +3174,8 @@
       "same_words": "mismas palabras que #{number}",
       "same_memories": "mismos recuerdos que #{number}",
       "own_session": "de los turnos de esta sesión",
-      "set_aside": "#{number} reformulado, dejado de lado"
+      "set_aside": "#{number} reformulado, dejado de lado",
+      "recent": "#{number} reformulado"
     },
     "sectionHeld": "Lo que habría dicho",
     "momentStarts": "empieza el momento",

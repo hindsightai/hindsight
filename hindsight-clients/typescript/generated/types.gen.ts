@@ -6545,9 +6545,9 @@ export type MomentRecord = {
   /**
    * Repeat Reason
    *
-   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or the same claim, reworded, as a thought the agent set aside or found wrong.
+   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or the same claim, reworded, as a thought the agent set aside or found wrong, or as one sent in the last 10 minutes.
    */
-  repeat_reason?: "same_words" | "same_memories" | "own_session" | "set_aside" | null;
+  repeat_reason?: "same_words" | "same_memories" | "own_session" | "set_aside" | "recent" | null;
   /**
    * Repeat Of
    *
