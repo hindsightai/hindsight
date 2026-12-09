@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /**
- * #7107: the details dialog re-reads the operation when the polled list row moves on,
- * so an operation that finishes while the dialog is open stops saying Processing.
+ * #7107: while the open operation is pending or processing, the details dialog re-reads it,
+ * so an operation that finishes while the dialog is open stops saying Processing. It must
+ * work even when the list doesn't hold the operation (batch parents are hidden from it).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -38,23 +39,8 @@ const getOperationStatus = vi
   .mockResolvedValueOnce(details("processing", "2026-12-01T10:00:05Z"))
   .mockResolvedValue(details("completed", "2026-12-01T10:00:09Z"));
 
-// The polled list already has the operation completed.
-const listOperations = vi.fn(async () => ({
-  operations: [
-    {
-      id: "op-1",
-      task_type: "consolidation",
-      items_count: 0,
-      document_id: null,
-      created_at: "2026-12-01T10:00:00Z",
-      updated_at: "2026-12-01T10:00:09Z",
-      completed_at: "2026-12-01T10:00:09Z",
-      status: "completed",
-      error_message: null,
-    },
-  ],
-  total: 1,
-}));
+// The list hides batch parents, so it never carries the open operation.
+const listOperations = vi.fn(async () => ({ operations: [], total: 0 }));
 
 vi.mock("@/lib/api", () => ({
   client: {
@@ -74,11 +60,13 @@ const { BankOperationsView } = await import("@/components/bank-operations-view")
 afterEach(cleanup);
 
 describe("BankOperationsView details dialog", () => {
-  it("re-reads the operation when the polled row has moved on", async () => {
+  it("re-reads a running operation until it finishes, then stops", async () => {
     render(<BankOperationsView />);
-    await waitFor(() => expect(getOperationStatus).toHaveBeenCalledTimes(2));
-    // Once it matches the row, it stops re-reading.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(getOperationStatus).toHaveBeenCalledTimes(2);
-  });
+    expect(await screen.findByText("status.processing")).toBeTruthy();
+    expect(await screen.findByText("status.completed", {}, { timeout: 4000 })).toBeTruthy();
+    // Finished: no more re-reads.
+    const calls = getOperationStatus.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(getOperationStatus.mock.calls.length).toBe(calls);
+  }, 10000);
 });
