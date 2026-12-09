@@ -782,6 +782,7 @@ function Pipeline({
     dropped: t("flowHint.dropped"),
     sent: t("flowHint.sent"),
     used: t("flowHint.used"),
+    known: t("flowHint.known"),
     notNeeded: t("flowHint.notNeeded"),
     wrong: t("flowHint.wrong"),
     noAnswer: t("flowHint.noAnswer"),
@@ -1005,6 +1006,7 @@ const NODE_RECORDS: Partial<Record<FlowKey, (outcome: string) => boolean>> = {
 // Which thoughts an answer stage holds.
 const NODE_VERDICT: Partial<Record<FlowKey, string | null>> = {
   used: "used",
+  known: "known",
   notNeeded: "not_needed",
   wrong: "wrong",
   noAnswer: null,
@@ -1600,6 +1602,7 @@ function OutcomeIcon({ outcome }: { outcome: string }) {
 
 const VERDICT_STYLE = {
   used: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  known: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
   not_needed: "bg-muted text-muted-foreground",
   wrong: "bg-red-500/10 text-red-700 dark:text-red-400",
 } as const;
@@ -1607,11 +1610,13 @@ const VERDICT_STYLE = {
 function verdictLabel(t: Translate, verdict: string | undefined) {
   return verdict === "used"
     ? t("noteUsed")
-    : verdict === "not_needed"
-      ? t("noteNotNeeded")
-      : verdict === "wrong"
-        ? t("noteWrong")
-        : t("noteNoAnswer");
+    : verdict === "known"
+      ? t("noteKnown")
+      : verdict === "not_needed"
+        ? t("noteNotNeeded")
+        : verdict === "wrong"
+          ? t("noteWrong")
+          : t("noteNoAnswer");
 }
 
 function VerdictBadge({ note, t }: { note: SessionNoteLog; t: Translate }) {

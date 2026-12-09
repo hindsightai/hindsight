@@ -2939,6 +2939,7 @@
     "noteMentions": "{used} 件使用 · {skipped} 件不要",
     "noteUsed": "エージェントが使用",
     "noteNotNeeded": "不要",
+    "noteKnown": "既に把握",
     "noteWrong": "誤り",
     "noteNoAnswer": "まだ回答なし",
     "statusLive": "ライブ",
@@ -3014,6 +3015,7 @@
       "dropped": "保留",
       "sent": "エージェントに送信",
       "used": "使用",
+      "known": "既に把握",
       "notNeeded": "不要",
       "wrong": "誤り",
       "noAnswer": "未回答",
@@ -3032,6 +3034,7 @@
       "dropped": "2 回目の判定で保留されました（それが廃止される前のセッション）。",
       "sent": "次のステップでエージェントに届きました。",
       "used": "エージェントはこの考えで作業が変わったと言った。",
+      "known": "正しく作業に関係するが、エージェントは既に把握していた。",
       "notNeeded": "エージェントはすでに対応済み、または当てはまらない。",
       "wrong": "エージェントは出典にそう書いていない、または古いと言った。",
       "noAnswer": "エージェントはまだ何も言っていない。",
@@ -3106,6 +3109,7 @@
     },
     "sumVerdict": {
       "used": "{reason, select, none {エージェントはこれを使いました。} other {エージェントはこれを使いました：{reason}。}}",
+      "known": "{reason, select, none {エージェントは既に把握していました。} other {エージェントは既に把握していました: {reason}。}}",
       "not_needed": "{reason, select, none {エージェントには不要でした。} other {エージェントには不要でした：{reason}。}}",
       "wrong": "{reason, select, none {エージェントは誤りだと言いました。} other {エージェントは誤りだと言いました：{reason}。}}",
       "none": "エージェントはまだ回答していません。"

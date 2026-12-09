@@ -2939,6 +2939,7 @@
     "noteMentions": "{used}개 사용 · {skipped}개 불필요",
     "noteUsed": "에이전트가 사용함",
     "noteNotNeeded": "불필요",
+    "noteKnown": "이미 알고 있음",
     "noteWrong": "잘못됨",
     "noteNoAnswer": "아직 답변 없음",
     "statusLive": "라이브",
@@ -3014,6 +3015,7 @@
       "dropped": "보류",
       "sent": "에이전트에 보냄",
       "used": "사용됨",
+      "known": "이미 알고 있음",
       "notNeeded": "불필요",
       "wrong": "틀림",
       "noAnswer": "아직 응답 없음",
@@ -3032,6 +3034,7 @@
       "dropped": "두 번째 판단에서 보류됨 (그 판단이 없어지기 전의 세션).",
       "sent": "다음 단계에서 에이전트에게 전달됨.",
       "used": "에이전트가 이 생각으로 작업이 바뀌었다고 했습니다.",
+      "known": "맞고 작업과 관련 있지만, 에이전트가 이미 알고 있었습니다.",
       "notNeeded": "에이전트가 이미 했거나 해당되지 않습니다.",
       "wrong": "에이전트가 출처에 그런 말이 없거나 오래됐다고 했습니다.",
       "noAnswer": "에이전트가 아직 아무 말도 하지 않았습니다.",
@@ -3106,6 +3109,7 @@
     },
     "sumVerdict": {
       "used": "{reason, select, none {에이전트가 이것을 사용했습니다.} other {에이전트가 이것을 사용했습니다: {reason}.}}",
+      "known": "{reason, select, none {에이전트가 이미 알고 있었습니다.} other {에이전트가 이미 알고 있었습니다: {reason}.}}",
       "not_needed": "{reason, select, none {에이전트에게는 필요 없었습니다.} other {에이전트에게는 필요 없었습니다: {reason}.}}",
       "wrong": "{reason, select, none {에이전트가 틀렸다고 했습니다.} other {에이전트가 틀렸다고 했습니다: {reason}.}}",
       "none": "에이전트가 아직 답하지 않았습니다."

@@ -46,6 +46,8 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * repo did not hold it yet, and was nudged (2026-11-20). Wrong now needs a contradiction.
  * "A past session cannot be opened": on dedupe-amended (2026-11-23) the note quoted the chat word for
  * word, and the agent still called it wrong because it found no trace of that session to check.
+ * "Already had it" (2026-12-09): "no change" held both a right thought the agent already had and one
+ * that did not apply, so 139 thoughts read by hand had 37 useful or better against 10 credited.
  */
 export const LIVE_DECLARATION =
   "Hindsight is this project's long-term memory, and it thinks alongside you. As you work, thoughts " +
@@ -60,7 +62,9 @@ export const LIVE_DECLARATION =
   "Ask one question: did you do " +
   "anything differently because of it (fix, add, avoid or undo something)? If yes:\n" +
   `${NOTE_CREDIT} <what you did differently>\n` +
-  "If no (you were already doing it, or it does not apply):\n" +
+  "If no, but it is right and bears on your work (you already knew it or were already doing it):\n" +
+  `${NOTE_DISMISS} <what it said>; already had it: <how you had it>\n` +
+  "If no, because it does not apply to your work or only repeats what you just did or said:\n" +
   `${NOTE_DISMISS} <what it said>; no change: <why>\n` +
   "If it is wrong (its source does not say it, or the code or a later decision contradicts it):\n" +
   `${NOTE_DISMISS} <what it said>; wrong: <why>`;

@@ -425,11 +425,11 @@ async def test_without_live_no_check_runs(memory, request_context, monkeypatch):
 
 async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, request_context, monkeypatch):
     calls: list[dict] = []
-    m1 = str(uuid.uuid4())
+    m1, m2 = str(uuid.uuid4()), str(uuid.uuid4())
     answers = [
         ("Before you change pay/rounding.py: half cents round down.", [m1]),  # the heads-up
-        ("You used HALF_UP; the rule is HALF_DOWN.", [m1]),  # an edit against it: said once
-        ("You used HALF_UP; the rule is HALF_DOWN.", [m1]),  # the same words: never said twice
+        ("You used HALF_UP; the rule is HALF_DOWN.", [m1, m2]),  # an edit against it, a new memory: said
+        ("HALF_UP again: half cents round down here.", [m2]),  # reworded, on memories already used: a repeat
     ]
     monkeypatch.setattr(memory, "reflect_async", _reflect_stub(answers, calls))
     bank, s = _bank(), memory.sessions
@@ -464,7 +464,7 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     assert "abstain_at" not in calls[1]
 
     await s.append(bank, "s1", _req(*_edit("2", "HALF_UP  # still")), request_context=request_context)
-    # Whether a reworded note says the same again is reflect's to judge: it is told both.
+    # Reflect is told both, and a reworded note on the same memories is held back anyway.
     assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[2]["context"]
     assert "You used HALF_UP; the rule is HALF_DOWN." in calls[2]["context"]
     detail = await s.get(bank, "s1", request_context=request_context)
@@ -531,6 +531,41 @@ async def test_a_note_already_sent_word_for_word_is_a_repeat(memory, request_con
     await s.append(bank, "s1", _req(*_edit("1", "K = 1000")), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
     assert detail.checks == {"note": 1, "repeat": 1} and [n.text for n in detail.notes] == [rule]
+
+
+@pytest.mark.parametrize(
+    ("sources", "noted"),
+    [
+        (["session:s1"], False),  # built only from this session's own saved turns: the agent has them
+        (["session:s1", "chat:past"], True),  # a real past point restated in this session: kept
+        (["chat:past"], True),
+    ],
+)
+async def test_a_note_resting_on_this_sessions_own_turns_is_not_sent(
+    memory, request_context, monkeypatch, sources, noted
+):
+    own, past = str(uuid.uuid4()), str(uuid.uuid4())
+    answer = ("Before you change bar.js: totals are in points.", [past, own])
+    monkeypatch.setattr(memory, "reflect_async", _reflect_stub([answer], []))
+    units = {
+        past: {"document_id": "chat:older"},
+        own: {"document_id": None, "source_memory_ids": [f"src{i}" for i in range(len(sources))]},
+        **{f"src{i}": {"document_id": d} for i, d in enumerate(sources)},
+    }
+
+    async def get_memory_unit(bank_id, memory_id, request_context):
+        return units.get(memory_id)
+
+    monkeypatch.setattr(memory, "get_memory_unit", get_memory_unit)
+    bank, s = _bank(), memory.sessions
+    await s.append(
+        bank,
+        "s1",
+        _req({"id": "1", "role": "user", "text": "Fix the totals in bar.js"}, thoughts=True, document=False),
+        request_context=request_context,
+    )
+    detail = await s.get(bank, "s1", request_context=request_context)
+    assert detail.checks == ({"note": 1} if noted else {"repeat": 1})
 
 
 async def test_a_turn_end_saves_the_unsaved_turns_into_the_document(memory, request_context, monkeypatch):
@@ -1032,6 +1067,11 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
             "> 🧠 Hindsight thought #7 — K is 1000; wrong: the commit it cites sets 1024.",
             "wrong",
             "the commit it cites sets 1024.",
+        ),
+        (
+            "> 🧠 Hindsight thought #7 — K is 1024; already had it: the fix uses 1024 since the first edit.",
+            "known",
+            "the fix uses 1024 since the first edit.",
         ),
         ("> 🧠 Hindsight thought #7 — K is 1024", "not_needed", "K is 1024"),
         # The shape an agent wrote in beta: a colon, and a sentence before "No change:".

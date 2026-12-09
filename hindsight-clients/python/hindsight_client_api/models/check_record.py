@@ -33,7 +33,7 @@ class CheckRecord(BaseModel):
     trigger: StrictStr
     moment: StrictStr = Field(description="The moment in short: the request or command, or the file an edit touched.")
     turn_seq: Optional[StrictInt] = None
-    outcome: StrictStr = Field(description="note, silent, repeat, dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).")
+    outcome: StrictStr = Field(description="note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).")
     gate: Optional[Union[StrictFloat, StrictInt]] = None
     ms: Optional[StrictInt] = None
     note_number: Optional[StrictInt] = None

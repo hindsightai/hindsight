@@ -2939,6 +2939,7 @@
     "noteMentions": "{used} usadas · {skipped} no necesarias",
     "noteUsed": "Usada por el agente",
     "noteNotNeeded": "No necesaria",
+    "noteKnown": "Ya lo tenía",
     "noteWrong": "Incorrecta",
     "noteNoAnswer": "Sin respuesta aún",
     "statusLive": "En vivo",
@@ -3014,6 +3015,7 @@
       "dropped": "Retenidos",
       "sent": "Enviados al agente",
       "used": "Usados",
+      "known": "Ya lo tenía",
       "notNeeded": "No necesarios",
       "wrong": "Erróneos",
       "noAnswer": "Sin respuesta aún",
@@ -3032,6 +3034,7 @@
       "dropped": "Retenido por una segunda decisión (sesiones de antes de quitarla).",
       "sent": "Llegó al agente en su siguiente paso.",
       "used": "El agente dijo que el pensamiento cambió su trabajo.",
+      "known": "Correcto y relevante, pero el agente ya lo tenía.",
       "notNeeded": "El agente ya lo había hecho, o no aplica.",
       "wrong": "El agente dijo que la fuente no dice eso, o está desactualizado.",
       "noAnswer": "El agente aún no ha dicho nada al respecto.",
@@ -3106,6 +3109,7 @@
     },
     "sumVerdict": {
       "used": "{reason, select, none {El agente lo usó.} other {El agente lo usó: {reason}.}}",
+      "known": "{reason, select, none {El agente ya lo tenía.} other {El agente ya lo tenía: {reason}.}}",
       "not_needed": "{reason, select, none {El agente no lo necesitó.} other {El agente no lo necesitó: {reason}.}}",
       "wrong": "{reason, select, none {El agente dijo que era erróneo.} other {El agente dijo que era erróneo: {reason}.}}",
       "none": "El agente aún no ha respondido."

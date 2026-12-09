@@ -30,7 +30,7 @@ type CheckRecord struct {
 	// The moment in short: the request or command, or the file an edit touched.
 	Moment string `json:"moment"`
 	TurnSeq NullableInt32 `json:"turn_seq,omitempty"`
-	// note, silent, repeat, dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).
+	// note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).
 	Outcome string `json:"outcome"`
 	Gate NullableFloat32 `json:"gate,omitempty"`
 	Ms NullableInt32 `json:"ms,omitempty"`

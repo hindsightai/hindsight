@@ -2939,6 +2939,7 @@
     "noteMentions": "{used} utilisées · {skipped} inutiles",
     "noteUsed": "Utilisée par l'agent",
     "noteNotNeeded": "Inutile",
+    "noteKnown": "Déjà su",
     "noteWrong": "Erronée",
     "noteNoAnswer": "Pas encore de réponse",
     "statusLive": "En direct",
@@ -3014,6 +3015,7 @@
       "dropped": "Retenues",
       "sent": "Envoyées à l'agent",
       "used": "Utilisées",
+      "known": "Déjà su",
       "notNeeded": "Inutiles",
       "wrong": "Fausses",
       "noAnswer": "Sans réponse",
@@ -3032,6 +3034,7 @@
       "dropped": "Retenu par une seconde décision (sessions d'avant son retrait).",
       "sent": "Transmis à l'agent à son étape suivante.",
       "used": "L'agent a dit que la pensée a changé son travail.",
+      "known": "Juste et pertinent, mais l'agent le savait déjà.",
       "notNeeded": "L'agent l'avait déjà fait, ou cela ne s'applique pas.",
       "wrong": "L'agent a dit que la source ne dit pas cela, ou que c'est dépassé.",
       "noAnswer": "L'agent n'en a encore rien dit.",
@@ -3106,6 +3109,7 @@
     },
     "sumVerdict": {
       "used": "{reason, select, none {L'agent l'a utilisée.} other {L'agent l'a utilisée : {reason}.}}",
+      "known": "{reason, select, none {L'agent le savait déjà.} other {L'agent le savait déjà : {reason}.}}",
       "not_needed": "{reason, select, none {L'agent n'en avait pas besoin.} other {L'agent n'en avait pas besoin : {reason}.}}",
       "wrong": "{reason, select, none {L'agent a dit qu'elle était fausse.} other {L'agent a dit qu'elle était fausse : {reason}.}}",
       "none": "L'agent n'a pas encore répondu."

@@ -132,7 +132,7 @@ def test_the_same_situation_is_judged_once_and_there_is_no_cap_on_notes():
     assert W.skip_reason(s, m) is None
     assert W.skip_reason(s, m) == "already judged"
     for rule in ("Retries stay at 7.", "Never log email addresses.", "Dates are stored in UTC.", "Keep 60 GB free."):
-        W.record_note(s, rule)
+        W.record_note(s, rule, [])
     assert W.skip_reason(s, W.Moment(trigger="work", text="something else entirely", recent=[])) is None
 
 
@@ -174,15 +174,20 @@ def test_the_end_of_a_turn_drops_the_work_not_checked_yet_but_not_a_request():
     assert s.pending is not None and s.pending.trigger == "task"
 
 
-def test_the_same_request_with_other_whitespace_is_judged_once_and_a_note_never_repeats_word_for_word():
+def test_the_same_request_is_judged_once_and_a_note_never_repeats_in_words_or_memories():
     s = W.WatchState()
     a = W.Moment(trigger="task", text="Fix the rounding of half cents.", recent=[])
     b = W.Moment(trigger="task", text="Fix the rounding of half cents.\n", recent=[])
     assert W.skip_reason(s, a) is None and W.skip_reason(s, b) == "already judged"
-    W.record_note(s, "Before you change round_cents: half cents round down.")
-    assert W.is_repeat(s, "Before you change round_cents: half cents round down.\n")
-    # A reworded note is reflect's to judge (it reads what the agent was told), not a rule's.
-    assert not W.is_repeat(s, "round_cents: half cents still round down.")
+    W.record_note(s, "Before you change round_cents: half cents round down.", ["m1", "m2"])
+    assert W.is_repeat(s, "Before you change round_cents: half cents round down.\n", ["m9"])
+    # Reworded, from memories already behind a sent note: a repeat (one stale finding went out 10
+    # times in one run, reworded each time).
+    assert W.is_repeat(s, "round_cents: half cents still round down.", ["m2"])
+    # One new memory behind it: it can say something new.
+    assert not W.is_repeat(s, "round_cents: half cents still round down.", ["m2", "m3"])
+    # No memories to compare: only the words count.
+    assert not W.is_repeat(s, "round_cents: half cents still round down.", [])
 
 
 def test_a_request_that_names_no_work_gets_no_heads_up():
@@ -315,4 +320,6 @@ def test_the_latest_step_comes_first_in_a_work_check():
     m = W.Moment(trigger="work", text="agent called Bash: {}\nagent said: the dev key isn't on this machine", recent=[])
     ctx = W.situation("run the evals on dev Gemma", m, [])
     assert ctx.startswith("MY LATEST STEP:\nagent said: the dev key isn't on this machine")
-    assert not W.situation("run the evals", W.Moment(trigger="task", text="run the evals", recent=[]), []).startswith("MY LATEST")
+    assert not W.situation("run the evals", W.Moment(trigger="task", text="run the evals", recent=[]), []).startswith(
+        "MY LATEST"
+    )

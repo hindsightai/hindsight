@@ -104,10 +104,10 @@ export function pipelineCounts(session: SessionDetail) {
       notChecked += count;
     }
   }
-  const verdicts = { not_needed: 0, wrong: 0 };
+  const verdicts = { known: 0, not_needed: 0, wrong: 0 };
   for (const n of session.notes) {
     const v = n.feedback?.verdict;
-    if (v === "not_needed" || v === "wrong") verdicts[v] += 1;
+    if (v === "known" || v === "not_needed" || v === "wrong") verdicts[v] += 1;
   }
   return {
     messages: session.message_count,
@@ -122,6 +122,7 @@ export function pipelineCounts(session: SessionDetail) {
     dropped: session.checks.dropped ?? 0,
     sent: session.checks.note ?? 0,
     used: session.credit_count,
+    known: verdicts.known,
     notNeeded: verdicts.not_needed,
     wrong: verdicts.wrong,
   };
@@ -143,6 +144,7 @@ export type FlowKey =
   | "dropped"
   | "sent"
   | "used"
+  | "known"
   | "notNeeded"
   | "wrong"
   | "noAnswer";
@@ -164,6 +166,7 @@ const TONE: Record<FlowKey, FlowTone> = {
   dropped: "warn",
   sent: "flow",
   used: "good",
+  known: "flow",
   notNeeded: "warn",
   wrong: "bad",
   noAnswer: "quiet",
@@ -199,9 +202,10 @@ export function sessionFlow(c: PipelineCounts) {
     ["wrote", "repeat", c.repeat],
     ["wrote", "dropped", c.dropped],
     ["sent", "used", c.used],
+    ["sent", "known", c.known],
     ["sent", "notNeeded", c.notNeeded],
     ["sent", "wrong", c.wrong],
-    ["sent", "noAnswer", c.sent - c.used - c.notNeeded - c.wrong],
+    ["sent", "noAnswer", c.sent - c.used - c.known - c.notNeeded - c.wrong],
   ];
   const kept = edges.map(([a, b, v]) => [a, b, pos(v)] as const).filter(([, , v]) => v > 0);
   const keys: FlowKey[] = [];
@@ -225,6 +229,7 @@ const FLOW_COLUMN: Record<FlowKey, number> = {
   repeat: 4,
   dropped: 4,
   used: 5,
+  known: 5,
   notNeeded: 5,
   wrong: 5,
   noAnswer: 5,
@@ -369,7 +374,7 @@ export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment
 
 // The stages one check goes through, one per decision, with the main path's name for each: a
 // check either takes the main path through a stage or leaves the workflow there by one of its
-// other outcomes. The agent's answer has no main path: it is one of three.
+// other outcomes. The agent's answer has no main path: it is one of four.
 export const CYCLE_STAGES = ["seen", "checked", "wrote", "sent", "verdict"] as const;
 export type CycleStage = (typeof CYCLE_STAGES)[number];
 export const STAGE_EXITS: Record<CycleStage, FlowKey[]> = {
@@ -377,7 +382,7 @@ export const STAGE_EXITS: Record<CycleStage, FlowKey[]> = {
   checked: ["notChecked", "skipped"],
   wrote: ["silent", "failed"],
   sent: ["repeat"],
-  verdict: ["used", "notNeeded", "wrong"],
+  verdict: ["used", "known", "notNeeded", "wrong"],
 };
 export type StopTone = "done" | "muted" | "warn" | "bad" | "good";
 
@@ -397,6 +402,7 @@ export function cycleOf(
   const verdict = note?.feedback?.verdict;
   if (verdict === "used") return stop("verdict", "used", "good");
   if (verdict === "wrong") return stop("verdict", "wrong", "bad");
+  if (verdict === "known") return stop("verdict", "known", "done");
   if (verdict === "not_needed") return stop("verdict", "notNeeded", "muted");
   return stop("sent", null, "done");
 }
@@ -430,12 +436,13 @@ export function workflowTotals(c: PipelineCounts): Array<{
     },
     {
       stage: "verdict",
-      count: pos(c.used + c.notNeeded + c.wrong),
+      count: pos(c.used + c.known + c.notNeeded + c.wrong),
       exits: [
         exit("used", c.used),
+        exit("known", c.known),
         exit("notNeeded", c.notNeeded),
         exit("wrong", c.wrong),
-        exit("noAnswer", c.sent - c.used - c.notNeeded - c.wrong),
+        exit("noAnswer", c.sent - c.used - c.known - c.notNeeded - c.wrong),
       ],
     },
   ];

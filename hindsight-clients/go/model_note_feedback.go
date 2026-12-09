@@ -21,7 +21,7 @@ var _ MappedNullable = &NoteFeedback{}
 
 // NoteFeedback What the agent said a note did for its work, read from the line it writes about the note.
 type NoteFeedback struct {
-	// used: it changed the work; not_needed: the agent already did it or it does not apply; wrong: its source does not say it, or it is outdated
+	// used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated
 	Verdict string `json:"verdict"`
 	// The agent's own words: what it did, or why not
 	Reason *string `json:"reason,omitempty"`

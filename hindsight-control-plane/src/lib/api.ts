@@ -142,7 +142,7 @@ export interface SessionNoteLog {
   created_at: string;
   /** When the agent received it; null until then. */
   handed_at: string | null;
-  feedback: { verdict: "used" | "not_needed" | "wrong"; reason: string } | null;
+  feedback: { verdict: "used" | "known" | "not_needed" | "wrong"; reason: string } | null;
   /** How the server made the note, step by step. Missing on older notes. */
   trace?: SessionNoteTrace | null;
 }

@@ -278,13 +278,15 @@ session ([below](#reading-a-session)).
 the end of a turn can poll a little longer.
 
 The rules for notes: Hindsight waits for the session to settle before checking (a plan and the command
-right after it are one check), never says the same memory twice, judges the same situation once,
-and sends at most three notes per user request.
+right after it are one check), never sends a note built only from memories an earlier note of the
+session used, nor one resting on a memory built only from the session's own saved turns (the agent
+already has those), and judges the same situation once.
 
 Ask your agent to tell the user about every note, in its reply, with one line naming the note by its
 `number`: `**Thanks to Hindsight thought #12**, <what changed>` for a note it used, and
-`🧠 Hindsight thought #12 — <what it said>; no change: <why>` for one it did not need (`; wrong: <why>`
-when the note is false or outdated). Hindsight reads these lines in the agent's messages as they
+`🧠 Hindsight thought #12 — <what it said>; already had it: <how>` for one that was right but the
+agent already had, `...; no change: <why>` for one that does not apply, and `...; wrong: <why>` when
+the note is false or outdated. Hindsight reads these lines in the agent's messages as they
 stream in, records each note's verdict and reason, and counts each note of the session once: the
 session's `credit_count` (notes used) and `dismissed_count` (notes shown but not used).
 

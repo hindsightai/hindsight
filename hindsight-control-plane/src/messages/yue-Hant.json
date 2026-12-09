@@ -2939,6 +2939,7 @@
     "noteMentions": "{used} 個用咗 · {skipped} 個唔使",
     "noteUsed": "代理用咗",
     "noteNotNeeded": "唔使",
+    "noteKnown": "早已知道",
     "noteWrong": "錯誤",
     "noteNoAnswer": "仲未有回覆",
     "statusLive": "直播中",
@@ -3014,6 +3015,7 @@
       "dropped": "被攔低",
       "sent": "送俾代理",
       "used": "用咗",
+      "known": "早已知道",
       "notNeeded": "唔需要",
       "wrong": "錯",
       "noAnswer": "未回應",
@@ -3032,6 +3034,7 @@
       "dropped": "被第二次判斷留低（嗰個判斷取消之前嘅會話）。",
       "sent": "喺下一步送到代理。",
       "used": "代理話呢個諗法改變咗佢嘅工作。",
+      "known": "啱嘅，同工作有關，但代理早已知道。",
       "notNeeded": "代理已經做咗，或者唔適用。",
       "wrong": "代理話來源冇咁講，或者已經過時。",
       "noAnswer": "代理仲未講過乜。",
@@ -3106,6 +3109,7 @@
     },
     "sumVerdict": {
       "used": "{reason, select, none {代理用咗佢。} other {代理用咗佢：{reason}。}}",
+      "known": "{reason, select, none {代理早已知道。} other {代理早已知道：{reason}。}}",
       "not_needed": "{reason, select, none {代理唔需要佢。} other {代理唔需要佢：{reason}。}}",
       "wrong": "{reason, select, none {代理話佢錯。} other {代理話佢錯：{reason}。}}",
       "none": "代理仲未回應。"

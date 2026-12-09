@@ -47,6 +47,7 @@ MIN_REQUEST_WORDS = 5
 _SLASH_OR_URL = re.compile(r"(?<!\S)/[\w:.-]+|https?://\S+")
 _WORK_WORD = re.compile(r"[^\W_][\w'-]*")
 SET_ASIDE_KEPT = 20
+SENT_MEMORIES_KEPT = 300
 # Scheduled jobs: 8 of 37 bad notes in beta told a job what its own instruction file already said, or
 # what that file makes an exception to, because the check saw only "Read JOB.md and do what it says".
 REQUEST_FILE = re.compile(r"[\w./~-]+\.(?:md|txt|ya?ml|json|toml)\b")
@@ -146,6 +147,8 @@ class WatchState(BaseModel):
     earlier_goals: list[str] = Field(default_factory=list)
     files: list[FileChange] = Field(default_factory=list)
     sent: list[str] = Field(default_factory=list)
+    # The memories the sent notes were built from: a note built only from these is a repeat.
+    sent_memories: list[str] = Field(default_factory=list)
     judged: list[str] = Field(default_factory=list)
     # The notes (by seq) the agent told the user it used, and the ones it said it did not need.
     credited: list[int] = Field(default_factory=list)
@@ -432,15 +435,24 @@ def says_no_problem(text: str) -> bool:
     return bool(_NO_PROBLEM.search(text))
 
 
-def is_repeat(state: WatchState, text: str) -> bool:
-    """The same words already sent. Whether a reworded note says the same thing is reflect's to judge:
-    it reads what the agent was already told. (A conflict built only from memories an earlier one used
-    was held back too, until 2026-12-08: the same memory can back a different point.)"""
-    return text.strip() in state.sent
+def is_repeat(state: WatchState, text: str, memory_ids: list[str]) -> bool:
+    """The same words already sent, or a note built only from memories earlier notes in this session
+    were built from.
+
+    The memory rule was dropped on 2026-12-08 (the same memory can back a different point) and left to
+    reflect, which reads what the agent was already told. Reflect kept rewording them anyway: on
+    2026-12-09, 46 of 182 notes rested only on memories an earlier note had used, and the agent used
+    one of them. One stale finding went out 10 times in one run, reworded each time."""
+    if text.strip() in state.sent:
+        return True
+    return bool(memory_ids) and set(memory_ids) <= set(state.sent_memories)
 
 
-def record_note(state: WatchState, text: str) -> None:
+def record_note(state: WatchState, text: str, memory_ids: list[str]) -> None:
     state.sent.append(text.strip())
+    state.sent_memories = [*state.sent_memories, *(i for i in memory_ids if i not in state.sent_memories)][
+        -SENT_MEMORIES_KEPT:
+    ]
 
 
 def readable(text: str) -> str:

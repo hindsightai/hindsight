@@ -2939,6 +2939,7 @@
     "noteMentions": "{used} 則採用 · {skipped} 則不需要",
     "noteUsed": "代理已採用",
     "noteNotNeeded": "不需要",
+    "noteKnown": "已經知道",
     "noteWrong": "錯誤",
     "noteNoAnswer": "尚無回覆",
     "statusLive": "直播中",
@@ -3014,6 +3015,7 @@
       "dropped": "被攔下",
       "sent": "送給代理",
       "used": "已採用",
+      "known": "已經知道",
       "notNeeded": "不需要",
       "wrong": "錯誤",
       "noAnswer": "尚未回應",
@@ -3032,6 +3034,7 @@
       "dropped": "被第二次判斷攔下（該判斷移除之前的工作階段）。",
       "sent": "在下一步送達代理。",
       "used": "代理說這個想法改變了它的工作。",
+      "known": "正確且與工作相關，但代理已經知道。",
       "notNeeded": "代理已經做過，或不適用。",
       "wrong": "代理說來源並沒有這麼說，或已過時。",
       "noAnswer": "代理還沒有對此表態。",
@@ -3106,6 +3109,7 @@
     },
     "sumVerdict": {
       "used": "{reason, select, none {代理用上了它。} other {代理用上了它：{reason}。}}",
+      "known": "{reason, select, none {代理已經知道。} other {代理已經知道：{reason}。}}",
       "not_needed": "{reason, select, none {代理不需要它。} other {代理不需要它：{reason}。}}",
       "wrong": "{reason, select, none {代理說它是錯的。} other {代理說它是錯的：{reason}。}}",
       "none": "代理還沒有回應。"

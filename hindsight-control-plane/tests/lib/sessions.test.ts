@@ -129,6 +129,7 @@ describe("sessions", () => {
     dropped: 1,
     sent: 2,
     used: 1,
+    known: 0,
     notNeeded: 0,
     wrong: 0,
   };
@@ -159,6 +160,10 @@ describe("sessions", () => {
     // Moments set aside before a check count as seen, not as checked.
     expect(edges({ ...counts, notChecked: 3 })).toEqual(
       expect.arrayContaining(["messages>checked=23", "checked>notChecked=3"])
+    );
+    // A thought the agent already had is its own answer, out of what is still waiting.
+    expect(edges({ ...counts, used: 0, known: 1 })).toEqual(
+      expect.arrayContaining(["sent>known=1", "sent>noAnswer=1"])
     );
     // No node without a link ("failed", "wrong", "notNeeded" had nothing).
     expect(sessionFlow(counts).nodes.map((n) => n.key)).not.toContain("failed");
@@ -423,6 +428,7 @@ describe("the workflow for the whole session", () => {
       repeat: 1,
       dropped: 1,
       used: 1,
+      known: 0,
       notNeeded: 1,
       wrong: 2,
     } as Parameters<typeof workflowTotals>[0];
@@ -443,7 +449,7 @@ describe("the workflow for the whole session", () => {
       { key: "silent", count: 4 },
       { key: "failed", count: 1 },
     ]);
-    expect(totals[4].exits.map((x) => x.key)).toEqual(["used", "notNeeded", "wrong", "noAnswer"]);
+    expect(totals[4].exits.map((x) => x.key)).toEqual(["used", "known", "notNeeded", "wrong", "noAnswer"]);
     expect(totals[4].exits.find((x) => x.key === "noAnswer")?.count).toBe(0);
     // Held back is shown only where a session has some: it is from before reflect alone decided.
     expect(totals[3].exits.map((x) => x.key)).toEqual(["repeat", "dropped"]);

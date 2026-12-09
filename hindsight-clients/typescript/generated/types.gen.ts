@@ -1394,7 +1394,7 @@ export type CheckRecord = {
   /**
    * Outcome
    *
-   * note, silent, repeat, dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).
+   * note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, the request's thoughts used up).
    */
   outcome: string;
   /**
@@ -6547,9 +6547,9 @@ export type NoteFeedback = {
   /**
    * Verdict
    *
-   * used: it changed the work; not_needed: the agent already did it or it does not apply; wrong: its source does not say it, or it is outdated
+   * used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated
    */
-  verdict: "used" | "not_needed" | "wrong";
+  verdict: "used" | "known" | "not_needed" | "wrong";
   /**
    * Reason
    *

@@ -145,6 +145,10 @@ NOTE_SEARCH_RE = re.compile(r"#?(\d+)")
 # false or outdated, else not needed ("no change:", or the older ", already done" / ", set aside").
 _WRONG_RE = re.compile(r"[;.]\s*wrong:\s*", re.I)
 _NO_CHANGE_RE = re.compile(r"[;.]\s*no change:\s*", re.I)
+# "already had it:": right and on the work, but the agent had it already. Split from "no change"
+# (2026-12-09): that one answer held confirmations, off-topic notes and recaps alike, so a reading of
+# 139 thoughts found 37 useful or better where the agent's verdicts showed 10 used.
+_KNOWN_RE = re.compile(r"[;.]\s*already had it:\s*", re.I)
 MAX_FEEDBACK_REASON = 500
 
 
@@ -153,7 +157,8 @@ def note_feedback(text: str) -> dict[int, NoteFeedback]:
 
     Bound to the lines the agent is asked to write (coding-agents ``live.ts``): "**Thanks to
     Hindsight thought #N**, <what changed>" is used; "Hindsight thought #N — <what it said>; no
-    change: <why>" is not needed, and "...; wrong: <why>" is wrong. Used wins within one message.
+    change: <why>" is not needed, "...; already had it: <how>" is known, and "...; wrong: <why>" is
+    wrong. Used wins within one message.
     """
     out: dict[int, NoteFeedback] = {}
     for line in text.splitlines():
@@ -165,8 +170,11 @@ def note_feedback(text: str) -> dict[int, NoteFeedback]:
             rest = line[m.end() :]
             wrong = _WRONG_RE.search(rest)
             no_change = _NO_CHANGE_RE.search(rest)
+            known = _KNOWN_RE.search(rest)
             if wrong:
                 fb = NoteFeedback(verdict="wrong", reason=rest[wrong.end() :].strip()[:MAX_FEEDBACK_REASON])
+            elif known:
+                fb = NoteFeedback(verdict="known", reason=rest[known.end() :].strip()[:MAX_FEEDBACK_REASON])
             else:
                 why = rest[no_change.end() :] if no_change else rest
                 fb = NoteFeedback(verdict="not_needed", reason=why.strip(" ,—:*-")[:MAX_FEEDBACK_REASON])
@@ -973,7 +981,9 @@ class SessionService:
         if text and not error:
             if W.says_no_problem(text):
                 text = ""
-            elif W.is_repeat(state, text):
+            elif W.is_repeat(state, text, memory_ids) or await self._from_this_session(
+                bank_id, session_id, memory_ids, rc
+            ):
                 outcome = "repeat"
             else:
                 source = await self._source_of(bank_id, memory_ids, text, rc)
@@ -1006,7 +1016,7 @@ class SessionService:
                 notes = _notes_of(conn, row["notes"])
                 number = 0
                 if outcome == "note":
-                    W.record_note(state, text)
+                    W.record_note(state, text, memory_ids)
                     # A note's number counts the bank's notes, so "#123" names one note in the bank.
                     # The bank row lock keeps two sessions from taking the same number at once.
                     # ponytail: deleting the session that holds the highest number lets it be given
@@ -1062,6 +1072,45 @@ class SessionService:
                     number,
                 )
                 await self._record(conn, bank_id, session_id, [record], checked=True)
+
+    async def _from_this_session(
+        self, bank_id: str, session_id: str, memory_ids: list[str], rc: RequestContext
+    ) -> bool:
+        """Whether the note rests on a memory built only from this session's own saved turns.
+
+        A live session saves as it goes, so its own turns come back from memory: the agent's last step,
+        its own finding, the user's request, read back as a past decision. Added on 2026-10-21 (a note
+        built ONLY from such memories), lost when the watcher moved to batches (2026-12-08), back on
+        2026-12-09 for a note with ANY such memory: 28 of 182 notes that day, 3 of them used (each a
+        long session's own earlier step, past what the agent still had in view). A memory with a
+        source outside this session is a real past one. Unknown -> False: the note stands.
+        """
+        if not memory_ids:
+            return False
+        try:
+            backend = await self._engine._get_backend()
+            async with acquire_with_retry(backend) as conn:
+                own = await conn.fetchval(
+                    f"SELECT document_id FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2",
+                    bank_id,
+                    session_id,
+                )
+            if not own:
+                return False
+            for mid in memory_ids:
+                unit = await self._engine.get_memory_unit(bank_id, mid, request_context=rc)
+                if not unit:
+                    continue
+                sources = unit.get("source_memory_ids") or []
+                docs = {unit.get("document_id")} if not sources else set()
+                for sid in sources:
+                    src = await self._engine.get_memory_unit(bank_id, sid, request_context=rc)
+                    docs.add((src or {}).get("document_id"))
+                if docs == {own}:
+                    return True
+        except Exception as e:  # unknown: the note stands
+            logger.warning(f"session own-source check failed for {bank_id}: {e}")
+        return False
 
     async def _source_of(self, bank_id: str, memory_ids: list[str], note: str, rc: RequestContext) -> SourcePick | None:
         """Where the note comes from, so the reader can check it: the sentence that backs the note best
