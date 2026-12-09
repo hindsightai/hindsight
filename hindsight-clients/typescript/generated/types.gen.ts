@@ -1392,6 +1392,12 @@ export type CheckRecord = {
    */
   turn_seq?: number | null;
   /**
+   * From Seq
+   *
+   * The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`.
+   */
+  from_seq?: number | null;
+  /**
    * Outcome
    *
    * note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
@@ -1407,6 +1413,18 @@ export type CheckRecord = {
    * Note Number
    */
   note_number?: number | null;
+  /**
+   * Repeat Reason
+   *
+   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a memory built only from this session's own turns.
+   */
+  repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
+  /**
+   * Repeat Of
+   *
+   * The number of the thought a `repeat` repeated.
+   */
+  repeat_of?: number | null;
 };
 
 /**
@@ -6598,6 +6616,12 @@ export type NoteLog = {
    * The `seq` of the turn that made the moment it judged.
    */
   turn_seq?: number | null;
+  /**
+   * From Seq
+   *
+   * The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`.
+   */
+  from_seq?: number | null;
   /**
    * Memory Ids
    */

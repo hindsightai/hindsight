@@ -36,13 +36,14 @@ class NoteLog(BaseModel):
     trigger: StrictStr = Field(description="What it answered: task (a request) or work (a batch of the agent's work).")
     moment: Optional[StrictStr] = Field(default='', description="The moment the check judged, in short (never code).")
     turn_seq: Optional[StrictInt] = None
+    from_seq: Optional[StrictInt] = None
     memory_ids: List[StrictStr]
     source: Optional[SessionNoteSource] = None
     trace: Optional[NoteTrace] = None
     created_at: datetime
     handed_at: Optional[datetime] = None
     feedback: Optional[NoteFeedback] = None
-    __properties: ClassVar[List[str]] = ["seq", "number", "text", "trigger", "moment", "turn_seq", "memory_ids", "source", "trace", "created_at", "handed_at", "feedback"]
+    __properties: ClassVar[List[str]] = ["seq", "number", "text", "trigger", "moment", "turn_seq", "from_seq", "memory_ids", "source", "trace", "created_at", "handed_at", "feedback"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -97,6 +98,11 @@ class NoteLog(BaseModel):
         if self.turn_seq is None and "turn_seq" in self.model_fields_set:
             _dict['turn_seq'] = None
 
+        # set to None if from_seq (nullable) is None
+        # and model_fields_set contains the field
+        if self.from_seq is None and "from_seq" in self.model_fields_set:
+            _dict['from_seq'] = None
+
         # set to None if source (nullable) is None
         # and model_fields_set contains the field
         if self.source is None and "source" in self.model_fields_set:
@@ -135,6 +141,7 @@ class NoteLog(BaseModel):
             "trigger": obj.get("trigger"),
             "moment": obj.get("moment") if obj.get("moment") is not None else '',
             "turn_seq": obj.get("turn_seq"),
+            "from_seq": obj.get("from_seq"),
             "memory_ids": obj.get("memory_ids"),
             "source": SessionNoteSource.from_dict(obj["source"]) if obj.get("source") is not None else None,
             "trace": NoteTrace.from_dict(obj["trace"]) if obj.get("trace") is not None else None,

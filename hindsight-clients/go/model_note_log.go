@@ -32,6 +32,7 @@ type NoteLog struct {
 	// The moment the check judged, in short (never code).
 	Moment *string `json:"moment,omitempty"`
 	TurnSeq NullableInt32 `json:"turn_seq,omitempty"`
+	FromSeq NullableInt32 `json:"from_seq,omitempty"`
 	MemoryIds []string `json:"memory_ids"`
 	Source NullableSessionNoteSource `json:"source,omitempty"`
 	Trace NullableNoteTrace `json:"trace,omitempty"`
@@ -237,6 +238,48 @@ func (o *NoteLog) SetTurnSeqNil() {
 // UnsetTurnSeq ensures that no value is present for TurnSeq, not even an explicit nil
 func (o *NoteLog) UnsetTurnSeq() {
 	o.TurnSeq.Unset()
+}
+
+// GetFromSeq returns the FromSeq field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *NoteLog) GetFromSeq() int32 {
+	if o == nil || IsNil(o.FromSeq.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.FromSeq.Get()
+}
+
+// GetFromSeqOk returns a tuple with the FromSeq field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *NoteLog) GetFromSeqOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.FromSeq.Get(), o.FromSeq.IsSet()
+}
+
+// HasFromSeq returns a boolean if a field has been set.
+func (o *NoteLog) HasFromSeq() bool {
+	if o != nil && o.FromSeq.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetFromSeq gets a reference to the given NullableInt32 and assigns it to the FromSeq field.
+func (o *NoteLog) SetFromSeq(v int32) {
+	o.FromSeq.Set(&v)
+}
+// SetFromSeqNil sets the value for FromSeq to be an explicit nil
+func (o *NoteLog) SetFromSeqNil() {
+	o.FromSeq.Set(nil)
+}
+
+// UnsetFromSeq ensures that no value is present for FromSeq, not even an explicit nil
+func (o *NoteLog) UnsetFromSeq() {
+	o.FromSeq.Unset()
 }
 
 // GetMemoryIds returns the MemoryIds field value
@@ -474,6 +517,9 @@ func (o NoteLog) ToMap() (map[string]interface{}, error) {
 	}
 	if o.TurnSeq.IsSet() {
 		toSerialize["turn_seq"] = o.TurnSeq.Get()
+	}
+	if o.FromSeq.IsSet() {
+		toSerialize["from_seq"] = o.FromSeq.Get()
 	}
 	toSerialize["memory_ids"] = o.MemoryIds
 	if o.Source.IsSet() {

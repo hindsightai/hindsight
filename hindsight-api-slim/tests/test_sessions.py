@@ -488,6 +488,10 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     detail = await s.get(bank, "s1", request_context=request_context)
     assert detail.checks == {"note": 2, "repeat": 1}
     assert (detail.check_count, detail.note_count) == (3, 2) and not detail.checking
+    # The repeat says why and which thought it repeated; a batch of work names its first turn.
+    repeat = detail.recent_checks[-1]
+    assert (repeat.repeat_reason, repeat.repeat_of) == ("same_memories", detail.notes[1].number)
+    assert repeat.from_seq is not None and repeat.from_seq <= repeat.turn_seq
     assert detail.acked_note == 1  # the client acknowledged the heads-up only
 
 

@@ -37,6 +37,7 @@ import {
   busiestColumn,
   sessionFlow,
   checkSummary,
+  readableMoment,
   cycleOf,
   workflowTotals,
   CYCLE_STAGES,
@@ -1025,7 +1026,25 @@ function NodeDialog({
   let body: ReactNode = null;
   if (node) {
     const match = NODE_RECORDS[node.key];
-    if (match) {
+    if (node.key === "sent" || node.key in NODE_VERDICT) {
+      // What went to the agent is a thought: list the thoughts, not the moments behind them.
+      const verdict = NODE_VERDICT[node.key];
+      const notes = session.notes
+        .filter((n) => node.key === "sent" || (n.feedback?.verdict ?? null) === verdict)
+        .reverse();
+      body =
+        notes.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
+        ) : (
+          <ul className="min-w-0 space-y-1.5 overflow-y-auto pr-1">
+            {notes.map((n) => (
+              <li key={n.seq}>
+                <NoteRow note={n} t={t} onOpen={onOpen} />
+              </li>
+            ))}
+          </ul>
+        );
+    } else if (match) {
       const records = (session.recent_checks ?? []).filter((c) => match(c.outcome)).reverse();
       body = (
         <>
@@ -1035,49 +1054,16 @@ function NodeDialog({
           {records.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
           ) : (
-            <ul className="space-y-1">
+            <ul className="min-w-0 space-y-1 overflow-y-auto pr-1">
               {records.map((c) => (
                 <li key={checkKey(c)}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen({ kind: "check", check: c })}
-                    className={cn(
-                      ROW_BUTTON,
-                      "flex items-center gap-2 rounded-md border border-border/40 px-2 py-1.5 text-xs hover:bg-muted/40"
-                    )}
-                  >
-                    <OutcomeIcon outcome={c.outcome} />
-                    <span className="shrink-0 text-muted-foreground">
-                      {triggerLabel(t, c.trigger)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-mono">{c.moment}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      {new Date(c.at).toLocaleString(locale)}
-                    </span>
-                  </button>
+                  <MomentRow check={c} t={t} locale={locale} onOpen={onOpen} />
                 </li>
               ))}
             </ul>
           )}
         </>
       );
-    } else if (node.key in NODE_VERDICT) {
-      const verdict = NODE_VERDICT[node.key];
-      const notes = session.notes
-        .filter((n) => (n.feedback?.verdict ?? null) === verdict)
-        .reverse();
-      body =
-        notes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {notes.map((n) => (
-              <li key={n.seq}>
-                <NoteRow note={n} t={t} onOpen={onOpen} />
-              </li>
-            ))}
-          </ul>
-        );
     } else {
       body = (
         <>
@@ -1093,7 +1079,7 @@ function NodeDialog({
   }
   return (
     <Dialog open={!!node} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] gap-3 p-4 sm:max-w-2xl sm:p-6">
+      <DialogContent className="flex max-h-[85dvh] w-[calc(100vw-1rem)] flex-col gap-3 overflow-hidden p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
           <DialogTitle>
             {node?.name} · {node?.value.toLocaleString()}
@@ -1643,6 +1629,56 @@ function NoteRow({
   );
 }
 
+/** One moment in a list: what kind it was, what it was in words (a tool call reads as its tool and
+ *  target, not as the watcher's raw line), how its check ended and when. */
+function MomentRow({
+  check,
+  t,
+  locale,
+  onOpen,
+}: {
+  check: SessionCheckRecord;
+  t: Translate;
+  locale: string;
+  onOpen: (item: Opened) => void;
+}) {
+  const line = readableMoment(check.moment);
+  const head = outcomeHead(check.outcome);
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen({ kind: "check", check })}
+      className={cn(
+        ROW_BUTTON,
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md border border-border/40 px-3 py-2 hover:bg-muted/40"
+      )}
+    >
+      <OutcomeIcon outcome={check.outcome} />
+      <span className="min-w-0">
+        <span className="block truncate text-xs text-muted-foreground">
+          {triggerLabel(t, check.trigger)}
+          {line.tool && <span className="font-mono"> · {line.tool}</span>}
+        </span>
+        <span className="block truncate text-sm">{line.text || check.moment}</span>
+      </span>
+      <span className="text-right text-xs tabular-nums text-muted-foreground">
+        <span className="block">{head ? t(`outcome.${head}`) : check.outcome}</span>
+        <span className="block">{timeOf(check.at, locale)}</span>
+      </span>
+    </button>
+  );
+}
+
+/** A dialog section, titled the way the memory and document dialogs title theirs. */
+function DialogSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="min-w-0">
+      <div className="mb-2 text-xs font-bold uppercase text-muted-foreground">{title}</div>
+      <div className="space-y-1.5 text-sm">{children}</div>
+    </section>
+  );
+}
+
 /** The details of one timeline item. A check that wrote a thought links to that thought. */
 function ItemDialog({
   sessionId,
@@ -1695,6 +1731,7 @@ function ItemDialog({
         sessionId={sessionId}
         check={opened.check}
         thought={thought}
+        notes={notes}
         t={t}
         locale={locale}
         onOpen={onOpen}
@@ -1714,7 +1751,7 @@ function ItemDialog({
   }
   return (
     <Dialog open={!!opened} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] gap-3 p-4 sm:max-w-5xl sm:p-6">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] gap-3 overflow-y-auto p-4 sm:max-w-5xl sm:p-6">
         {body}
       </DialogContent>
     </Dialog>
@@ -1726,6 +1763,8 @@ function roleLabel(t: Translate, role: string) {
 }
 
 type MomentTurns = { turns: SessionTurn[]; failed: boolean };
+// The most turns a moment's dialog reads back from the turn that made it.
+const MOMENT_TURNS_MAX = 60;
 const NO_MOMENT: MomentTurns = { turns: [], failed: false };
 
 /**
@@ -1735,17 +1774,27 @@ const NO_MOMENT: MomentTurns = { turns: [], failed: false };
  * wrong line when turns arrived in bursts. Records from before `turn_seq` was kept read
  * nothing: the dialog shows the moment's text alone.
  */
-function useMomentTurns(sessionId: string, turnSeq: number | null | undefined) {
+function useMomentTurns(
+  sessionId: string,
+  turnSeq: number | null | undefined,
+  fromSeq?: number | null
+) {
   const { currentBank } = useBank();
   const [data, setData] = useState<MomentTurns | null>(null);
   useEffect(() => {
     if (!currentBank || turnSeq == null) return;
     let live = true;
+    // The whole batch (from its first turn) and a few turns around it, capped for a long batch.
+    const from = Math.max(
+      1,
+      turnSeq - MOMENT_TURNS_MAX,
+      Math.min(fromSeq ?? turnSeq, turnSeq - MOMENT_BEFORE)
+    );
     client
       .getSessionTurns(currentBank, sessionId, {
-        fromSeq: Math.max(1, turnSeq - MOMENT_BEFORE),
+        fromSeq: from,
         toSeq: turnSeq + MOMENT_AFTER,
-        limit: MOMENT_BEFORE + MOMENT_AFTER + 1,
+        limit: turnSeq + MOMENT_AFTER - from + 1,
       })
       .then(
         (page) => live && setData({ turns: page.items, failed: false }),
@@ -1754,7 +1803,7 @@ function useMomentTurns(sessionId: string, turnSeq: number | null | undefined) {
     return () => {
       live = false;
     };
-  }, [currentBank, sessionId, turnSeq]);
+  }, [currentBank, sessionId, turnSeq, fromSeq]);
   return turnSeq == null ? NO_MOMENT : data;
 }
 
@@ -1803,31 +1852,19 @@ function Bubble({
   );
 }
 
-/** A numbered step of a story: one short sentence, then one box. */
-function StoryStep({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <li className="flex min-w-0 gap-3">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-        {n}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="mb-1.5 text-sm font-medium">{title}</div>
-        <div className="space-y-1.5 rounded-lg border border-border/60 p-3 text-sm">{children}</div>
-      </div>
-    </li>
-  );
-}
-
-/** The moment's turn with up to two turns before it, or the moment's text alone. */
+/** Every turn of the moment, from its first (a batch of work spans several) to the one that made
+ *  it, which is marked; before batches were recorded, that turn and the two before it. */
 function MomentBox({
   win,
   moment,
+  fromSeq,
   fallback,
   t,
   locale,
 }: {
   win: MomentTurns | null;
   moment: SessionTurn | null;
+  fromSeq?: number | null;
   fallback: string;
   t: Translate;
   locale: string;
@@ -1840,21 +1877,21 @@ function MomentBox({
       </p>
     );
   }
+  const first = fromSeq ?? moment.seq - 2;
   return (
-    <>
+    <div className="max-h-[45dvh] space-y-1.5 overflow-y-auto pr-1">
       {win.turns
-        .filter((x) => x.seq >= moment.seq - 2 && x.seq <= moment.seq)
+        .filter((x) => x.seq >= first && x.seq <= moment.seq)
         .map((turn) => (
           <Bubble
             key={turn.seq}
             turn={turn}
             t={t}
             locale={locale}
-            dim={turn.seq !== moment.seq}
             marked={turn.seq === moment.seq ? t("theMoment") : null}
           />
         ))}
-    </>
+    </div>
   );
 }
 
@@ -1921,13 +1958,13 @@ function ThoughtView({
   onOpenDocument: (id: string) => void;
 }) {
   const [tab, setTab] = useState<DialogTab>("story");
-  const win = useMomentTurns(sessionId, note.turn_seq);
+  const win = useMomentTurns(sessionId, note.turn_seq, note.from_seq);
   const ctx = momentContext(win?.turns ?? [], note.turn_seq, note.handed_at);
   const sum = thoughtSummary(note, ctx.moment?.content ?? null);
   const tr = note.trace ?? null;
   const src = note.source;
   const tabs: Array<{ id: DialogTab; label: string }> = [
-    { id: "story", label: t("tabStory") },
+    { id: "story", label: t("tabThought") },
     { id: "conversation", label: t("tabConversation") },
     ...(tr ? [{ id: "hood" as const, label: t("tabHood") }] : []),
   ];
@@ -1947,17 +1984,20 @@ function ThoughtView({
       <UnderlineTabs tabs={tabs} value={tab} onChange={setTab} className="mb-1" />
 
       {tab === "story" && (
-        <ol className="space-y-4">
-          <StoryStep n={1} title={t("storyHappened")}>
+        <div className="space-y-5">
+          <DialogSection
+            title={t(note.trigger === "task" ? "sectionTheRequest" : "sectionTheWork")}
+          >
             <MomentBox
               win={win}
               moment={ctx.moment}
+              fromSeq={note.from_seq}
               fallback={note.moment ?? ""}
               t={t}
               locale={locale}
             />
-          </StoryStep>
-          <StoryStep n={2} title={t("storyRemembered")}>
+          </DialogSection>
+          <DialogSection title={t("sectionRemembered")}>
             {tr?.memories[0] && <p className="line-clamp-3">{tr.memories[0].text}</p>}
             {src?.quote && <blockquote className="italic">“{src.quote}”</blockquote>}
             {src?.document_id && (
@@ -1978,17 +2018,17 @@ function ThoughtView({
             {!tr?.memories[0] && !src?.quote && (
               <p className="text-muted-foreground">{t("notRecorded")}</p>
             )}
-          </StoryStep>
-          <StoryStep n={3} title={t("storyTold")}>
+          </DialogSection>
+          <DialogSection title={t("sectionTold")}>
             <p className="whitespace-pre-wrap break-words">{note.text}</p>
-          </StoryStep>
-          <StoryStep n={4} title={t("storyDid")}>
+          </DialogSection>
+          <DialogSection title={t("sectionAnswer")}>
             <p>{t(`sumVerdict.${sum.verdict}`, { reason: sum.reason ?? "none" })}</p>
             {ctx.agentAfter.map((turn) => (
               <Bubble key={turn.seq} turn={turn} t={t} locale={locale} />
             ))}
-          </StoryStep>
-        </ol>
+          </DialogSection>
+        </div>
       )}
       {tab === "conversation" && (
         <ConversationTab
@@ -2008,6 +2048,7 @@ function CheckView({
   sessionId,
   check,
   thought,
+  notes,
   t,
   locale,
   onOpen,
@@ -2015,15 +2056,18 @@ function CheckView({
   sessionId: string;
   check: SessionCheckRecord;
   thought: SessionNoteLog | undefined;
+  notes: SessionNoteLog[];
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
 }) {
   const [tab, setTab] = useState<DialogTab>("story");
-  const win = useMomentTurns(sessionId, check.turn_seq);
+  const win = useMomentTurns(sessionId, check.turn_seq, check.from_seq);
   const { moment } = momentContext(win?.turns ?? [], check.turn_seq);
   const sum = checkSummary(check);
   const head = outcomeHead(check.outcome);
+  const repeated =
+    check.repeat_of != null ? notes.find((n) => n.number === check.repeat_of) : undefined;
   const ended = Date.parse(check.at);
   const timing = [
     check.seen_at && t("timingSeen", { time: timeOf(check.seen_at, locale) }),
@@ -2038,21 +2082,32 @@ function CheckView({
       }),
     t("timingEnded", { time: timeOf(check.at, locale) }),
   ].filter(Boolean);
+  const turns =
+    check.from_seq != null && check.turn_seq != null && check.from_seq < check.turn_seq
+      ? t("momentTurns", { from: check.from_seq, to: check.turn_seq })
+      : check.turn_seq != null
+        ? `#${check.turn_seq}`
+        : null;
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="pr-8">
-          {triggerLabel(t, check.trigger)} → {head ? t(`outcome.${head}`) : check.outcome}
+        <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
+          {t(check.trigger === "task" ? "momentRequest" : "momentWork")}
+          {head && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium">
+              <OutcomeIcon outcome={check.outcome} />
+              {t(`outcome.${head}`)}
+            </span>
+          )}
         </DialogTitle>
-        <DialogDescription className="text-sm text-foreground">
-          {momentSentence(t, sum.kind, sum.text)}{" "}
-          {t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}
+        <DialogDescription>
+          {[new Date(check.at).toLocaleString(locale), turns].filter(Boolean).join(" · ")}
         </DialogDescription>
       </DialogHeader>
       <UnderlineTabs
         tabs={[
-          { id: "story" as const, label: t("tabStory") },
+          { id: "story" as const, label: t("tabMoment") },
           { id: "conversation" as const, label: t("tabConversation") },
         ]}
         value={tab === "hood" ? "story" : tab}
@@ -2062,25 +2117,36 @@ function CheckView({
       {tab === "conversation" ? (
         <ConversationTab win={win} moment={moment} t={t} locale={locale} />
       ) : (
-        <ol className="space-y-4">
-          <StoryStep n={1} title={t("storyHappened")}>
-            <MomentBox win={win} moment={moment} fallback={check.moment} t={t} locale={locale} />
-          </StoryStep>
-          <StoryStep n={2} title={t("storyChecked")}>
+        <div className="space-y-5">
+          <DialogSection
+            title={t(check.trigger === "task" ? "sectionTheRequest" : "sectionTheWork")}
+          >
+            <MomentBox
+              win={win}
+              moment={moment}
+              fromSeq={check.from_seq}
+              fallback={check.moment}
+              t={t}
+              locale={locale}
+            />
+          </DialogSection>
+          <DialogSection title={t("sectionHindsight")}>
             <p>{t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}</p>
-            <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
-            {thought && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpen({ kind: "note", note: thought })}
-              >
-                <Lightbulb />
-                {t("openThought", { number: thought.number })}
-              </Button>
+            {check.repeat_reason && (
+              <p>
+                {t(`repeatWhy.${check.repeat_reason}`, {
+                  number: check.repeat_of ?? "?",
+                })}
+              </p>
             )}
-          </StoryStep>
-        </ol>
+            <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
+          </DialogSection>
+          {(thought || repeated) && (
+            <DialogSection title={t(thought ? "sectionThought" : "sectionRepeated")}>
+              <NoteRow note={(thought ?? repeated) as SessionNoteLog} t={t} onOpen={onOpen} />
+            </DialogSection>
+          )}
+        </div>
       )}
     </>
   );

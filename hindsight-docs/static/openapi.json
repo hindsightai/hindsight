@@ -14196,6 +14196,18 @@
             "title": "Turn Seq",
             "description": "The `seq` of the turn that made the moment."
           },
+          "from_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Seq",
+            "description": "The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
+          },
           "outcome": {
             "type": "string",
             "title": "Outcome",
@@ -14223,6 +14235,35 @@
               }
             ],
             "title": "Note Number"
+          },
+          "repeat_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "same_words",
+                  "same_memories",
+                  "own_session"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Reason",
+            "description": "Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a memory built only from this session's own turns."
+          },
+          "repeat_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Of",
+            "description": "The number of the thought a `repeat` repeated."
           }
         },
         "type": "object",
@@ -22491,6 +22532,18 @@
             ],
             "title": "Turn Seq",
             "description": "The `seq` of the turn that made the moment it judged."
+          },
+          "from_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Seq",
+            "description": "The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
           },
           "memory_ids": {
             "items": {

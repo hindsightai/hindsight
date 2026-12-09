@@ -2957,15 +2957,15 @@
     "handedAt": "{when} 에이전트에게 전달",
     "trigger": {
       "task": "요청",
-      "work": "작업"
+      "work": "에이전트의 작업"
     },
     "outcome": {
-      "note": "생각",
-      "silent": "침묵",
-      "repeat": "반복",
+      "note": "생각 전송",
+      "silent": "추가할 것 없음",
+      "repeat": "이미 말함",
       "skipped": "건너뜀",
-      "error": "오류",
-      "notChecked": "검사 안 함"
+      "error": "실패",
+      "notChecked": "확인 안 함"
     },
     "timeline": "타임라인",
     "timelineEmpty": "아직 아무것도 없습니다",
@@ -3035,7 +3035,6 @@
     "jumpTimeline": "타임라인으로",
     "theMoment": "이 순간",
     "contextUnavailable": "주변 대화를 볼 수 없습니다.",
-    "tabStory": "스토리",
     "tabConversation": "대화",
     "tabTrace": "트레이스",
     "trace": "트레이스",
@@ -3070,11 +3069,6 @@
     "traceReply": "답변",
     "traceToggle": "이 턴 열기/닫기",
     "tabHood": "내부 동작",
-    "storyHappened": "무슨 일이 있었나",
-    "storyRemembered": "Hindsight가 기억해 낸 것",
-    "storyTold": "Hindsight가 에이전트에게 전한 것",
-    "storyDid": "에이전트가 한 일",
-    "storyChecked": "Hindsight가 한 일",
     "sumThought": "Hindsight가 관련된 것을 기억해 내고 에이전트에게 전했습니다.",
     "thoughtArrives": "여기서 생각이 도착함",
     "notRecorded": "이 생각에는 기록이 없습니다.",
@@ -3161,6 +3155,24 @@
       "error": "{what} 검사에 실패했습니다."
     },
     "cycleAnswer": "에이전트의 답",
-    "cycleOpen": "생각, 그 과정, 주변 대화 열기 →"
+    "cycleOpen": "생각, 그 과정, 주변 대화 열기 →",
+    "momentRequest": "요청",
+    "momentWork": "에이전트의 작업",
+    "momentTurns": "턴 #{from}–#{to}",
+    "tabMoment": "순간",
+    "tabThought": "생각",
+    "sectionTheRequest": "요청",
+    "sectionTheWork": "에이전트가 한 일",
+    "sectionHindsight": "Hindsight가 한 일",
+    "sectionThought": "작성한 생각",
+    "sectionRepeated": "반복한 생각",
+    "sectionRemembered": "Hindsight가 기억한 것",
+    "sectionTold": "Hindsight가 에이전트에게 말한 것",
+    "sectionAnswer": "에이전트의 답변",
+    "repeatWhy": {
+      "same_words": "생각 #{number}에서 이미 똑같이 말했습니다.",
+      "same_memories": "생각 #{number}와 같은 기억에서 나왔습니다.",
+      "own_session": "이 세션 자체의 대화에서만 나왔으며, 에이전트가 이미 갖고 있습니다."
+    }
   }
 }

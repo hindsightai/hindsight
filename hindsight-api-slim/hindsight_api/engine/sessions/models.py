@@ -308,6 +308,9 @@ class NoteLog(BaseModel):
     trigger: str = Field(description="What it answered: task (a request) or work (a batch of the agent's work).")
     moment: str = Field(default="", description="The moment the check judged, in short (never code).")
     turn_seq: int | None = Field(default=None, description="The `seq` of the turn that made the moment it judged.")
+    from_seq: int | None = Field(
+        default=None, description="The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
+    )
     memory_ids: list[str]
     source: SessionNoteSource | None = None
     trace: NoteTrace | None = None
@@ -327,12 +330,21 @@ class CheckRecord(BaseModel):
     trigger: str
     moment: str = Field(description="The moment in short: the request or command, or the file an edit touched.")
     turn_seq: int | None = Field(default=None, description="The `seq` of the turn that made the moment.")
+    from_seq: int | None = Field(
+        default=None, description="The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
+    )
     outcome: str = Field(
         description="note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or "
         "`not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
     )
     ms: int | None = Field(default=None, description="How long the check took.")
     note_number: int | None = None
+    repeat_reason: Literal["same_words", "same_memories", "own_session"] | None = Field(
+        default=None,
+        description="Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a "
+        "memory built only from this session's own turns.",
+    )
+    repeat_of: int | None = Field(default=None, description="The number of the thought a `repeat` repeated.")
 
 
 class SessionDetail(SessionSummary):

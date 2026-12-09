@@ -18,7 +18,7 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -33,10 +33,13 @@ class CheckRecord(BaseModel):
     trigger: StrictStr
     moment: StrictStr = Field(description="The moment in short: the request or command, or the file an edit touched.")
     turn_seq: Optional[StrictInt] = None
+    from_seq: Optional[StrictInt] = None
     outcome: StrictStr = Field(description="note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).")
     ms: Optional[StrictInt] = None
     note_number: Optional[StrictInt] = None
-    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "outcome", "ms", "note_number"]
+    repeat_reason: Optional[StrictStr] = None
+    repeat_of: Optional[StrictInt] = None
+    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "from_seq", "outcome", "ms", "note_number", "repeat_reason", "repeat_of"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -92,6 +95,11 @@ class CheckRecord(BaseModel):
         if self.turn_seq is None and "turn_seq" in self.model_fields_set:
             _dict['turn_seq'] = None
 
+        # set to None if from_seq (nullable) is None
+        # and model_fields_set contains the field
+        if self.from_seq is None and "from_seq" in self.model_fields_set:
+            _dict['from_seq'] = None
+
         # set to None if ms (nullable) is None
         # and model_fields_set contains the field
         if self.ms is None and "ms" in self.model_fields_set:
@@ -101,6 +109,16 @@ class CheckRecord(BaseModel):
         # and model_fields_set contains the field
         if self.note_number is None and "note_number" in self.model_fields_set:
             _dict['note_number'] = None
+
+        # set to None if repeat_reason (nullable) is None
+        # and model_fields_set contains the field
+        if self.repeat_reason is None and "repeat_reason" in self.model_fields_set:
+            _dict['repeat_reason'] = None
+
+        # set to None if repeat_of (nullable) is None
+        # and model_fields_set contains the field
+        if self.repeat_of is None and "repeat_of" in self.model_fields_set:
+            _dict['repeat_of'] = None
 
         return _dict
 
@@ -120,9 +138,12 @@ class CheckRecord(BaseModel):
             "trigger": obj.get("trigger"),
             "moment": obj.get("moment"),
             "turn_seq": obj.get("turn_seq"),
+            "from_seq": obj.get("from_seq"),
             "outcome": obj.get("outcome"),
             "ms": obj.get("ms"),
-            "note_number": obj.get("note_number")
+            "note_number": obj.get("note_number"),
+            "repeat_reason": obj.get("repeat_reason"),
+            "repeat_of": obj.get("repeat_of")
         })
         return _obj
 

@@ -82,6 +82,7 @@ from .models import (
     TraceStep,
 )
 from .turns import PostgresTurnStore, TurnSearch, TurnStore
+from .watch import RepeatReason
 
 if TYPE_CHECKING:
     from ...models import RequestContext
@@ -613,6 +614,7 @@ class SessionService:
                                 trigger=p.trigger,
                                 moment=W.moment_label(p.trigger, p.text),
                                 turn_seq=p.seq or None,
+                                from_seq=p.from_seq or None,
                                 outcome=f"not checked: {p.reason}",
                             )
                             for p in passed
@@ -884,6 +886,7 @@ class SessionService:
                                     trigger=moment.trigger,
                                     moment=W.moment_label(moment.trigger, moment.text),
                                     turn_seq=moment.seq or None,
+                                    from_seq=moment.from_seq or None,
                                     outcome=f"skipped: {skip}",
                                 )
                             ],
@@ -1002,11 +1005,13 @@ class SessionService:
         # was the credential filter: memory defense keeps secrets out of the bank in the first place.
         outcome = "error" if error else "silent"
         source: SourcePick | None = None
+        repeat: RepeatReason | None = None
         if text and not error:
             if W.says_no_problem(text):
                 text = ""
-            elif W.is_repeat(state, text, memory_ids) or await self._from_this_session(
-                bank_id, session_id, memory_ids, rc
+            elif repeat := (
+                W.is_repeat(state, text, memory_ids)
+                or ("own_session" if await self._from_this_session(bank_id, session_id, memory_ids, rc) else None)
             ):
                 outcome = "repeat"
             else:
@@ -1019,7 +1024,9 @@ class SessionService:
             trigger=m.trigger,
             moment=W.moment_label(m.trigger, m.text),
             turn_seq=m.seq or None,
+            from_seq=m.from_seq or None,
             outcome=outcome,
+            repeat_reason=repeat,
             ms=int((time.monotonic() - t0) * 1000),
         )
 
@@ -1039,6 +1046,13 @@ class SessionService:
                 state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
                 notes = _notes_of(conn, row["notes"])
                 number = 0
+                # Which thought this one repeated, so a reader can open it.
+                if repeat == "same_words":
+                    record.repeat_of = next((n.number for n in reversed(notes) if n.text == text.strip()), None)
+                elif repeat == "same_memories":
+                    record.repeat_of = next(
+                        (n.number for n in reversed(notes) if set(n.memory_ids) & set(memory_ids)), None
+                    )
                 if outcome == "note":
                     W.record_note(state, text, memory_ids)
                     # A note's number counts the bank's notes, so "#123" names one note in the bank.
@@ -1063,6 +1077,7 @@ class SessionService:
                             trigger=m.trigger,
                             moment=record.moment,
                             turn_seq=record.turn_seq,
+                            from_seq=record.from_seq,
                             memory_ids=memory_ids,
                             source=source.source if source else None,
                             # Every step that made the note, so a reader can follow it (notes are few).

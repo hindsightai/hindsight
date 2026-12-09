@@ -2957,15 +2957,15 @@
     "handedAt": "entregada al agente {when}",
     "trigger": {
       "task": "petición",
-      "work": "trabajo"
+      "work": "trabajo del agente"
     },
     "outcome": {
-      "note": "pensamiento",
-      "silent": "silencio",
-      "repeat": "repetida",
-      "skipped": "omitida",
-      "error": "error",
-      "notChecked": "no comprobado"
+      "note": "pensamiento enviado",
+      "silent": "nada que añadir",
+      "repeat": "ya dicho",
+      "skipped": "omitido",
+      "error": "falló",
+      "notChecked": "sin revisar"
     },
     "timeline": "Cronología",
     "timelineEmpty": "Aún no hay nada",
@@ -3035,7 +3035,6 @@
     "jumpTimeline": "Ir a la cronología",
     "theMoment": "el momento",
     "contextUnavailable": "La conversación alrededor no está disponible.",
-    "tabStory": "Historia",
     "tabConversation": "Conversación",
     "tabTrace": "Traza",
     "trace": "Traza",
@@ -3070,11 +3069,6 @@
     "traceReply": "Respuesta",
     "traceToggle": "Abrir o cerrar este turno",
     "tabHood": "Detalles técnicos",
-    "storyHappened": "Qué pasó",
-    "storyRemembered": "Qué recordó Hindsight",
-    "storyTold": "Qué le dijo Hindsight al agente",
-    "storyDid": "Qué hizo el agente",
-    "storyChecked": "Qué hizo Hindsight",
     "sumThought": "Hindsight recordó algo relacionado y se lo dijo al agente.",
     "thoughtArrives": "aquí llega el pensamiento",
     "notRecorded": "No registrado para este pensamiento.",
@@ -3161,6 +3155,24 @@
       "error": "La comprobación de {what} falló."
     },
     "cycleAnswer": "La respuesta del agente",
-    "cycleOpen": "Abrir el pensamiento, su historia y la conversación alrededor →"
+    "cycleOpen": "Abrir el pensamiento, su historia y la conversación alrededor →",
+    "momentRequest": "Petición",
+    "momentWork": "Trabajo del agente",
+    "momentTurns": "turnos #{from}–#{to}",
+    "tabMoment": "Momento",
+    "tabThought": "Pensamiento",
+    "sectionTheRequest": "La petición",
+    "sectionTheWork": "Lo que hizo el agente",
+    "sectionHindsight": "Lo que hizo Hindsight",
+    "sectionThought": "Pensamiento que escribió",
+    "sectionRepeated": "Pensamiento que repitió",
+    "sectionRemembered": "Lo que recordó Hindsight",
+    "sectionTold": "Lo que Hindsight le dijo al agente",
+    "sectionAnswer": "La respuesta del agente",
+    "repeatWhy": {
+      "same_words": "El pensamiento #{number} ya lo dijo, palabra por palabra.",
+      "same_memories": "Salió de los mismos recuerdos que el pensamiento #{number}.",
+      "own_session": "Salió solo de la conversación de esta sesión, que el agente ya tiene."
+    }
   }
 }

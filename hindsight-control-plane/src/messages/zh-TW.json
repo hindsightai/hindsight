@@ -2957,14 +2957,14 @@
     "handedAt": "{when}交給代理",
     "trigger": {
       "task": "請求",
-      "work": "工作"
+      "work": "代理的工作"
     },
     "outcome": {
-      "note": "想法",
-      "silent": "沉默",
-      "repeat": "重複",
-      "skipped": "跳過",
-      "error": "錯誤",
+      "note": "已傳送想法",
+      "silent": "無可補充",
+      "repeat": "已說過",
+      "skipped": "已略過",
+      "error": "失敗",
       "notChecked": "未檢查"
     },
     "timeline": "時間軸",
@@ -3035,7 +3035,6 @@
     "jumpTimeline": "前往時間軸",
     "theMoment": "這個時刻",
     "contextUnavailable": "無法取得前後的對話。",
-    "tabStory": "經過",
     "tabConversation": "對話",
     "tabTrace": "追蹤",
     "trace": "追蹤",
@@ -3070,11 +3069,6 @@
     "traceReply": "回覆",
     "traceToggle": "展開或收合此輪",
     "tabHood": "技術細節",
-    "storyHappened": "發生了什麼",
-    "storyRemembered": "Hindsight 想起了什麼",
-    "storyTold": "Hindsight 告訴代理什麼",
-    "storyDid": "代理做了什麼",
-    "storyChecked": "Hindsight 做了什麼",
     "sumThought": "Hindsight 想起了相關的內容並告訴了代理。",
     "thoughtArrives": "想法在這裡送達",
     "notRecorded": "這個想法沒有相關記錄。",
@@ -3161,6 +3155,24 @@
       "error": "檢查{what}失敗。"
     },
     "cycleAnswer": "代理的回應",
-    "cycleOpen": "開啟想法、它的經過和前後的對話 →"
+    "cycleOpen": "開啟想法、它的經過和前後的對話 →",
+    "momentRequest": "請求",
+    "momentWork": "代理的工作",
+    "momentTurns": "輪次 #{from}–#{to}",
+    "tabMoment": "時刻",
+    "tabThought": "想法",
+    "sectionTheRequest": "請求",
+    "sectionTheWork": "代理做了什麼",
+    "sectionHindsight": "Hindsight 做了什麼",
+    "sectionThought": "寫下的想法",
+    "sectionRepeated": "重複的想法",
+    "sectionRemembered": "Hindsight 想起了什麼",
+    "sectionTold": "Hindsight 告訴代理的內容",
+    "sectionAnswer": "代理的回答",
+    "repeatWhy": {
+      "same_words": "想法 #{number} 已經一字不差地說過了。",
+      "same_memories": "它與想法 #{number} 來自相同的記憶。",
+      "own_session": "它只來自本次工作階段自己的對話，代理已經有了。"
+    }
   }
 }

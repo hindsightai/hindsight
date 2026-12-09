@@ -318,6 +318,24 @@ export function highlightParts(snippet: string, query: string) {
     .filter((p) => p.text !== "");
 }
 
+/**
+ * A moment's line as people read it. The server keeps a batch of work as the watcher's own lines
+ * ("agent called Read: {\"file_path\": …}", "agent said: …", "Bash failed: …"), which read as raw
+ * JSON in a list: a call becomes its tool and what it acts on, the rest loses its prefix.
+ */
+export function readableMoment(line: string): { tool: string | null; text: string } {
+  const call = /^agent called ([^:]+): ([\s\S]*)$/.exec(line);
+  if (call) {
+    const chip = toolChip({ function: { name: call[1], arguments: call[2] } });
+    return { tool: chip.tool, text: chip.target ?? "" };
+  }
+  const said = /^agent said: ([\s\S]*)$/.exec(line);
+  if (said) return { tool: null, text: said[1] };
+  const failed = /^(.+?) failed: ([\s\S]*)$/.exec(line);
+  if (failed) return { tool: failed[1], text: failed[2] };
+  return { tool: null, text: line };
+}
+
 type MomentKind = "task" | "work" | "other";
 const MOMENT_KINDS = new Set(["task", "work"]);
 
@@ -340,7 +358,7 @@ export function thoughtSummary(
 ) {
   return {
     kind: (MOMENT_KINDS.has(note.trigger) ? note.trigger : "other") as MomentKind,
-    text: clip(note.moment || momentLine || "", 90),
+    text: clip(readableMoment(note.moment || momentLine || "").text, 90),
     verdict: note.feedback?.verdict ?? ("none" as const),
     reason: clip(stripEnd(note.feedback?.reason ?? ""), 140),
   };
@@ -359,7 +377,7 @@ export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment
         "silent");
   return {
     kind: (MOMENT_KINDS.has(check.trigger) ? check.trigger : "other") as MomentKind,
-    text: clip(check.moment, 90),
+    text: clip(readableMoment(check.moment).text, 90),
     result,
     reason: colon === -1 ? null : clip(stripEnd(check.outcome.slice(colon + 1)), 140),
   };

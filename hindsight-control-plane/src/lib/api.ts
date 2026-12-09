@@ -135,6 +135,8 @@ export interface SessionNoteLog {
   moment?: string;
   /** The `seq` of the turn that made the moment. Missing on notes from before it was kept. */
   turn_seq?: number | null;
+  /** The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`. */
+  from_seq?: number | null;
   memory_ids: string[];
   source: { document_id: string; quote: string; mentioned_at: string | null } | null;
   created_at: string;
@@ -175,6 +177,12 @@ export interface SessionCheckRecord {
   note_number?: number | null;
   /** The `seq` of the turn that made the moment. */
   turn_seq?: number | null;
+  /** The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`. */
+  from_seq?: number | null;
+  /** Why a `repeat` was not sent. */
+  repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
+  /** The number of the thought a `repeat` repeated. */
+  repeat_of?: number | null;
 }
 
 /** One turn of a session, typed by its role. */

@@ -2956,15 +2956,15 @@
     "writtenAt": "{when} に作成",
     "handedAt": "{when} にエージェントへ渡しました",
     "trigger": {
-      "task": "依頼",
-      "work": "作業"
+      "task": "リクエスト",
+      "work": "エージェントの作業"
     },
     "outcome": {
-      "note": "思考",
-      "silent": "沈黙",
-      "repeat": "重複",
+      "note": "ソート送信",
+      "silent": "追加なし",
+      "repeat": "既出",
       "skipped": "スキップ",
-      "error": "エラー",
+      "error": "失敗",
       "notChecked": "未チェック"
     },
     "timeline": "タイムライン",
@@ -3035,7 +3035,6 @@
     "jumpTimeline": "タイムラインへ",
     "theMoment": "このタイミング",
     "contextUnavailable": "前後の会話は利用できません。",
-    "tabStory": "ストーリー",
     "tabConversation": "会話",
     "tabTrace": "トレース",
     "trace": "トレース",
@@ -3070,11 +3069,6 @@
     "traceReply": "返答",
     "traceToggle": "このターンを開く/閉じる",
     "tabHood": "内部の仕組み",
-    "storyHappened": "何が起きたか",
-    "storyRemembered": "Hindsight が思い出したこと",
-    "storyTold": "Hindsight がエージェントに伝えたこと",
-    "storyDid": "エージェントがしたこと",
-    "storyChecked": "Hindsight がしたこと",
     "sumThought": "Hindsight は関連することを思い出し、エージェントに伝えました。",
     "thoughtArrives": "ここで考えが届く",
     "notRecorded": "この考えには記録がありません。",
@@ -3161,6 +3155,24 @@
       "error": "{what}のチェックに失敗しました。"
     },
     "cycleAnswer": "エージェントの返答",
-    "cycleOpen": "思考とその経緯、前後の会話を開く →"
+    "cycleOpen": "思考とその経緯、前後の会話を開く →",
+    "momentRequest": "リクエスト",
+    "momentWork": "エージェントの作業",
+    "momentTurns": "ターン #{from}–#{to}",
+    "tabMoment": "モーメント",
+    "tabThought": "ソート",
+    "sectionTheRequest": "リクエスト",
+    "sectionTheWork": "エージェントがしたこと",
+    "sectionHindsight": "Hindsight がしたこと",
+    "sectionThought": "書いたソート",
+    "sectionRepeated": "繰り返したソート",
+    "sectionRemembered": "Hindsight が思い出したこと",
+    "sectionTold": "Hindsight がエージェントに伝えたこと",
+    "sectionAnswer": "エージェントの回答",
+    "repeatWhy": {
+      "same_words": "ソート #{number} がすでに一字一句同じことを言っていました。",
+      "same_memories": "ソート #{number} と同じ記憶から出たものです。",
+      "own_session": "このセッション自身の会話だけから出たもので、エージェントはすでに持っています。"
+    }
   }
 }

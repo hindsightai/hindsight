@@ -2957,14 +2957,14 @@
     "handedAt": "handed to the agent {when}",
     "trigger": {
       "task": "request",
-      "work": "work"
+      "work": "agent's work"
     },
     "outcome": {
-      "note": "thought",
-      "silent": "silent",
-      "repeat": "repeat",
+      "note": "thought sent",
+      "silent": "nothing to add",
+      "repeat": "already said",
       "skipped": "skipped",
-      "error": "error",
+      "error": "failed",
       "notChecked": "not checked"
     },
     "timeline": "Timeline",
@@ -3013,29 +3013,28 @@
     "flowHint": {
       "messages": "Everything the agent's client sent.",
       "notMoment": "Messages that start no check: the work is checked in batches.",
-      "checked": "The moments Hindsight looks at: a new request, or a batch of the agent's work.",
-      "skipped": "Not checked, for the reason shown (already judged, a request too short…).",
-      "silent": "Checked: nothing worth telling the agent.",
+      "checked": "Each request, and each batch of the agent's work.",
+      "skipped": "Taken but not checked, for the reason shown (already checked, a request too short…).",
+      "silent": "Memory had nothing worth telling the agent.",
       "failed": "The check failed.",
-      "repeat": "Already said, or built from this session's own turns.",
-      "sent": "Went to the agent on its next step.",
+      "repeat": "Not sent: Hindsight had already said it, or it came from this session's own conversation.",
+      "sent": "Reached the agent on its next step.",
       "used": "The agent said the thought changed its work.",
-      "known": "Right and on the work, but the agent already had it.",
-      "notNeeded": "It does not apply, or only repeats what the agent did or said.",
-      "wrong": "The agent said its source does not say that, or it is outdated.",
-      "noAnswer": "The agent has not said anything about it yet.",
-      "notChecked": "Set aside before a check: a new request came first, or the turn ended.",
-      "looked": "Checked against memory with one reflect call.",
+      "known": "Right and relevant, but the agent already knew it.",
+      "notNeeded": "Didn't apply, or only repeated what the agent had done or said.",
+      "wrong": "The agent said its source doesn't say that, or it's out of date.",
+      "noAnswer": "The agent hasn't answered yet.",
+      "notChecked": "Dropped before a check: a new request came first, or the turn ended.",
+      "looked": "One reflect call against memory.",
       "wrote": "Reflect found something worth telling the agent."
     },
     "thoughtTitle": "Hindsight thought #{number}",
     "openThought": "Open Hindsight thought #{number}",
-    "nodeRecords": "Latest {shown} of {total} (the session keeps only its last 200 moments).",
+    "nodeRecords": "Latest {shown} of {total}. The session keeps its last 200 moments.",
     "nodeMessages": "Messages that were not a moment are not kept one by one. The conversation itself is in the timeline.",
     "jumpTimeline": "Go to the timeline",
     "theMoment": "the moment",
     "contextUnavailable": "The conversation around it is not available.",
-    "tabStory": "Story",
     "tabConversation": "Conversation",
     "tabTrace": "Trace",
     "trace": "Trace",
@@ -3070,11 +3069,6 @@
     "traceReply": "Reply",
     "traceToggle": "Open or close this turn",
     "tabHood": "Under the hood",
-    "storyHappened": "What happened",
-    "storyRemembered": "What Hindsight remembered",
-    "storyTold": "What Hindsight told the agent",
-    "storyDid": "What the agent did",
-    "storyChecked": "What Hindsight did",
     "sumThought": "Hindsight remembered something related and told the agent.",
     "thoughtArrives": "the thought arrives here",
     "notRecorded": "Not recorded for this thought.",
@@ -3095,9 +3089,9 @@
       "none": "The agent hasn't answered yet."
     },
     "sumCheck": {
-      "note": "Hindsight checked memory and wrote a thought for the agent.",
-      "silent": "Hindsight checked memory and found nothing to say.",
-      "repeat": "Hindsight had already said the same thing, so it stayed quiet.",
+      "note": "Hindsight checked memory and sent the agent a thought.",
+      "silent": "Hindsight checked memory and had nothing to add.",
+      "repeat": "Hindsight had already said this, so it stayed quiet.",
       "error": "The check failed.",
       "skipped": "{reason, select, none {Hindsight took the moment but did not check it.} other {Hindsight took the moment but did not check it: {reason}.}}",
       "notChecked": "{reason, select, none {Hindsight set it aside before checking.} other {Hindsight set it aside: {reason}.}}"
@@ -3161,6 +3155,24 @@
       "error": "The check of {what} failed."
     },
     "cycleAnswer": "The agent's answer",
-    "cycleOpen": "Open the thought, its story and the conversation around it →"
+    "cycleOpen": "Open the thought, its story and the conversation around it →",
+    "momentRequest": "Request",
+    "momentWork": "Agent's work",
+    "momentTurns": "turns #{from}–#{to}",
+    "tabMoment": "Moment",
+    "tabThought": "Thought",
+    "sectionTheRequest": "The request",
+    "sectionTheWork": "What the agent did",
+    "sectionHindsight": "What Hindsight did",
+    "sectionThought": "Thought it wrote",
+    "sectionRepeated": "Thought it repeated",
+    "sectionRemembered": "What Hindsight remembered",
+    "sectionTold": "What Hindsight told the agent",
+    "sectionAnswer": "The agent's answer",
+    "repeatWhy": {
+      "same_words": "Thought #{number} already said this, word for word.",
+      "same_memories": "It came from the same memories as thought #{number}.",
+      "own_session": "It came only from this session's own conversation, which the agent already has."
+    }
   }
 }

@@ -179,10 +179,10 @@ def test_the_same_request_is_judged_once_and_a_note_never_repeats_in_words_or_me
     b = W.Moment(trigger="task", text="Fix the rounding of half cents.\n", recent=[])
     assert W.skip_reason(s, a) is None and W.skip_reason(s, b) == "already judged"
     W.record_note(s, "Before you change round_cents: half cents round down.", ["m1", "m2"])
-    assert W.is_repeat(s, "Before you change round_cents: half cents round down.\n", ["m9"])
+    assert W.is_repeat(s, "Before you change round_cents: half cents round down.\n", ["m9"]) == "same_words"
     # Reworded, from memories already behind a sent note: a repeat (one stale finding went out 10
     # times in one run, reworded each time).
-    assert W.is_repeat(s, "round_cents: half cents still round down.", ["m2"])
+    assert W.is_repeat(s, "round_cents: half cents still round down.", ["m2"]) == "same_memories"
     # One new memory behind it: it can say something new.
     assert not W.is_repeat(s, "round_cents: half cents still round down.", ["m2", "m3"])
     # No memories to compare: only the words count.

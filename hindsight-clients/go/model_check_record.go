@@ -30,10 +30,13 @@ type CheckRecord struct {
 	// The moment in short: the request or command, or the file an edit touched.
 	Moment string `json:"moment"`
 	TurnSeq NullableInt32 `json:"turn_seq,omitempty"`
+	FromSeq NullableInt32 `json:"from_seq,omitempty"`
 	// note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
 	Outcome string `json:"outcome"`
 	Ms NullableInt32 `json:"ms,omitempty"`
 	NoteNumber NullableInt32 `json:"note_number,omitempty"`
+	RepeatReason NullableString `json:"repeat_reason,omitempty"`
+	RepeatOf NullableInt32 `json:"repeat_of,omitempty"`
 }
 
 type _CheckRecord CheckRecord
@@ -257,6 +260,48 @@ func (o *CheckRecord) UnsetTurnSeq() {
 	o.TurnSeq.Unset()
 }
 
+// GetFromSeq returns the FromSeq field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *CheckRecord) GetFromSeq() int32 {
+	if o == nil || IsNil(o.FromSeq.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.FromSeq.Get()
+}
+
+// GetFromSeqOk returns a tuple with the FromSeq field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *CheckRecord) GetFromSeqOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.FromSeq.Get(), o.FromSeq.IsSet()
+}
+
+// HasFromSeq returns a boolean if a field has been set.
+func (o *CheckRecord) HasFromSeq() bool {
+	if o != nil && o.FromSeq.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetFromSeq gets a reference to the given NullableInt32 and assigns it to the FromSeq field.
+func (o *CheckRecord) SetFromSeq(v int32) {
+	o.FromSeq.Set(&v)
+}
+// SetFromSeqNil sets the value for FromSeq to be an explicit nil
+func (o *CheckRecord) SetFromSeqNil() {
+	o.FromSeq.Set(nil)
+}
+
+// UnsetFromSeq ensures that no value is present for FromSeq, not even an explicit nil
+func (o *CheckRecord) UnsetFromSeq() {
+	o.FromSeq.Unset()
+}
+
 // GetOutcome returns the Outcome field value
 func (o *CheckRecord) GetOutcome() string {
 	if o == nil {
@@ -365,6 +410,90 @@ func (o *CheckRecord) UnsetNoteNumber() {
 	o.NoteNumber.Unset()
 }
 
+// GetRepeatReason returns the RepeatReason field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *CheckRecord) GetRepeatReason() string {
+	if o == nil || IsNil(o.RepeatReason.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RepeatReason.Get()
+}
+
+// GetRepeatReasonOk returns a tuple with the RepeatReason field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *CheckRecord) GetRepeatReasonOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RepeatReason.Get(), o.RepeatReason.IsSet()
+}
+
+// HasRepeatReason returns a boolean if a field has been set.
+func (o *CheckRecord) HasRepeatReason() bool {
+	if o != nil && o.RepeatReason.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRepeatReason gets a reference to the given NullableString and assigns it to the RepeatReason field.
+func (o *CheckRecord) SetRepeatReason(v string) {
+	o.RepeatReason.Set(&v)
+}
+// SetRepeatReasonNil sets the value for RepeatReason to be an explicit nil
+func (o *CheckRecord) SetRepeatReasonNil() {
+	o.RepeatReason.Set(nil)
+}
+
+// UnsetRepeatReason ensures that no value is present for RepeatReason, not even an explicit nil
+func (o *CheckRecord) UnsetRepeatReason() {
+	o.RepeatReason.Unset()
+}
+
+// GetRepeatOf returns the RepeatOf field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *CheckRecord) GetRepeatOf() int32 {
+	if o == nil || IsNil(o.RepeatOf.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.RepeatOf.Get()
+}
+
+// GetRepeatOfOk returns a tuple with the RepeatOf field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *CheckRecord) GetRepeatOfOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RepeatOf.Get(), o.RepeatOf.IsSet()
+}
+
+// HasRepeatOf returns a boolean if a field has been set.
+func (o *CheckRecord) HasRepeatOf() bool {
+	if o != nil && o.RepeatOf.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRepeatOf gets a reference to the given NullableInt32 and assigns it to the RepeatOf field.
+func (o *CheckRecord) SetRepeatOf(v int32) {
+	o.RepeatOf.Set(&v)
+}
+// SetRepeatOfNil sets the value for RepeatOf to be an explicit nil
+func (o *CheckRecord) SetRepeatOfNil() {
+	o.RepeatOf.Set(nil)
+}
+
+// UnsetRepeatOf ensures that no value is present for RepeatOf, not even an explicit nil
+func (o *CheckRecord) UnsetRepeatOf() {
+	o.RepeatOf.Unset()
+}
+
 func (o CheckRecord) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
@@ -387,12 +516,21 @@ func (o CheckRecord) ToMap() (map[string]interface{}, error) {
 	if o.TurnSeq.IsSet() {
 		toSerialize["turn_seq"] = o.TurnSeq.Get()
 	}
+	if o.FromSeq.IsSet() {
+		toSerialize["from_seq"] = o.FromSeq.Get()
+	}
 	toSerialize["outcome"] = o.Outcome
 	if o.Ms.IsSet() {
 		toSerialize["ms"] = o.Ms.Get()
 	}
 	if o.NoteNumber.IsSet() {
 		toSerialize["note_number"] = o.NoteNumber.Get()
+	}
+	if o.RepeatReason.IsSet() {
+		toSerialize["repeat_reason"] = o.RepeatReason.Get()
+	}
+	if o.RepeatOf.IsSet() {
+		toSerialize["repeat_of"] = o.RepeatOf.Get()
 	}
 	return toSerialize, nil
 }

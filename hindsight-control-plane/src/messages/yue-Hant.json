@@ -2957,15 +2957,15 @@
     "handedAt": "{when}交俾代理",
     "trigger": {
       "task": "請求",
-      "work": "工作"
+      "work": "代理嘅工作"
     },
     "outcome": {
-      "note": "諗法",
-      "silent": "沉默",
-      "repeat": "重複",
-      "skipped": "跳過",
-      "error": "錯誤",
-      "notChecked": "冇檢查"
+      "note": "已傳送諗法",
+      "silent": "冇嘢補充",
+      "repeat": "講過喇",
+      "skipped": "已略過",
+      "error": "失敗",
+      "notChecked": "未檢查"
     },
     "timeline": "時間線",
     "timelineEmpty": "暫時未有嘢",
@@ -3035,7 +3035,6 @@
     "jumpTimeline": "去時間線",
     "theMoment": "呢個時刻",
     "contextUnavailable": "攞唔到前後嘅對話。",
-    "tabStory": "經過",
     "tabConversation": "對話",
     "tabTrace": "追蹤",
     "trace": "追蹤",
@@ -3070,11 +3069,6 @@
     "traceReply": "回覆",
     "traceToggle": "打開或者收埋呢輪",
     "tabHood": "技術細節",
-    "storyHappened": "發生咗乜",
-    "storyRemembered": "Hindsight 記起咗乜",
-    "storyTold": "Hindsight 同代理講咗乜",
-    "storyDid": "代理做咗乜",
-    "storyChecked": "Hindsight 做咗乜",
     "sumThought": "Hindsight 記起咗相關嘅嘢，同代理講咗。",
     "thoughtArrives": "諗法喺度送到",
     "notRecorded": "呢個諗法冇相關記錄。",
@@ -3161,6 +3155,24 @@
       "error": "檢查{what}失敗。"
     },
     "cycleAnswer": "代理嘅回應",
-    "cycleOpen": "打開想法、佢嘅經過同前後對話 →"
+    "cycleOpen": "打開想法、佢嘅經過同前後對話 →",
+    "momentRequest": "請求",
+    "momentWork": "代理嘅工作",
+    "momentTurns": "輪次 #{from}–#{to}",
+    "tabMoment": "時刻",
+    "tabThought": "諗法",
+    "sectionTheRequest": "請求",
+    "sectionTheWork": "代理做咗乜",
+    "sectionHindsight": "Hindsight 做咗乜",
+    "sectionThought": "寫低嘅諗法",
+    "sectionRepeated": "重複嘅諗法",
+    "sectionRemembered": "Hindsight 記起咗乜",
+    "sectionTold": "Hindsight 同代理講咗乜",
+    "sectionAnswer": "代理嘅回覆",
+    "repeatWhy": {
+      "same_words": "諗法 #{number} 已經一字不差咁講過。",
+      "same_memories": "佢同諗法 #{number} 嚟自同一啲記憶。",
+      "own_session": "佢淨係嚟自呢個工作階段自己嘅對話，代理已經有。"
+    }
   }
 }

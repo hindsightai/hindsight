@@ -2957,14 +2957,14 @@
     "handedAt": "remise à l'agent {when}",
     "trigger": {
       "task": "demande",
-      "work": "travail"
+      "work": "travail de l'agent"
     },
     "outcome": {
-      "note": "pensée",
-      "silent": "silence",
-      "repeat": "répétée",
-      "skipped": "ignorée",
-      "error": "erreur",
+      "note": "pensée envoyée",
+      "silent": "rien à ajouter",
+      "repeat": "déjà dit",
+      "skipped": "ignoré",
+      "error": "échec",
       "notChecked": "non vérifié"
     },
     "timeline": "Chronologie",
@@ -3035,7 +3035,6 @@
     "jumpTimeline": "Aller à la chronologie",
     "theMoment": "le moment",
     "contextUnavailable": "La conversation autour n'est pas disponible.",
-    "tabStory": "Histoire",
     "tabConversation": "Conversation",
     "tabTrace": "Trace",
     "trace": "Trace",
@@ -3070,11 +3069,6 @@
     "traceReply": "Réponse",
     "traceToggle": "Ouvrir ou fermer ce tour",
     "tabHood": "Détails techniques",
-    "storyHappened": "Ce qui s'est passé",
-    "storyRemembered": "Ce dont Hindsight s'est souvenu",
-    "storyTold": "Ce que Hindsight a dit à l'agent",
-    "storyDid": "Ce que l'agent a fait",
-    "storyChecked": "Ce que Hindsight a fait",
     "sumThought": "Hindsight s'est souvenu de quelque chose de lié et l'a dit à l'agent.",
     "thoughtArrives": "la pensée arrive ici",
     "notRecorded": "Non enregistré pour cette pensée.",
@@ -3161,6 +3155,24 @@
       "error": "La vérification de {what} a échoué."
     },
     "cycleAnswer": "La réponse de l'agent",
-    "cycleOpen": "Ouvrir la pensée, son histoire et la conversation autour →"
+    "cycleOpen": "Ouvrir la pensée, son histoire et la conversation autour →",
+    "momentRequest": "Demande",
+    "momentWork": "Travail de l'agent",
+    "momentTurns": "tours #{from}–#{to}",
+    "tabMoment": "Moment",
+    "tabThought": "Pensée",
+    "sectionTheRequest": "La demande",
+    "sectionTheWork": "Ce que l'agent a fait",
+    "sectionHindsight": "Ce que Hindsight a fait",
+    "sectionThought": "Pensée écrite",
+    "sectionRepeated": "Pensée répétée",
+    "sectionRemembered": "Ce dont Hindsight s'est souvenu",
+    "sectionTold": "Ce que Hindsight a dit à l'agent",
+    "sectionAnswer": "La réponse de l'agent",
+    "repeatWhy": {
+      "same_words": "La pensée #{number} l'avait déjà dit, mot pour mot.",
+      "same_memories": "Elle venait des mêmes souvenirs que la pensée #{number}.",
+      "own_session": "Elle venait seulement de la conversation de cette session, que l'agent a déjà."
+    }
   }
 }

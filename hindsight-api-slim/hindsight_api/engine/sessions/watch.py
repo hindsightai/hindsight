@@ -114,6 +114,7 @@ class Pending(BaseModel):
     trigger: Trigger
     text: str = ""
     seq: int = 0  # the seq of the turn that made the moment
+    from_seq: int = 0  # the seq of its first turn: a batch of work spans from_seq..seq
     at: str = ""  # when the watcher saw it (ISO)
 
 
@@ -125,6 +126,7 @@ class Passed(BaseModel):
     at: str
     reason: str
     seq: int = 0
+    from_seq: int = 0
 
 
 class WatchState(BaseModel):
@@ -154,6 +156,7 @@ class WatchState(BaseModel):
     request_file: str = ""
     # The agent's work since the last batch closed (its lines), and how many actions it holds.
     batch: list[str] = Field(default_factory=list)
+    batch_from: int = 0  # the seq of the batch's first turn
     batch_actions: int = 0
     # Whether the agent said something worth a check in it: then it closes as soon as it may.
     batch_ready: bool = False
@@ -176,6 +179,7 @@ class Moment(BaseModel):
     recent: list[str]
     files: list[FileChange] = Field(default_factory=list)
     seq: int = 0
+    from_seq: int = 0
     seen_at: str = ""
 
 
@@ -247,7 +251,12 @@ def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list
             p, state.pending = state.pending, None
             return [
                 Passed(
-                    trigger=p.trigger, text=p.text, at=p.at, seq=p.seq, reason="the turn ended before it was checked"
+                    trigger=p.trigger,
+                    text=p.text,
+                    at=p.at,
+                    seq=p.seq,
+                    from_seq=p.from_seq,
+                    reason="the turn ended before it was checked",
                 )
             ]
         return []
@@ -264,11 +273,20 @@ def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list
         # A new request is never pushed out (its heads-up must come before the work starts); the work
         # still waiting from the last one is, unchecked.
         replaced = state.pending
-        state.pending = Pending(trigger="task", text=step.text, seq=seq, at=at)
+        state.pending = Pending(trigger="task", text=step.text, seq=seq, from_seq=seq, at=at)
         if replaced is None:
             return []
         reason = "replaced by a newer request" if replaced.trigger == "task" else "a new request came first"
-        return [Passed(trigger=replaced.trigger, text=replaced.text, at=replaced.at, seq=replaced.seq, reason=reason)]
+        return [
+            Passed(
+                trigger=replaced.trigger,
+                text=replaced.text,
+                at=replaced.at,
+                seq=replaced.seq,
+                from_seq=replaced.from_seq,
+                reason=reason,
+            )
+        ]
     if step.kind == "say":
         # A list the agent proposes is what the user's "close all of them" approves: at 300 characters
         # the list was cut before #696, and a check then called closing it a conflict (beta).
@@ -304,10 +322,14 @@ def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list
         state.pending.text = _tail(f"{state.pending.text}\n{line}")
         state.pending.seq = seq
         return []
+    if not state.batch:
+        state.batch_from = seq
     state.batch.append(line)
     # Held while a request waits for its heads-up: the work after it is checked next.
     if state.pending is None and (state.batch_ready or state.batch_actions >= ACTIONS_PER_CHECK):
-        state.pending = Pending(trigger="work", text=_tail("\n".join(state.batch)), seq=seq, at=at)
+        state.pending = Pending(
+            trigger="work", text=_tail("\n".join(state.batch)), seq=seq, from_seq=state.batch_from or seq, at=at
+        )
         state.batch, state.batch_actions, state.batch_ready = [], 0, False
     return []
 
@@ -319,7 +341,13 @@ def take_moment(state: WatchState) -> Moment | None:
         return None
     state.pending = None
     return Moment(
-        trigger=p.trigger, text=p.text, recent=list(state.recent), files=list(state.files), seq=p.seq, seen_at=p.at
+        trigger=p.trigger,
+        text=p.text,
+        recent=list(state.recent),
+        files=list(state.files),
+        seq=p.seq,
+        from_seq=p.from_seq or p.seq,
+        seen_at=p.at,
     )
 
 
@@ -424,7 +452,10 @@ def says_no_problem(text: str) -> bool:
     return bool(_NO_PROBLEM.search(text))
 
 
-def is_repeat(state: WatchState, text: str, memory_ids: list[str]) -> bool:
+RepeatReason = Literal["same_words", "same_memories"]
+
+
+def is_repeat(state: WatchState, text: str, memory_ids: list[str]) -> RepeatReason | None:
     """The same words already sent, or a note built only from memories earlier notes in this session
     were built from.
 
@@ -433,8 +464,10 @@ def is_repeat(state: WatchState, text: str, memory_ids: list[str]) -> bool:
     2026-12-09, 46 of 182 notes rested only on memories an earlier note had used, and the agent used
     one of them. One stale finding went out 10 times in one run, reworded each time."""
     if text.strip() in state.sent:
-        return True
-    return bool(memory_ids) and set(memory_ids) <= set(state.sent_memories)
+        return "same_words"
+    if memory_ids and set(memory_ids) <= set(state.sent_memories):
+        return "same_memories"
+    return None
 
 
 def record_note(state: WatchState, text: str, memory_ids: list[str]) -> None:

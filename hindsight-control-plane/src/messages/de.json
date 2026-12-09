@@ -2957,14 +2957,14 @@
     "handedAt": "an den Agenten übergeben {when}",
     "trigger": {
       "task": "Anfrage",
-      "work": "Arbeit"
+      "work": "Arbeit des Agenten"
     },
     "outcome": {
-      "note": "Gedanke",
-      "silent": "still",
-      "repeat": "Wiederholung",
+      "note": "Gedanke gesendet",
+      "silent": "nichts hinzuzufügen",
+      "repeat": "schon gesagt",
       "skipped": "übersprungen",
-      "error": "Fehler",
+      "error": "fehlgeschlagen",
       "notChecked": "nicht geprüft"
     },
     "timeline": "Zeitleiste",
@@ -3035,7 +3035,6 @@
     "jumpTimeline": "Zur Zeitleiste",
     "theMoment": "der Moment",
     "contextUnavailable": "Die Unterhaltung drumherum ist nicht verfügbar.",
-    "tabStory": "Geschichte",
     "tabConversation": "Unterhaltung",
     "tabTrace": "Verlauf",
     "trace": "Verlauf",
@@ -3070,11 +3069,6 @@
     "traceReply": "Antwort",
     "traceToggle": "Runde öffnen oder schließen",
     "tabHood": "Technische Details",
-    "storyHappened": "Was passierte",
-    "storyRemembered": "Woran Hindsight sich erinnerte",
-    "storyTold": "Was Hindsight dem Agenten sagte",
-    "storyDid": "Was der Agent tat",
-    "storyChecked": "Was Hindsight tat",
     "sumThought": "Hindsight erinnerte sich an etwas Passendes und sagte es dem Agenten.",
     "thoughtArrives": "hier kommt der Gedanke an",
     "notRecorded": "Für diesen Gedanken nicht aufgezeichnet.",
@@ -3161,6 +3155,24 @@
       "error": "Die Prüfung von {what} ist fehlgeschlagen."
     },
     "cycleAnswer": "Antwort des Agenten",
-    "cycleOpen": "Gedanke, seine Geschichte und das Gespräch drumherum öffnen →"
+    "cycleOpen": "Gedanke, seine Geschichte und das Gespräch drumherum öffnen →",
+    "momentRequest": "Anfrage",
+    "momentWork": "Arbeit des Agenten",
+    "momentTurns": "Züge #{from}–#{to}",
+    "tabMoment": "Moment",
+    "tabThought": "Gedanke",
+    "sectionTheRequest": "Die Anfrage",
+    "sectionTheWork": "Was der Agent tat",
+    "sectionHindsight": "Was Hindsight tat",
+    "sectionThought": "Geschriebener Gedanke",
+    "sectionRepeated": "Wiederholter Gedanke",
+    "sectionRemembered": "Woran sich Hindsight erinnerte",
+    "sectionTold": "Was Hindsight dem Agenten sagte",
+    "sectionAnswer": "Antwort des Agenten",
+    "repeatWhy": {
+      "same_words": "Gedanke #{number} hat das schon wortgleich gesagt.",
+      "same_memories": "Er stammt aus denselben Erinnerungen wie Gedanke #{number}.",
+      "own_session": "Er stammt nur aus dem Gespräch dieser Sitzung, das der Agent schon hat."
+    }
   }
 }
