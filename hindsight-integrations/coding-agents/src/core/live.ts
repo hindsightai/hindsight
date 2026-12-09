@@ -48,6 +48,8 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * word, and the agent still called it wrong because it found no trace of that session to check.
  * "You can also ask memory yourself" (2026-12-09): live mode had no memory tools, and an agent the
  * user told to ask Hindsight found none and tried the API by hand. It now has two reads.
+ * "Share one line" (2026-12-09): a turn that got nine thoughts ended in nine lines about them; the
+ * ones that changed nothing now share one, which the server reads number by number.
  * "Already had it" (2026-12-09): "no change" held both a right thought the agent already had and one
  * that did not apply, so 139 thoughts read by hand had 37 useful or better against 10 credited.
  */
@@ -71,6 +73,8 @@ export const LIVE_DECLARATION =
   `${NOTE_DISMISS} <what it said>; already had it: <how you had it>\n` +
   "If no, because it does not apply to your work or only repeats what you just did or said:\n" +
   `${NOTE_DISMISS} <what it said>; no change: <why>\n` +
+  'Several thoughts that changed nothing share one line, naming each: "> 🧠 Hindsight thoughts #12, #14 — ' +
+  '<what they said, briefly>; no change: <why>". A thought you used or found wrong keeps its own line.\n' +
   "If it is wrong (its source does not say it, or the code or a later decision contradicts it):\n" +
   `${NOTE_DISMISS} <what it said>; wrong: <why>`;
 
@@ -114,7 +118,8 @@ export function renderNote(n: SessionThought, cwd?: string): string {
   return (
     `${NOTE_LEAD.replace("thought:", `thought #${num}:`)} ${n.text.trim()} Source: ${whereFor(n.source, cwd)}${quote ? ` — "${quote}"` : ""}` +
     `. Share it with the user: "${noteCredit(num)} …" if you did something differently because of it, ` +
-    `else "${noteDismiss(num)} …; no change: …" (or "…; wrong: …" if it is wrong)`
+    `else "${noteDismiss(num)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is ` +
+    `wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #${num}, #… — …; no change: …"`
   );
 }
 

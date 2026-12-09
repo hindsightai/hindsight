@@ -139,7 +139,9 @@ DISMISS_RE = re.compile(
     # live "#N said <it>. Wrong: <why>" with nothing after the number, which matched nothing: 26 lines
     # over two weeks lost their verdict, wrong ones among them (2026-11-13). Any 🧠 line naming a
     # thought counts; a credit line is read above and wins.
-    r"|🧠 Hindsight thought (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)(?!\d)\s*[—–:-]?"
+    # "thoughts #12, #14 — ...": the thoughts that changed nothing share one line (2026-12-09: a turn
+    # that got nine thoughts ended in nine lines about them).
+    r"|🧠 Hindsight thoughts? (#\d+(?:\s*(?:/|,|and)\s*#\d+)*)(?!\d)\s*[—–:-]?"
 )
 NOTE_NUMBER_RE = re.compile(r"#(\d+)")
 NOTE_SEARCH_RE = re.compile(r"#?(\d+)")

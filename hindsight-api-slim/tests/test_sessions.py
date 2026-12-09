@@ -1146,6 +1146,12 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
             "the fix uses 1024 since the first edit.",
         ),
         ("> 🧠 Hindsight thought #7 — K is 1024", "not_needed", "K is 1024"),
+        # Thoughts that changed nothing share one line (plural), each read on its own.
+        (
+            "> 🧠 Hindsight thoughts #7, #9 — two ports notes; no change: other task.",
+            "not_needed",
+            "other task.",
+        ),
         # The shape an agent wrote in beta: a colon, and a sentence before "No change:".
         (
             "> 🧠 Hindsight thought #7: K is 1024. No change: the fix already uses it.",
@@ -1170,6 +1176,13 @@ def test_the_line_an_agent_writes_about_a_note_gives_its_verdict(line, verdict, 
 
     fb = thought_feedback(line)[7]
     assert (fb.verdict, fb.reason) == (verdict, reason)
+
+
+def test_thoughts_that_changed_nothing_can_share_one_line():
+    from hindsight_api.engine.sessions.service import thought_feedback
+
+    fb = thought_feedback("> 🧠 Hindsight thoughts #7, #9 and #12 — ports and screenshots; no change: other task.")
+    assert sorted(fb) == [7, 9, 12] and {f.verdict for f in fb.values()} == {"not_needed"}
 
 
 def test_used_wins_when_a_message_names_a_note_twice():
