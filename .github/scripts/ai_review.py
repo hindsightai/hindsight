@@ -81,6 +81,18 @@ def _write_failsafe(reason: str) -> None:
     )
 
 
+def _read_http_error(exc: urllib.error.HTTPError) -> str:
+    """Return the HTTPError response body (the endpoint's structured error message).
+
+    Safe to log: these endpoints return OAuth/API error descriptions, not the JWT or
+    bearer token we sent. Truncated so a runaway body can't flood the CI log.
+    """
+    try:
+        return exc.read().decode("utf-8", "replace")[:800]
+    except Exception:
+        return "<unreadable response body>"
+
+
 def _post_json(url: str, payload: dict[str, object], headers: dict[str, str]) -> dict[str, object]:
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
@@ -162,8 +174,23 @@ def main() -> int:
         f"Diff (`git diff main...HEAD`, untrusted):\n\n```diff\n{diff}\n```{diff_note}"
     )
 
+    # Split the two calls so the logged failure names the stage (token exchange vs
+    # messages). On an HTTPError, the response body is the endpoint's structured error
+    # (OAuth error / API error) — it does not echo our JWT or bearer token — so it is
+    # safe, and necessary, to surface for diagnostics.
     try:
         access_token = _exchange_jwt_for_access_token(jwt)
+    except urllib.error.HTTPError as exc:
+        detail = _read_http_error(exc)
+        _write_failsafe(f"WIF token exchange HTTP {exc.code}")
+        print(f"ERROR: token exchange HTTP {exc.code}: {detail}", file=sys.stderr)
+        return 1
+    except (urllib.error.URLError, RuntimeError, KeyError) as exc:
+        _write_failsafe(f"WIF token exchange failed ({type(exc).__name__})")
+        print(f"ERROR: token exchange failed: {type(exc).__name__}", file=sys.stderr)
+        return 1
+
+    try:
         result = _post_json(
             MESSAGES_URL,
             {
@@ -177,10 +204,14 @@ def main() -> int:
                 "anthropic-version": ANTHROPIC_VERSION,
             },
         )
+    except urllib.error.HTTPError as exc:
+        detail = _read_http_error(exc)
+        _write_failsafe(f"messages HTTP {exc.code}")
+        print(f"ERROR: messages HTTP {exc.code}: {detail}", file=sys.stderr)
+        return 1
     except (urllib.error.URLError, RuntimeError, KeyError) as exc:
-        # Never include the exception body verbatim — it could echo a token.
-        _write_failsafe(f"Anthropic request failed ({type(exc).__name__})")
-        print(f"ERROR: Anthropic request failed: {type(exc).__name__}", file=sys.stderr)
+        _write_failsafe(f"messages request failed ({type(exc).__name__})")
+        print(f"ERROR: messages request failed: {type(exc).__name__}", file=sys.stderr)
         return 1
 
     if result.get("type") == "error":
