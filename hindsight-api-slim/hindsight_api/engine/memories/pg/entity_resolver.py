@@ -856,27 +856,22 @@ class EntityResolver:
         """
         entity_texts = list(set(e["text"] for e in entities_data))
 
-        # Label entities resolve by exact match only (their canonical names are
-        # user-defined and must not be fuzzy-merged). Probing them via the trigram
-        # index only returns similar-but-distinct label values that are always
-        # discarded, and that wasted work grows with the number of values a label
-        # accumulates. Resolve label texts with an exact lookup on the unique
-        # (bank_id, LOWER(canonical_name)) index and only fuzzy-match the rest.
+        # Every text is first looked up by exact name on the unique (bank_id,
+        # LOWER(canonical_name)) index — see _usable_exact_rows for why a hit is final.
+        # Label texts never go further: they resolve by exact match only (#3187).
         label_set = self._label_texts(entity_texts, taxonomy_lookup, labels_cfg)
-        label_texts = [t for t in entity_texts if t in label_set]
-        fuzzy_texts = [t for t in entity_texts if t not in label_set]
 
-        rows = []
+        exact_rows: list = []
+        probed_rows: list = []
 
         # One hold for the candidate probes; the grouping and scoring below run without it.
         async with use_or_acquire(self.pool, conn) as read_conn:
-            # Exact, index-only lookup for label texts.
-            for entity_text_batch in self._chunked(label_texts, self.entity_resolution_batch_size):
-                rows.extend(
+            for entity_text_batch in self._chunked(entity_texts, self.entity_resolution_batch_size):
+                exact_rows.extend(
                     await read_conn.fetch(
                         f"""
                         SELECT e.id, e.canonical_name, e.metadata, e.last_seen, e.mention_count,
-                               q.query_text
+                               e.entity_kind, q.query_text
                         FROM unnest($2::text[]) AS q(query_text)
                         JOIN {fq_table("entities")} e ON (
                             e.bank_id = $1
@@ -887,6 +882,9 @@ class EntityResolver:
                         entity_text_batch,
                     )
                 )
+            exact_rows = self._usable_exact_rows(exact_rows, label_set)
+            exact_texts = {row["query_text"] for row in exact_rows}
+            fuzzy_texts = [t for t in entity_texts if t not in label_set and t not in exact_texts]
 
             # Fetch candidates for the remaining texts in bounded batches.
             # Uses the GIN trigram index on LOWER(canonical_name) for case-insensitive
@@ -909,7 +907,7 @@ class EntityResolver:
             # _resolve_from_candidates (GH-3211). Ranking by pg_trgm similarity — which
             # the index scan computes anyway — keeps the truncation at the noise end.
             for entity_text_batch in self._chunked(fuzzy_texts, self.entity_resolution_batch_size):
-                rows.extend(
+                probed_rows.extend(
                     await read_conn.fetch(
                         f"""
                         SELECT c.id, c.canonical_name, c.metadata, c.last_seen, c.mention_count,
@@ -931,21 +929,62 @@ class EntityResolver:
                     )
                 )
 
+        return await self._resolve_exact_and_probed(
+            conn, bank_id, entities_data, unit_event_date, exact_rows, probed_rows, taxonomy_lookup, labels_cfg
+        )
+
+    @staticmethod
+    def _usable_exact_rows(rows: list, label_set: set[str]) -> list:
+        """Keep the exact-name rows each text may resolve to.
+
+        A label text takes whatever row has its name. A regular text never takes a label
+        row, the same rule the fuzzy probes apply in SQL. For a regular text the kept row
+        is final: an identical name scores 1.0, which no other candidate can exceed, so the
+        similarity probe and the co-occurrence read could not change the pick (#7244).
+        Only case is ignored — "service-1" does not match "service 1" here; that pair
+        still goes through the probe and scoring.
+        """
+        return [row for row in rows if row["query_text"] in label_set or row["entity_kind"] != "label"]
+
+    async def _resolve_exact_and_probed(
+        self,
+        conn: Any,
+        bank_id: str,
+        entities_data: list[dict],
+        unit_event_date: datetime | None,
+        exact_rows: list,
+        probed_rows: list,
+        taxonomy_lookup: set[str] | None,
+        labels_cfg,
+    ) -> list[ResolvedEntity]:
+        """Score the candidates of both lookups, reading co-occurrence only where it can matter."""
+        rows = [*exact_rows, *probed_rows]
         # Group candidates by query_text
-        all_candidates: dict[str, list] = {t: [] for t in entity_texts}
-        candidate_ids: set = set()
+        all_candidates: dict[str, list] = {e["text"]: [] for e in entities_data}
         for row in rows:
             query_text = row["query_text"]
             all_candidates[query_text].append(
                 (row["id"], row["canonical_name"], row["metadata"], row["last_seen"], row["mention_count"])
             )
-            candidate_ids.add(row["id"])
 
-        # Fetch co-occurrences only for the candidate entities (not all bank entities)
+        # Exact hits are already decided, so co-occurrence is read for the probed candidates
+        # only — plus any exact hit that a still-undecided mention names as nearby: its degree
+        # damps its vote, so a hub like "user" cannot carry a merge just because it was itself
+        # matched exactly. A batch of known names reads no co-occurrence at all.
         cooccurrence_map: dict[str, set[str]] = {}
         cooccurrence_degrees: dict[str, int] = {}
-        if candidate_ids:
-            candidate_id_list = list(candidate_ids)
+        if probed_rows:
+            exact_texts = {row["query_text"] for row in exact_rows}
+            nearby_of_undecided = {
+                n["text"].lower()
+                for e in entities_data
+                if e["text"] not in exact_texts
+                for n in e.get("nearby_entities", [])
+            }
+            candidate_id_list = list(
+                {row["id"] for row in probed_rows}
+                | {row["id"] for row in exact_rows if row["canonical_name"].lower() in nearby_of_undecided}
+            )
             async with use_or_acquire(self.pool, conn) as read_conn:
                 cooc_rows = await read_conn.fetch(
                     f"""
@@ -1001,13 +1040,10 @@ class EntityResolver:
         entity_texts = list(set(e["text"] for e in entities_data))
         entities_table = fq_table("entities")
 
-        # Label entities resolve by exact match only, so the fuzzy Jaro-Winkler
-        # join only returns similar-but-distinct label values that are always
-        # discarded. Resolve label texts with an exact lookup on the unique
-        # (bank_id, LOWER(canonical_name)) index and only fuzzy-match the rest.
+        # Same order as the PG path: exact names first (labels never go further, and a
+        # regular-name hit is final — see _usable_exact_rows), then the Jaro-Winkler
+        # join for the rest only.
         label_set = self._label_texts(entity_texts, taxonomy_lookup, labels_cfg)
-        label_texts = [t for t in entity_texts if t in label_set]
-        fuzzy_texts = [t for t in entity_texts if t not in label_set]
 
         try:
             # Batch entity texts into bounded sub-queries using JSON_TABLE to
@@ -1015,14 +1051,16 @@ class EntityResolver:
             # returns 0-100; threshold 70 is kept loose (see the docstring).
             # Bounded batches mirror the PG trigram path so very wide retain
             # batches don't time out a single JOIN on large banks.
-            rows = []
+            exact_rows: list = []
+            probed_rows: list = []
             async with use_or_acquire(self.pool, conn) as read_conn:
-                for entity_text_batch in self._chunked(label_texts, self.entity_resolution_batch_size):
-                    rows.extend(
+                # Exact names first, as on PG: a hit is final (see _usable_exact_rows).
+                for entity_text_batch in self._chunked(entity_texts, self.entity_resolution_batch_size):
+                    exact_rows.extend(
                         await read_conn.fetch(
                             f"""
                             SELECT e.id, e.canonical_name, e.metadata, e.last_seen, e.mention_count,
-                                   q.query_text
+                                   e.entity_kind, q.query_text
                             FROM JSON_TABLE($2, '$[*]' COLUMNS (query_text VARCHAR2(4000) PATH '$')) q
                             JOIN {entities_table} e ON (
                                 e.bank_id = $1
@@ -1033,13 +1071,16 @@ class EntityResolver:
                             json.dumps(entity_text_batch),
                         )
                     )
+                exact_rows = self._usable_exact_rows(exact_rows, label_set)
+                exact_texts = {row["query_text"] for row in exact_rows}
+                fuzzy_texts = [t for t in entity_texts if t not in label_set and t not in exact_texts]
                 # Only the best `max_candidates` per query text are returned: each
                 # candidate costs a synchronous SequenceMatcher call downstream, so an
                 # unbounded fuzzy match set blocks the event loop for minutes
                 # (GH-3211). Ranking by the same Jaro-Winkler score the join already
                 # computes keeps the truncation at the noise end.
                 for entity_text_batch in self._chunked(fuzzy_texts, self.entity_resolution_batch_size):
-                    rows.extend(
+                    probed_rows.extend(
                         await read_conn.fetch(
                             f"""
                             SELECT id, canonical_name, metadata, last_seen, mention_count, query_text
@@ -1078,51 +1119,8 @@ class EntityResolver:
             self.entity_lookup = "full"
             return await self._resolve_entities_batch_full(conn, bank_id, entities_data, unit_event_date)
 
-        # Group candidates by query_text (same structure as trigram strategy)
-        all_candidates: dict[str, list] = {t: [] for t in entity_texts}
-        candidate_ids: set = set()
-        for row in rows:
-            query_text = row["query_text"]
-            all_candidates[query_text].append(
-                (row["id"], row["canonical_name"], row["metadata"], row["last_seen"], row["mention_count"])
-            )
-            candidate_ids.add(row["id"])
-
-        # Fetch co-occurrences only for the candidate entities (not all bank entities)
-        cooccurrence_map: dict[str, set[str]] = {}
-        cooccurrence_degrees: dict[str, int] = {}
-        if candidate_ids:
-            candidate_id_list = list(candidate_ids)
-            async with use_or_acquire(self.pool, conn) as read_conn:
-                cooc_rows = await read_conn.fetch(
-                    f"""
-                    SELECT ec.entity_id_1, ec.entity_id_2
-                    FROM {fq_table("entity_cooccurrences")} ec
-                    WHERE ec.entity_id_1 = ANY($1::uuid[])
-                       OR ec.entity_id_2 = ANY($1::uuid[])
-                    """,
-                    candidate_id_list,
-                )
-            # Build name lookup for co-occurrence mapping
-            id_to_name = {
-                row["id"]: row["canonical_name"].lower()
-                for cands in all_candidates.values()
-                for row in [{"id": c[0], "canonical_name": c[1]} for c in cands]
-            }
-            cooccurrences = _build_cooccurrence_index(cooc_rows, id_to_name)
-            cooccurrence_map = cooccurrences.by_entity
-            cooccurrence_degrees = cooccurrences.degree_by_name
-
-        return await self._resolve_from_candidates(
-            conn,
-            bank_id,
-            entities_data,
-            unit_event_date,
-            all_candidates,
-            cooccurrence_map,
-            taxonomy_lookup,
-            labels_cfg,
-            cooccurrence_degrees,
+        return await self._resolve_exact_and_probed(
+            conn, bank_id, entities_data, unit_event_date, exact_rows, probed_rows, taxonomy_lookup, labels_cfg
         )
 
     def _intrabatch_canonical_map(self, entities_to_create: list[_EntityToCreate]) -> dict[str, str]:
