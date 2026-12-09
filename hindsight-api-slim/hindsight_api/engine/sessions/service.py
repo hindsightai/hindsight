@@ -1045,7 +1045,8 @@ class SessionService:
         # What the agent set aside is kept by thought number (bank-wide: an earlier run's too): the
         # words come from the thoughts' rows.
         async with acquire_with_retry(await self._engine._get_backend()) as conn:
-            aside = [n.text for n in await _thoughts_numbered(conn, bank_id, list(state.set_aside))]
+            aside_notes = await _thoughts_numbered(conn, bank_id, list(state.set_aside))
+        aside = [n.text for n in aside_notes]
         context = W.situation(goal, m, list(state.sent), aside, state.request_file, list(state.earlier_goals))
         text, error = "", None
         memories: list[TraceMemory] = []
@@ -1099,7 +1100,7 @@ class SessionService:
             if W.says_no_problem(text):
                 text = ""
             elif repeat := (
-                W.is_repeat(state, text, memory_ids)
+                W.is_repeat(state, text, memory_ids, aside)
                 or ("own_session" if await self._from_this_session(bank_id, session_id, memory_ids, rc) else None)
             ):
                 outcome = "repeat"
@@ -1146,6 +1147,8 @@ class SessionService:
                     record.repeat_of = next(
                         (n.number for n in reversed(notes) if set(n.memory_ids) & set(memory_ids)), None
                     )
+                elif repeat == "set_aside":
+                    record.repeat_of = next((n.number for n in aside_notes if W.rewords(text, [n.text])), None)
                 if outcome == "thought":
                     W.record_note(state, text, memory_ids)
                     # A note's number counts the bank's notes, so "#123" names one note in the bank.

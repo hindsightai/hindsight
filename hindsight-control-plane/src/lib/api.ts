@@ -191,7 +191,7 @@ export interface SessionMomentRecord {
   /** The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`. */
   from_seq?: number | null;
   /** Why a `repeat` was not sent. */
-  repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
+  repeat_reason?: "same_words" | "same_memories" | "own_session" | "set_aside" | null;
   /** The number of the thought a `repeat` repeated. */
   repeat_of?: number | null;
   /** What a `repeat` would have said (it is not among the thoughts). */

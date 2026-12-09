@@ -341,10 +341,11 @@ class MomentRecord(BaseModel):
     )
     ms: int | None = Field(default=None, description="How long the check took.")
     thought_number: int | None = None
-    repeat_reason: Literal["same_words", "same_memories", "own_session"] | None = Field(
+    repeat_reason: Literal["same_words", "same_memories", "own_session", "set_aside"] | None = Field(
         default=None,
-        description="Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a "
-        "memory built only from this session's own turns.",
+        description="Why a `repeat` was not sent: the same words, only memories an earlier thought used, a "
+        "memory built only from this session's own turns, or the same claim, reworded, as a thought the agent "
+        "set aside or found wrong.",
     )
     repeat_of: int | None = Field(default=None, description="The number of the thought a `repeat` repeated.")
     thought: str | None = Field(default=None, description="What a `repeat` would have said: it is not in `thoughts`.")

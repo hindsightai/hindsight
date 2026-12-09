@@ -52,6 +52,10 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * ones that changed nothing now share one, which the server reads number by number.
  * "Already had it" (2026-12-09): "no change" held both a right thought the agent already had and one
  * that did not apply, so 139 thoughts read by hand had 37 useful or better against 10 credited.
+ * "A right thought you had missed" (2026-12-09 review of 1,210 thoughts): the agent wrote "I ran the uv
+ * scan anyway… I should have followed the rule" and still answered no change (41 verdicts too harsh), and
+ * called a true point wrong because its source was quoted loosely. "The change, not followed it": 7
+ * credits named no change at all.
  */
 export const LIVE_DECLARATION =
   "Hindsight is this project's long-term memory, and it thinks alongside you. As you work, thoughts " +
@@ -68,14 +72,16 @@ export const LIVE_DECLARATION =
   'with the "> " that sets it apart from your answer, and leave an empty line between two thoughts. ' +
   "Ask one question: did you do " +
   "anything differently because of it (fix, add, avoid or undo something)? If yes:\n" +
-  `${NOTE_CREDIT} <what you did differently>\n` +
+  `${NOTE_CREDIT} <what you did differently: the change, not "followed it">\n` +
   "If no, but it is right and bears on your work (you already knew it, were already doing it, or it guides what you do next):\n" +
   `${NOTE_DISMISS} <what it said>; already had it: <how you had it>\n` +
-  "If no, because it does not apply to your work or only repeats what you just did or said:\n" +
+  "If no, only because it does not apply to your work or repeats what you just did or said (a right " +
+  "thought you had missed is not this: act on it now, and credit it):\n" +
   `${NOTE_DISMISS} <what it said>; no change: <why>\n` +
   'Several thoughts that changed nothing share one line, naming each: "> 🧠 Hindsight thoughts #12, #14 — ' +
   '<what they said, briefly>; no change: <why>". A thought you used or found wrong keeps its own line.\n' +
-  "If it is wrong (its source does not say it, or the code or a later decision contradicts it):\n" +
+  "If it is wrong (what it claims is false: its source does not say it, or the code or a later decision " +
+  "contradicts it; a loosely quoted source for a true point is not wrong):\n" +
   `${NOTE_DISMISS} <what it said>; wrong: <why>`;
 
 const git = (cwd: string, ...args: string[]): string => {

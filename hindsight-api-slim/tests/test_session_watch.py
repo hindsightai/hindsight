@@ -305,6 +305,8 @@ def test_a_note_that_says_nothing_is_wrong_is_not_sent():
         "Your request asks for the very behaviour a recorded rule ruled out, so the recorded rule no longer holds.",
         "The decision to store settings in a file is being followed by your request.",
         "The rule was not addressed in your edit, so I cannot determine whether you followed it.",
+        "Nothing in memory provides specific rules or guidance for your current step of waiting for CI.",
+        "I don't have any specific rules or prior decisions for #7305 in memory.",
     ):
         assert W.says_no_problem(text), text
     assert not W.says_no_problem("Keep `version` unchanged: versions are bumped only by scripts/release.sh.")
@@ -324,3 +326,17 @@ def test_a_batch_is_labelled_by_what_the_agent_said_and_counts_its_steps():
     assert W.moment_label("work", text) == "agent said: The rounding is in a.py; fixing it."
     assert W.moment_steps("work", text) == 3
     assert W.moment_label("work", 'agent called Bash: {"command": "ls"}') == 'agent called Bash: {"command": "ls"}'
+
+
+def test_a_rewording_of_a_thought_the_agent_set_aside_is_a_repeat():
+    state = W.WatchState()
+    aside = [
+        "You performed a date-only bump of lastmod in content/articles/hermes.md, which contradicts the rule 'never a date-only bump' (JOB.md)."
+    ]
+    again = "Your lastmod change in content/articles/hermes.md is a date-only bump, which contradicts the rule 'never a date-only bump'."
+    assert W.is_repeat(state, again, ["m9"], aside) == "set_aside"
+    # A different claim from the same job is not.
+    other = "The Mem0 price on its own pricing page is Free and Custom: drop the $19 from mem0-vs-hindsight.md."
+    assert W.is_repeat(state, other, ["m9"], aside) is None
+    # A rule the agent used is not in what it set aside: raising it again when it is broken again goes out.
+    assert W.is_repeat(state, again, ["m9"], []) is None

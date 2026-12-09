@@ -3164,7 +3164,8 @@
     "repeatWhy": {
       "same_words": "ソート #{number} がすでに一字一句同じことを言っていました。",
       "same_memories": "ソート #{number} と同じ記憶から出たものです。",
-      "own_session": "このセッション自身の会話だけから出たもので、エージェントはすでに持っています。"
+      "own_session": "このセッション自身の会話だけから出たもので、エージェントはすでに持っています。",
+      "set_aside": "エージェントが脇に置いたソート #{number} と同じことを言い換えています。"
     },
     "momentSteps": "{count} ステップ",
     "heldBack": "保留",
@@ -3172,7 +3173,8 @@
     "repeatShort": {
       "same_words": "#{number} と同じ文面",
       "same_memories": "#{number} と同じ記憶",
-      "own_session": "このセッション自身のターンから"
+      "own_session": "このセッション自身のターンから",
+      "set_aside": "#{number} の言い換え（脇に置かれた）"
     },
     "sectionHeld": "言うはずだった内容",
     "momentStarts": "モーメントの開始",

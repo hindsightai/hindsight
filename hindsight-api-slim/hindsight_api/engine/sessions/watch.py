@@ -100,6 +100,10 @@ FILES_KEPT = 200
 # Every thought says where it comes from (2026-12-09): "remember the launch script beats… use the
 # tagline" reached an agent making a different video as an order for its own work, and was dismissed
 # as not needed; "the Dec 1 launch video used these beats" is a precedent the agent can weigh.
+# The rule-break sentence (2026-12-09 review of all 1,210 thoughts): 338 were false, mostly breaches
+# the moment did not show ("git commit -q contradicts JOB.md step 20": -q only hides output, and there
+# is no step 20, about 75 times), a rule quoted without its condition ("must reach 100 GB", dropping
+# "or you run out of safe things to delete"), or a job default the user's brief had overridden.
 QUESTION = (
     "Here is what I'm working on and what I just did or said. What do you know from memory that could help "
     "my latest step: a fact, a name, where something lives, how we did it before, what was tried and how it "
@@ -107,7 +111,10 @@ QUESTION = (
     "about to try or got stuck on), not for my request in general. Never tell me what I just did, said or "
     "asked, nor what my request already says: only what I can't see. Always say where it comes from: when, "
     "in which work or for what, and who decided it if memory says. How something else was done is a "
-    "precedent for my work, not an instruction for it: say so. Tell me in at most 80 words, plainly, as a "
+    "precedent for my work, not an instruction for it: say so. If my step seems to break a rule, say so only "
+    "when what I did shows it (name the command or change), quote the whole rule with its conditions, and "
+    "never cite a step or line the source does not show; my own request outranks a rule's default. "
+    "Tell me in at most 80 words, plainly, as a "
     "teammate would, copying exact values and quotes verbatim. If memory holds nothing that helps this step, "
     "reply with nothing. I am the agent doing this work: speak to me as 'you'."
 )
@@ -465,7 +472,9 @@ def strip_refs(text: str) -> str:
 _NO_PROBLEM = re.compile(
     r"no longer holds|replaces? (?:the|that|this) (?:recorded )?(?:rule|decision)|(?:is being )?followed by your"
     r"|follows? (?:your|the) (?:request|decision|rule)|cannot (?:tell|determine)|does not contradict"
-    r"|no conflict|nothing (?:conflicts|to flag)",
+    r"|no conflict|nothing (?:conflicts|to flag)"
+    # "Nothing in memory provides specific rules…", "I don't have any specific rules… in memory" (2026-12-09).
+    r"|^\s*(?:nothing in memory|i (?:do not|don't) have any)|memory (?:holds|has) nothing",
     re.I,
 )
 
@@ -474,10 +483,35 @@ def says_no_problem(text: str) -> bool:
     return bool(_NO_PROBLEM.search(text))
 
 
-RepeatReason = Literal["same_words", "same_memories"]
+RepeatReason = Literal["same_words", "same_memories", "set_aside"]
+
+_STOP = frozenset(
+    "that this with from your have were what when which their there about into been they them then than will "
+    "would should could also just only before after because while where these those other some such more most "
+    "very each make made does done".split()
+)
+# A thought is a rewording of one the agent set aside when this share of its words was in it.
+SAME_CLAIM = 0.7
 
 
-def is_repeat(state: WatchState, text: str, memory_ids: list[str]) -> RepeatReason | None:
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9][a-z0-9_.\-/]{3,}", text.lower()) if w not in _STOP}
+
+
+def rewords(text: str, earlier: list[str]) -> bool:
+    """Most of the thought's words are in one earlier thought: the same claim, reworded.
+
+    Measured on the 1,210 thoughts to 2026-12-09: a thought 70% made of the words of one the agent had
+    already set aside or found wrong in its session was a repeat or false 185 times in 203, helpful 5.
+    Against every earlier thought (used ones too) it would also drop a rule raised again when the agent
+    broke it again, which the agent used 16 times: those stay."""
+    w = _words(text)
+    return bool(w) and any(len(w & _words(e)) / len(w) >= SAME_CLAIM for e in earlier)
+
+
+def is_repeat(
+    state: WatchState, text: str, memory_ids: list[str], set_aside: list[str] | None = None
+) -> RepeatReason | None:
     """The same words already sent, or a note built only from memories earlier notes in this session
     were built from.
 
@@ -489,6 +523,8 @@ def is_repeat(state: WatchState, text: str, memory_ids: list[str]) -> RepeatReas
         return "same_words"
     if memory_ids and set(memory_ids) <= set(state.sent_memories):
         return "same_memories"
+    if set_aside and rewords(text, set_aside):
+        return "set_aside"
     return None
 
 
