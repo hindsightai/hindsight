@@ -56,12 +56,40 @@ async def test_each_chunk_is_labelled_with_its_place_in_its_document(memory, req
 async def test_an_appended_chunk_is_labelled_with_its_place_in_the_document(memory, request_context, _small_chunks):
     bank_id = f"test_chunk_label_append_{datetime.now(timezone.utc).timestamp()}"
     try:
-        first = {"content": _conversation("word " * 180, "word " * 180), "document_id": "c"}
+        first = {"content": _conversation(*(f"turn {i} " + "word " * 180 for i in range(4))), "document_id": "c"}
         await memory.retain_batch_async(bank_id=bank_id, contents=[first], request_context=request_context)
         seen = _calls(memory)
         reply = {"content": _conversation("reply " * 180), "document_id": "c", "update_mode": "append"}
         await memory.retain_batch_async(bank_id=bank_id, contents=[reply], request_context=request_context)
         labels = _labels(memory, seen)
-        assert labels and all(not label.endswith("/1") for label in labels), labels
+        # The append reads back only the last stored chunks; the label still counts the whole document.
+        assert labels, labels
+        for label in labels:
+            index, total = map(int, label.split("/"))
+            assert 3 < index <= total, labels
+    finally:
+        await memory.delete_bank(bank_id, request_context=request_context)
+
+
+@pytest.mark.asyncio
+@pytest.mark.memory_backend_incompatible
+async def test_a_slice_of_an_oversized_document_continues_the_documents_numbering(memory, request_context, monkeypatch):
+    # A small budget cuts the document into slices retained one at a time; none knows the total. The
+    # budget is read off the live server config object, so it is patched in place, not replaced.
+    cfg = memory._config_resolver._global_config
+    monkeypatch.setattr(cfg, "retain_chunk_size", 1000)
+    monkeypatch.setattr(cfg, "retain_batch_tokens", 600)
+    monkeypatch.setattr(cfg, "enable_auto_consolidation", False)
+    monkeypatch.setattr(cfg, "enable_observations", False)
+    bank_id = f"test_chunk_label_slices_{datetime.now(timezone.utc).timestamp()}"
+    seen = _calls(memory)
+    try:
+        doc = {"content": _conversation(*(f"turn {i} " + "word " * 180 for i in range(8))), "document_id": "big"}
+        await memory.retain_batch_async(bank_id=bank_id, contents=[doc], request_context=request_context)
+        calls = memory._retain_llm_config._provider_impl.get_mock_calls()[seen:]
+        prompts = [c["messages"][-1]["content"] for c in calls if c.get("scope") == "retain_extract_facts"]
+        places = [m.group(1) for p in prompts if (m := re.search(r"^Chunk: (\d+) of a longer document$", p, re.M))]
+        assert len(places) == len(prompts) > 2, prompts
+        assert sorted(map(int, places)) == list(range(1, len(places) + 1)), places
     finally:
         await memory.delete_bank(bank_id, request_context=request_context)

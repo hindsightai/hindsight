@@ -3044,11 +3044,14 @@ async def _streaming_retain_batch(
     coalescing_embedder = CoalescingEmbedder(embeddings_model)
 
     # Each chunk's place in its own content item, for the prompt's "Chunk: i/n" line (#7305).
-    content_chunk_count = Counter(chunk_to_content)
+    # A slice of an oversized document (`full_document_body` set) continues the document's numbering
+    # from `chunk_index_offset`, but its total is unknown: the slices are cut one at a time.
+    is_slice = full_document_body is not None
+    content_chunk_count: Counter[int] = Counter(chunk_to_content)
     seen_per_content: Counter[int] = Counter()
     chunk_position: list[int] = []
     for content_idx in chunk_to_content:
-        chunk_position.append(seen_per_content[content_idx])
+        chunk_position.append(seen_per_content[content_idx] + (chunk_index_offset if is_slice else 0))
         seen_per_content[content_idx] += 1
 
     # ---- LLM Producer ----
@@ -3076,7 +3079,7 @@ async def _streaming_retain_batch(
                 context_before=before,
                 context_after=after,
                 document_chunk_index=chunk_position[global_idx],
-                document_chunk_count=content_chunk_count[chunk_to_content[global_idx]],
+                document_chunk_count=None if is_slice else content_chunk_count[chunk_to_content[global_idx]],
             )
             # Attribute this chunk's extraction LLM call to its document, so the
             # trace row carries document_id (a document accrues one such trace
@@ -5217,7 +5220,9 @@ def _build_delta_contents(
             context_before=new_chunks_with_contents.get(original_chunk_idx - 1, ""),
             context_after=new_chunks_with_contents.get(original_chunk_idx + 1, ""),
             document_chunk_index=original_chunk_idx,
-            document_chunk_count=len(new_chunks_with_contents),
+            # The highest index, not the map's size: a frozen append reads only the document's last
+            # stored chunks, so the map can hold fewer entries than the document has chunks.
+            document_chunk_count=max(new_chunks_with_contents) + 1,
         )
         delta_contents.append(delta_content)
         delta_chunk_map[len(delta_contents) - 1] = original_chunk_idx
