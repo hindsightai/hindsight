@@ -3173,6 +3173,15 @@
       "same_words": "Gedanke #{number} hat das schon wortgleich gesagt.",
       "same_memories": "Er stammt aus denselben Erinnerungen wie Gedanke #{number}.",
       "own_session": "Er stammt nur aus dem Gespräch dieser Sitzung, das der Agent schon hat."
-    }
+    },
+    "momentSteps": "{count, plural, one {# Schritt} other {# Schritte}}",
+    "heldBack": "Zurückgehalten",
+    "heldBackNotKept": "Der Wortlaut wurde nicht gespeichert (vor dem 9.12.2026).",
+    "repeatShort": {
+      "same_words": "gleicher Wortlaut wie #{number}",
+      "same_memories": "gleiche Erinnerungen wie #{number}",
+      "own_session": "aus den eigenen Zügen dieser Sitzung"
+    },
+    "sectionHeld": "Was er gesagt hätte"
   }
 }

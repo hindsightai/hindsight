@@ -345,6 +345,8 @@ class CheckRecord(BaseModel):
         "memory built only from this session's own turns.",
     )
     repeat_of: int | None = Field(default=None, description="The number of the thought a `repeat` repeated.")
+    thought: str | None = Field(default=None, description="What a `repeat` would have said: it is not in `notes`.")
+    steps: int | None = Field(default=None, description="How many steps the moment holds: 1 for a request.")
 
 
 class SessionDetail(SessionSummary):

@@ -3173,6 +3173,15 @@
       "same_words": "생각 #{number}에서 이미 똑같이 말했습니다.",
       "same_memories": "생각 #{number}와 같은 기억에서 나왔습니다.",
       "own_session": "이 세션 자체의 대화에서만 나왔으며, 에이전트가 이미 갖고 있습니다."
-    }
+    },
+    "momentSteps": "{count}단계",
+    "heldBack": "보류됨",
+    "heldBackNotKept": "문구가 저장되지 않았습니다 (2026-12-09 이전).",
+    "repeatShort": {
+      "same_words": "#{number}와 같은 문구",
+      "same_memories": "#{number}와 같은 기억",
+      "own_session": "이 세션 자체의 턴에서"
+    },
+    "sectionHeld": "말했을 내용"
   }
 }

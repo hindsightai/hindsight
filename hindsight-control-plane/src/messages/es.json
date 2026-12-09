@@ -3173,6 +3173,15 @@
       "same_words": "El pensamiento #{number} ya lo dijo, palabra por palabra.",
       "same_memories": "Salió de los mismos recuerdos que el pensamiento #{number}.",
       "own_session": "Salió solo de la conversación de esta sesión, que el agente ya tiene."
-    }
+    },
+    "momentSteps": "{count, plural, one {# paso} other {# pasos}}",
+    "heldBack": "Retenido",
+    "heldBackNotKept": "Su texto no se guardó (antes del 9/12/2026).",
+    "repeatShort": {
+      "same_words": "mismas palabras que #{number}",
+      "same_memories": "mismos recuerdos que #{number}",
+      "own_session": "de los turnos de esta sesión"
+    },
+    "sectionHeld": "Lo que habría dicho"
   }
 }

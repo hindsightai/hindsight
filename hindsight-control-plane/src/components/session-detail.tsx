@@ -1026,7 +1026,33 @@ function NodeDialog({
   let body: ReactNode = null;
   if (node) {
     const match = NODE_RECORDS[node.key];
-    if (node.key === "sent" || node.key in NODE_VERDICT) {
+    if (node.key === "wrote" || node.key === "repeat") {
+      // What was written is thoughts: the ones sent (in the notes) and the ones held back as
+      // repeats (kept on their check), newest first.
+      const held = (session.recent_checks ?? []).filter((c) => c.outcome === "repeat");
+      const rows: Array<{ at: string; node: ReactNode }> = [
+        ...(node.key === "wrote"
+          ? session.notes.map((n) => ({
+              at: n.created_at,
+              node: <NoteRow note={n} t={t} onOpen={onOpen} />,
+            }))
+          : []),
+        ...held.map((c) => ({
+          at: c.at,
+          node: <HeldRow check={c} t={t} locale={locale} onOpen={onOpen} />,
+        })),
+      ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      body =
+        rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
+        ) : (
+          <ul className="min-w-0 space-y-1.5 overflow-y-auto pr-1">
+            {rows.map((r, i) => (
+              <li key={i}>{r.node}</li>
+            ))}
+          </ul>
+        );
+    } else if (node.key === "sent" || node.key in NODE_VERDICT) {
       // What went to the agent is a thought: list the thoughts, not the moments behind them.
       const verdict = NODE_VERDICT[node.key];
       const notes = session.notes
@@ -1657,6 +1683,9 @@ function MomentRow({
       <span className="min-w-0">
         <span className="block truncate text-xs text-muted-foreground">
           {triggerLabel(t, check.trigger)}
+          {check.trigger !== "task" && check.steps != null && (
+            <> · {t("momentSteps", { count: check.steps })}</>
+          )}
           {line.tool && <span className="font-mono"> · {line.tool}</span>}
         </span>
         <span className="block truncate text-sm">{line.text || check.moment}</span>
@@ -1665,6 +1694,52 @@ function MomentRow({
         <span className="block">{head ? t(`outcome.${head}`) : check.outcome}</span>
         <span className="block">{timeOf(check.at, locale)}</span>
       </span>
+    </button>
+  );
+}
+
+/** A thought Hindsight wrote but held back as a repeat: its words (kept on the check since
+ *  2026-12-09; older ones were not kept) and why it was not sent. Opens its moment. */
+function HeldRow({
+  check,
+  t,
+  locale,
+  onOpen,
+}: {
+  check: SessionCheckRecord;
+  t: Translate;
+  locale: string;
+  onOpen: (item: Opened) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen({ kind: "check", check })}
+      className={cn(
+        ROW_BUTTON,
+        "rounded-lg border border-dashed border-border px-3 py-2 hover:bg-muted/40"
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <OutcomeIcon outcome={check.outcome} />
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">
+          {t("heldBack")}
+          {check.repeat_reason && (
+            <> · {t(`repeatShort.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })}</>
+          )}
+        </span>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+          {timeOf(check.at, locale)}
+        </span>
+      </div>
+      <div
+        className={cn(
+          "mt-1 line-clamp-2 break-words text-sm",
+          !check.thought && "italic text-muted-foreground"
+        )}
+      >
+        {check.thought || t("heldBackNotKept")}
+      </div>
     </button>
   );
 }
@@ -2140,6 +2215,11 @@ function CheckView({
             </p>
             <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
           </DialogSection>
+          {check.thought && (
+            <DialogSection title={t("sectionHeld")}>
+              <p className="whitespace-pre-wrap break-words">{check.thought}</p>
+            </DialogSection>
+          )}
           {(thought || repeated) && (
             <DialogSection title={t(thought ? "sectionThought" : "sectionRepeated")}>
               <NoteRow note={(thought ?? repeated) as SessionNoteLog} t={t} onOpen={onOpen} />

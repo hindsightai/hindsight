@@ -1425,6 +1425,18 @@ export type CheckRecord = {
    * The number of the thought a `repeat` repeated.
    */
   repeat_of?: number | null;
+  /**
+   * Thought
+   *
+   * What a `repeat` would have said: it is not in `notes`.
+   */
+  thought?: string | null;
+  /**
+   * Steps
+   *
+   * How many steps the moment holds: 1 for a request.
+   */
+  steps?: number | null;
 };
 
 /**

@@ -317,3 +317,10 @@ def test_the_latest_step_comes_first_in_a_work_check():
     assert not W.situation("run the evals", W.Moment(trigger="task", text="run the evals", recent=[]), []).startswith(
         "MY LATEST"
     )
+
+
+def test_a_batch_is_labelled_by_what_the_agent_said_and_counts_its_steps():
+    text = 'agent called Read: {"file_path": "a.py"}\nagent said: The rounding is in a.py; fixing it.\nagent called Edit: {"file_path": "a.py"}'
+    assert W.moment_label("work", text) == "agent said: The rounding is in a.py; fixing it."
+    assert W.moment_steps("work", text) == 3
+    assert W.moment_label("work", 'agent called Bash: {"command": "ls"}') == 'agent called Bash: {"command": "ls"}'

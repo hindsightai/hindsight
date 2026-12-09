@@ -357,12 +357,23 @@ def read_files(state: WatchState, files: list[FileChange]) -> None:
 
 
 def moment_label(trigger: str, text: str) -> str:
-    """A moment in short, as the session's record of its checks keeps it: a request's start, or the
-    newest line of a batch of work."""
+    """A moment in short, as the session's record of its checks keeps it: a request's start, or for a
+    batch of work what the agent last said in it (else its newest step). The newest step alone made a
+    list of moments read as a list of tool calls (2026-12-09)."""
     lines = text.strip().splitlines()
     if trigger == "task" or not lines:
         return text.strip()[:200]
-    return lines[-1][:200]
+    said = [x for x in lines if x.startswith("agent said: ")]
+    return (said[-1] if said else lines[-1])[:200]
+
+
+def moment_steps(trigger: str, text: str) -> int:
+    """How many steps a batch of work holds: its calls, what the agent said, its failures."""
+    if trigger == "task":
+        return 1
+    return sum(
+        1 for x in text.strip().splitlines() if x.startswith(("agent called ", "agent said: ")) or " failed: " in x
+    )
 
 
 def files_line(files: list[FileChange]) -> str:

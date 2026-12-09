@@ -183,6 +183,10 @@ export interface SessionCheckRecord {
   repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
   /** The number of the thought a `repeat` repeated. */
   repeat_of?: number | null;
+  /** What a `repeat` would have said (it is not among the notes). */
+  thought?: string | null;
+  /** How many steps the moment holds: 1 for a request. */
+  steps?: number | null;
 }
 
 /** One turn of a session, typed by its role. */

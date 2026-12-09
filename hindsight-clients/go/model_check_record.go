@@ -37,6 +37,8 @@ type CheckRecord struct {
 	NoteNumber NullableInt32 `json:"note_number,omitempty"`
 	RepeatReason NullableString `json:"repeat_reason,omitempty"`
 	RepeatOf NullableInt32 `json:"repeat_of,omitempty"`
+	Thought NullableString `json:"thought,omitempty"`
+	Steps NullableInt32 `json:"steps,omitempty"`
 }
 
 type _CheckRecord CheckRecord
@@ -494,6 +496,90 @@ func (o *CheckRecord) UnsetRepeatOf() {
 	o.RepeatOf.Unset()
 }
 
+// GetThought returns the Thought field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *CheckRecord) GetThought() string {
+	if o == nil || IsNil(o.Thought.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.Thought.Get()
+}
+
+// GetThoughtOk returns a tuple with the Thought field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *CheckRecord) GetThoughtOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Thought.Get(), o.Thought.IsSet()
+}
+
+// HasThought returns a boolean if a field has been set.
+func (o *CheckRecord) HasThought() bool {
+	if o != nil && o.Thought.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetThought gets a reference to the given NullableString and assigns it to the Thought field.
+func (o *CheckRecord) SetThought(v string) {
+	o.Thought.Set(&v)
+}
+// SetThoughtNil sets the value for Thought to be an explicit nil
+func (o *CheckRecord) SetThoughtNil() {
+	o.Thought.Set(nil)
+}
+
+// UnsetThought ensures that no value is present for Thought, not even an explicit nil
+func (o *CheckRecord) UnsetThought() {
+	o.Thought.Unset()
+}
+
+// GetSteps returns the Steps field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *CheckRecord) GetSteps() int32 {
+	if o == nil || IsNil(o.Steps.Get()) {
+		var ret int32
+		return ret
+	}
+	return *o.Steps.Get()
+}
+
+// GetStepsOk returns a tuple with the Steps field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *CheckRecord) GetStepsOk() (*int32, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Steps.Get(), o.Steps.IsSet()
+}
+
+// HasSteps returns a boolean if a field has been set.
+func (o *CheckRecord) HasSteps() bool {
+	if o != nil && o.Steps.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetSteps gets a reference to the given NullableInt32 and assigns it to the Steps field.
+func (o *CheckRecord) SetSteps(v int32) {
+	o.Steps.Set(&v)
+}
+// SetStepsNil sets the value for Steps to be an explicit nil
+func (o *CheckRecord) SetStepsNil() {
+	o.Steps.Set(nil)
+}
+
+// UnsetSteps ensures that no value is present for Steps, not even an explicit nil
+func (o *CheckRecord) UnsetSteps() {
+	o.Steps.Unset()
+}
+
 func (o CheckRecord) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
@@ -531,6 +617,12 @@ func (o CheckRecord) ToMap() (map[string]interface{}, error) {
 	}
 	if o.RepeatOf.IsSet() {
 		toSerialize["repeat_of"] = o.RepeatOf.Get()
+	}
+	if o.Thought.IsSet() {
+		toSerialize["thought"] = o.Thought.Get()
+	}
+	if o.Steps.IsSet() {
+		toSerialize["steps"] = o.Steps.Get()
 	}
 	return toSerialize, nil
 }

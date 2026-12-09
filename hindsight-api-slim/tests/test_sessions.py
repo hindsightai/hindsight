@@ -492,6 +492,7 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     repeat = detail.recent_checks[-1]
     assert (repeat.repeat_reason, repeat.repeat_of) == ("same_memories", detail.notes[1].number)
     assert repeat.from_seq is not None and repeat.from_seq <= repeat.turn_seq
+    assert repeat.thought == "HALF_UP again: half cents round down here." and repeat.steps
     assert detail.acked_note == 1  # the client acknowledged the heads-up only
 
 

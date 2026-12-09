@@ -39,7 +39,9 @@ class CheckRecord(BaseModel):
     note_number: Optional[StrictInt] = None
     repeat_reason: Optional[StrictStr] = None
     repeat_of: Optional[StrictInt] = None
-    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "from_seq", "outcome", "ms", "note_number", "repeat_reason", "repeat_of"]
+    thought: Optional[StrictStr] = None
+    steps: Optional[StrictInt] = None
+    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "from_seq", "outcome", "ms", "note_number", "repeat_reason", "repeat_of", "thought", "steps"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -120,6 +122,16 @@ class CheckRecord(BaseModel):
         if self.repeat_of is None and "repeat_of" in self.model_fields_set:
             _dict['repeat_of'] = None
 
+        # set to None if thought (nullable) is None
+        # and model_fields_set contains the field
+        if self.thought is None and "thought" in self.model_fields_set:
+            _dict['thought'] = None
+
+        # set to None if steps (nullable) is None
+        # and model_fields_set contains the field
+        if self.steps is None and "steps" in self.model_fields_set:
+            _dict['steps'] = None
+
         return _dict
 
     @classmethod
@@ -143,7 +155,9 @@ class CheckRecord(BaseModel):
             "ms": obj.get("ms"),
             "note_number": obj.get("note_number"),
             "repeat_reason": obj.get("repeat_reason"),
-            "repeat_of": obj.get("repeat_of")
+            "repeat_of": obj.get("repeat_of"),
+            "thought": obj.get("thought"),
+            "steps": obj.get("steps")
         })
         return _obj
 

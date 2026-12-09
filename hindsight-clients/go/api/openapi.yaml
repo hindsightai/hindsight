@@ -9479,17 +9479,19 @@ components:
         One moment the watcher saw, as the session keeps its latest ones (``recent_checks``): checked or
         not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
       example:
-        at: 2000-01-23T04:56:07.000+00:00
+        thought: thought
         ms: 5
         note_number: 9
-        started_at: 2000-01-23T04:56:07.000+00:00
-        turn_seq: 1
         repeat_reason: same_words
         trigger: trigger
         repeat_of: 9
+        steps: 6
+        moment: moment
+        at: 2000-01-23T04:56:07.000+00:00
+        started_at: 2000-01-23T04:56:07.000+00:00
+        turn_seq: 1
         outcome: outcome
         seen_at: 2000-01-23T04:56:07.000+00:00
-        moment: moment
         from_seq: 4
       properties:
         at:
@@ -9541,6 +9543,12 @@ components:
           nullable: true
           type: string
         repeat_of:
+          nullable: true
+          type: integer
+        thought:
+          nullable: true
+          type: string
+        steps:
           nullable: true
           type: integer
       required:
@@ -18243,34 +18251,38 @@ components:
         created_at: 2000-01-23T04:56:07.000+00:00
         document_id: document_id
         last_event_at: 2000-01-23T04:56:07.000+00:00
-        turns_since_save: 6
-        save_every_turns: 8
+        turns_since_save: 8
+        save_every_turns: 9
         index_tool_output: true
         turn_open: false
         recent_checks:
-        - at: 2000-01-23T04:56:07.000+00:00
+        - thought: thought
           ms: 5
           note_number: 9
-          started_at: 2000-01-23T04:56:07.000+00:00
-          turn_seq: 1
           repeat_reason: same_words
           trigger: trigger
           repeat_of: 9
+          steps: 6
+          moment: moment
+          at: 2000-01-23T04:56:07.000+00:00
+          started_at: 2000-01-23T04:56:07.000+00:00
+          turn_seq: 1
           outcome: outcome
           seen_at: 2000-01-23T04:56:07.000+00:00
-          moment: moment
           from_seq: 4
-        - at: 2000-01-23T04:56:07.000+00:00
+        - thought: thought
           ms: 5
           note_number: 9
-          started_at: 2000-01-23T04:56:07.000+00:00
-          turn_seq: 1
           repeat_reason: same_words
           trigger: trigger
           repeat_of: 9
+          steps: 6
+          moment: moment
+          at: 2000-01-23T04:56:07.000+00:00
+          started_at: 2000-01-23T04:56:07.000+00:00
+          turn_seq: 1
           outcome: outcome
           seen_at: 2000-01-23T04:56:07.000+00:00
-          moment: moment
           from_seq: 4
         note_count: 1
         thoughts: true

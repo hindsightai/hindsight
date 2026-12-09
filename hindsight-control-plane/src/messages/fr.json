@@ -3173,6 +3173,15 @@
       "same_words": "La pensée #{number} l'avait déjà dit, mot pour mot.",
       "same_memories": "Elle venait des mêmes souvenirs que la pensée #{number}.",
       "own_session": "Elle venait seulement de la conversation de cette session, que l'agent a déjà."
-    }
+    },
+    "momentSteps": "{count, plural, one {# étape} other {# étapes}}",
+    "heldBack": "Retenue",
+    "heldBackNotKept": "Son texte n'a pas été gardé (avant le 9/12/2026).",
+    "repeatShort": {
+      "same_words": "mêmes mots que #{number}",
+      "same_memories": "mêmes souvenirs que #{number}",
+      "own_session": "des tours de cette session"
+    },
+    "sectionHeld": "Ce qu'elle aurait dit"
   }
 }

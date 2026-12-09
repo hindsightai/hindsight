@@ -3173,6 +3173,15 @@
       "same_words": "想法 #{number} 已经一字不差地说过了。",
       "same_memories": "它与想法 #{number} 来自相同的记忆。",
       "own_session": "它只来自本次会话自己的对话，代理已经有了。"
-    }
+    },
+    "momentSteps": "{count} 步",
+    "heldBack": "已保留",
+    "heldBackNotKept": "未保存其文字（2026-12-09 之前）。",
+    "repeatShort": {
+      "same_words": "与 #{number} 文字相同",
+      "same_memories": "与 #{number} 记忆相同",
+      "own_session": "来自本会话自己的轮次"
+    },
+    "sectionHeld": "本来要说的话"
   }
 }

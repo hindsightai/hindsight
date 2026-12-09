@@ -613,6 +613,7 @@ class SessionService:
                                 seen_at=datetime.fromisoformat(p.at) if p.at else at,
                                 trigger=p.trigger,
                                 moment=W.moment_label(p.trigger, p.text),
+                                steps=W.moment_steps(p.trigger, p.text),
                                 turn_seq=p.seq or None,
                                 from_seq=p.from_seq or None,
                                 outcome=f"not checked: {p.reason}",
@@ -885,6 +886,7 @@ class SessionService:
                                     seen_at=_seen_at(moment),
                                     trigger=moment.trigger,
                                     moment=W.moment_label(moment.trigger, moment.text),
+                                    steps=W.moment_steps(moment.trigger, moment.text),
                                     turn_seq=moment.seq or None,
                                     from_seq=moment.from_seq or None,
                                     outcome=f"skipped: {skip}",
@@ -1023,10 +1025,13 @@ class SessionService:
             started_at=started_at,
             trigger=m.trigger,
             moment=W.moment_label(m.trigger, m.text),
+            steps=W.moment_steps(m.trigger, m.text),
             turn_seq=m.seq or None,
             from_seq=m.from_seq or None,
             outcome=outcome,
             repeat_reason=repeat,
+            # A held-back thought is not in the notes: its words are kept here, so it can be read.
+            thought=text[:1000] if repeat else None,
             ms=int((time.monotonic() - t0) * 1000),
         )
 

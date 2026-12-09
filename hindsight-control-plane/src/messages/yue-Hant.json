@@ -3173,6 +3173,15 @@
       "same_words": "諗法 #{number} 已經一字不差咁講過。",
       "same_memories": "佢同諗法 #{number} 嚟自同一啲記憶。",
       "own_session": "佢淨係嚟自呢個工作階段自己嘅對話，代理已經有。"
-    }
+    },
+    "momentSteps": "{count} 步",
+    "heldBack": "留低咗",
+    "heldBackNotKept": "冇保存佢嘅文字（2026-12-09 之前）。",
+    "repeatShort": {
+      "same_words": "同 #{number} 一字不差",
+      "same_memories": "同 #{number} 嚟自同一啲記憶",
+      "own_session": "嚟自呢個工作階段自己嘅輪次"
+    },
+    "sectionHeld": "本來會講嘅嘢"
   }
 }
