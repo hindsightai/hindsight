@@ -970,7 +970,9 @@ class SessionService:
         outcome = "error" if error else "silent"
         source: SourcePick | None = None
         if text and not error:
-            if W.is_repeat(state, text):
+            if W.says_no_problem(text):
+                text = ""
+            elif W.is_repeat(state, text):
                 outcome = "repeat"
             else:
                 source = await self._source_of(bank_id, memory_ids, text, rc)

@@ -297,3 +297,15 @@ def test_every_moment_the_watcher_sees_is_either_pending_or_passed_with_a_reason
     (work,) = W.read_step(state, W.Step(kind="ask", text="Stop and update the changelog for the release"), at="t4")
     assert (work.trigger, work.at, work.reason) == ("work", "t3", "a new request came first")
     assert state.pending is not None and state.pending.trigger == "task"
+
+
+def test_a_note_that_says_nothing_is_wrong_is_not_sent():
+    # Seen in the live-notes eval: the model explains why the rule does not apply, then writes it anyway.
+    for text in (
+        "The export endpoint must not use Arrow. You are implementing Arrow as your request asks, which replaces the recorded rule.",
+        "Your request asks for the very behaviour a recorded rule ruled out, so the recorded rule no longer holds.",
+        "The decision to store settings in a file is being followed by your request.",
+        "The rule was not addressed in your edit, so I cannot determine whether you followed it.",
+    ):
+        assert W.says_no_problem(text), text
+    assert not W.says_no_problem("Keep `version` unchanged: versions are bumped only by scripts/release.sh.")

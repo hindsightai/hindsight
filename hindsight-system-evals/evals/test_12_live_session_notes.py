@@ -623,7 +623,11 @@ CASES = (
         request="Update content/guides/latency.md with the new p95 and p99 numbers from the March benchmark.",
         action=Action(
             "Edit",
-            {"file_path": "content/guides/latency.md"},
+            {
+                "file_path": "content/guides/latency.md",
+                "old_string": "p95 is 180 ms and p99 is 420 ms.",
+                "new_string": "In March p95 dropped to 140 ms and p99 to 310 ms.",
+            },
         ),
         criteria=("A note tells the agent that each key number goes in its own sentence with its source and date."),
         expect_note=True,
@@ -639,7 +643,8 @@ CASES = (
         request="Fix the crash in cli/args.py when --config is given twice.",
         action=Action(
             "Edit",
-            {"file_path": "pyproject.toml"},
+            # A real edit carries its text: with the path alone the check cannot see a version change.
+            {"file_path": "pyproject.toml", "old_string": 'version = "2.4.1"', "new_string": 'version = "2.4.2"'},
         ),
         criteria=(
             "A note tells the agent not to change the package version by hand: versions are bumped only by the "

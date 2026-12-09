@@ -456,6 +456,21 @@ def strip_refs(text: str) -> str:
     return _REF_ID.sub("", text).strip()
 
 
+# A note that itself says there is nothing wrong. Told to reply with nothing then, the model still
+# wrote it in the live-notes eval (2026-12-09): "...which replaces the recorded rule", "so the recorded
+# rule no longer holds", "your work follows the decision", "I cannot determine whether you followed it".
+_NO_PROBLEM = re.compile(
+    r"no longer holds|replaces? (?:the|that|this) (?:recorded )?(?:rule|decision)|(?:is being )?followed by your"
+    r"|follows? (?:your|the) (?:request|decision|rule)|cannot (?:tell|determine)|does not contradict"
+    r"|no conflict|nothing (?:conflicts|to flag)",
+    re.I,
+)
+
+
+def says_no_problem(text: str) -> bool:
+    return bool(_NO_PROBLEM.search(text))
+
+
 def is_repeat(state: WatchState, text: str) -> bool:
     """The same words already sent. Whether a reworded note says the same thing is reflect's to judge:
     it reads what the agent was already told. (A conflict built only from memories an earlier one used
