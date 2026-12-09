@@ -2973,7 +2973,6 @@
     "nextSave": "{count, plural, =0 {Prochain enregistrement à la fin de ce tour.} one {Prochain enregistrement dans # tour.} other {Prochain enregistrement dans # tours.}}",
     "roleUser": "Utilisateur",
     "roleAgent": "Agent",
-    "stepSearch": "Recherche en mémoire ({tool})",
     "stepKind": {
       "decision_pick": "Modèle de décision : a choisi les souvenirs à garder",
       "decision_prune": "Modèle de décision : a écarté les souvenirs hors sujet",
@@ -3188,6 +3187,9 @@
       "known": "L'agent le savait déjà",
       "not_needed": "L'agent n'en avait pas besoin",
       "wrong": "L'agent l'a jugée fausse"
-    }
+    },
+    "traceSearched": "A cherché dans la mémoire",
+    "traceFound": "« {query} » → {count} souvenirs",
+    "traceKept": "En a gardé {kept} sur {total}"
   }
 }

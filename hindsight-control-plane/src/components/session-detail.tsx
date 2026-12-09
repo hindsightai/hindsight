@@ -135,7 +135,7 @@ function outcomeHead(outcome: string): Outcome | null {
 function stepLabel(t: Translate, kind: string, detail: string) {
   if (STEP_KINDS.has(kind)) return t(`stepKind.${kind as StepKind}`);
   // The server writes a search's detail as "<query> -> <n> found" (sessions/service.py).
-  if (/ -> \d+ found$/.test(detail)) return t("stepSearch", { tool: kind });
+  if (/ -> \d+ found$/.test(detail)) return t("traceSearched");
   return kind;
 }
 
@@ -2233,11 +2233,11 @@ type TraceStepView = {
 };
 
 /** A reflect step's detail as words: a search's "<query> -> 2 found", a decision's "kept 2 of 8". */
-function stepDetail(detail: string): string {
+function stepDetail(t: Translate, detail: string): string {
   const search = /^(.*) -> (\d+) found$/.exec(detail);
-  if (search) return `“${search[1]}” → ${search[2]}`;
+  if (search) return t("traceFound", { query: search[1], count: Number(search[2]) });
   const kept = /kept (\d+) of (\d+)/.exec(detail);
-  return kept ? `${kept[1]} / ${kept[2]}` : "";
+  return kept ? t("traceKept", { kept: Number(kept[1]), total: Number(kept[2]) }) : "";
 }
 
 /**
@@ -2280,7 +2280,7 @@ function Tracing({
         ...(tr?.steps ?? []).map((st) => ({
           label: stepLabel(t, st.kind, st.detail),
           time: seconds(st.ms),
-          detail: stepDetail(st.detail) || undefined,
+          detail: stepDetail(t, st.detail) || undefined,
         })),
         ...(tr?.memories.length
           ? [
@@ -2292,8 +2292,7 @@ function Tracing({
           : []),
       ],
     });
-    if (head === "thought") steps.push({ label: t("flow.wrote"), state: "done" });
-    else if (head === "repeat")
+    if (head === "repeat")
       steps.push({
         label: t("flow.repeat"),
         state: "stop",

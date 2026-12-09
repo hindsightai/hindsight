@@ -2973,7 +2973,6 @@
     "nextSave": "{count, plural, =0 {呢輪完咗就下次儲存。} other {再過 # 輪下次儲存。}}",
     "roleUser": "用戶",
     "roleAgent": "代理",
-    "stepSearch": "搜尋記憶（{tool}）",
     "stepKind": {
       "decision_pick": "決策模型：揀出要留嘅記憶",
       "decision_prune": "決策模型：剔走唔啱嘅記憶",
@@ -3188,6 +3187,9 @@
       "known": "代理早已知道",
       "not_needed": "代理唔需要",
       "wrong": "代理話佢錯"
-    }
+    },
+    "traceSearched": "搜尋咗記憶",
+    "traceFound": "「{query}」→ {count} 條",
+    "traceKept": "{total} 條入面留低 {kept} 條"
   }
 }

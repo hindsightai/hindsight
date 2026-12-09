@@ -2973,7 +2973,6 @@
     "nextSave": "{count, plural, =0 {本轮结束时下次保存。} other {再过 # 轮下次保存。}}",
     "roleUser": "用户",
     "roleAgent": "代理",
-    "stepSearch": "搜索记忆（{tool}）",
     "stepKind": {
       "decision_pick": "决策模型：选出要保留的记忆",
       "decision_prune": "决策模型：去掉不相关的记忆",
@@ -3188,6 +3187,9 @@
       "known": "代理已经知道",
       "not_needed": "代理不需要",
       "wrong": "代理说它是错的"
-    }
+    },
+    "traceSearched": "搜索了记忆",
+    "traceFound": "“{query}” → {count} 条",
+    "traceKept": "保留了 {total} 条中的 {kept} 条"
   }
 }
