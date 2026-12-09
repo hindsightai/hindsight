@@ -3030,7 +3030,7 @@
     },
     "thoughtTitle": "Hindsight thought #{number}",
     "openThought": "Open Hindsight thought #{number}",
-    "nodeRecords": "Latest {shown} of {total}. The session keeps its last 200 moments.",
+    "nodeRecords": "Latest {shown} of {total}. Moments are kept for a limited time (7 days by default).",
     "nodeMessages": "Messages that were not a moment are not kept one by one. The conversation itself is in the timeline.",
     "jumpTimeline": "Go to the timeline",
     "theMoment": "the moment",

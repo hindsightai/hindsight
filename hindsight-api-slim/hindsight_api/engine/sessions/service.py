@@ -117,8 +117,6 @@ SAVE_MAX_TURNS = 2000
 # The ids of the latest messages, kept so a retried append stores nothing twice. A client resends
 # at most its last unacknowledged batch (the coding-agents plugin: 200 messages), so this covers it.
 SEEN_IDS_KEPT = 2000
-# The notes a session keeps, newest last.
-NOTES_KEPT = 500
 # The moments a session keeps a short record of (checked or set aside, how each ended), newest last.
 RECENT_CHECKS = 200
 # How the agent tells the user about a note (the clients ask for these exact lines, naming the note
@@ -379,12 +377,105 @@ def _notes_after(notes: list[NoteLog], after: int) -> list[SessionNote]:
     return [SessionNote(seq=n.seq, number=n.number, text=n.text, source=n.source) for n in notes if n.seq > after]
 
 
-def _notes_of(conn: Any, raw: Any) -> list[NoteLog]:
-    return [NoteLog.model_validate(n) for n in (conn.parse_json(raw) or [])]
+def _json_of(item: BaseModel) -> str:
+    return item.model_dump_json(exclude_none=True)
 
 
-def _dump(items: list[Any]) -> str:
-    return json.dumps([i.model_dump(mode="json", exclude_none=True) for i in items])
+# The session's moments and thoughts are rows of session_checks: one row per moment (checked or set
+# aside), the thought on the rows that wrote one. They were two arrays in the session row (notes,
+# recent_checks) that every check and every verdict rewrote whole: up to 151 KB per write on a long
+# session (2026-12-09). The rows are kept HINDSIGHT_API_SESSION_RETENTION_DAYS (the maintenance sweep).
+
+
+async def _add_checks(
+    conn: Any, bank_id: str, session_id: str, records: list[CheckRecord], note: NoteLog | None = None
+) -> None:
+    """Moments as rows, numbered on from the session's last one; ``note`` goes on the last of them.
+    Needs the session row locked (it serializes the numbering)."""
+    if not records:
+        return
+    last = await conn.fetchval(
+        f"SELECT MAX(seq) FROM {fq_table('session_checks')} WHERE bank_id = $1 AND session_id = $2",
+        bank_id,
+        session_id,
+    )
+    for i, record in enumerate(records):
+        n = note if i == len(records) - 1 else None
+        await conn.execute(
+            f"""
+            INSERT INTO {fq_table("session_checks")}
+                (bank_id, session_id, seq, at, note_seq, note_number, record, note)
+            VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
+            """,
+            bank_id,
+            session_id,
+            int(last or 0) + i + 1,
+            record.at,
+            n.seq if n else None,
+            n.number if n else None,
+            _json_of(record),
+            _json_of(n) if n else None,
+        )
+
+
+async def _notes(conn: Any, bank_id: str, session_id: str, *, after: int = 0, lock: bool = False) -> list[NoteLog]:
+    """The session's thoughts after note ``after`` (by their seq in the session), oldest first."""
+    rows = await conn.fetch(
+        f"""
+        SELECT note FROM {fq_table("session_checks")}
+        WHERE bank_id = $1 AND session_id = $2 AND note_seq > $3 ORDER BY note_seq{" FOR UPDATE" if lock else ""}
+        """,
+        bank_id,
+        session_id,
+        after,
+    )
+    return [NoteLog.model_validate(conn.parse_json(r["note"])) for r in rows]
+
+
+async def _notes_numbered(conn: Any, bank_id: str, numbers: list[int], session_id: str | None = None) -> list[NoteLog]:
+    """Thoughts by their bank-wide number: one session's, or the bank's (what earlier runs set aside)."""
+    if not numbers:
+        return []
+    marks = ", ".join(f"${i + 2}" for i in range(len(numbers)))
+    where = f"bank_id = $1 AND note_number IN ({marks})"
+    args: list[Any] = [bank_id, *numbers]
+    if session_id is not None:
+        args.append(session_id)
+        where += f" AND session_id = ${len(args)}"
+    rows = await conn.fetch(f"SELECT note FROM {fq_table('session_checks')} WHERE {where}", *args)
+    return [NoteLog.model_validate(conn.parse_json(r["note"])) for r in rows]
+
+
+async def _save_notes(conn: Any, bank_id: str, session_id: str, notes: list[NoteLog]) -> None:
+    for n in notes:
+        await conn.execute(
+            f"""
+            UPDATE {fq_table("session_checks")} SET note = $4::jsonb
+            WHERE bank_id = $1 AND session_id = $2 AND note_seq = $3
+            """,
+            bank_id,
+            session_id,
+            n.seq,
+            _json_of(n),
+        )
+
+
+async def _recent_checks(conn: Any, bank_id: str, session_id: str) -> list[CheckRecord]:
+    """The session's latest RECENT_CHECKS moments, oldest first."""
+    rows = await conn.fetch(
+        f"""
+        SELECT record FROM {fq_table("session_checks")}
+        WHERE bank_id = $1 AND session_id = $2 ORDER BY seq DESC LIMIT {RECENT_CHECKS}
+        """,
+        bank_id,
+        session_id,
+    )
+    return [CheckRecord.model_validate(conn.parse_json(r["record"])) for r in reversed(rows)]
+
+
+def _checked(checks: dict[str, int]) -> int:
+    """How many moments were checked (the rest were skipped or set aside before a check)."""
+    return sum(v for k, v in checks.items() if not k.startswith(("skipped", "not checked")))
 
 
 class SourcePick(BaseModel):
@@ -504,7 +595,7 @@ class SessionService:
                 )
                 row = await conn.fetchrow(
                     f"""
-                    SELECT settings, metadata, watch_state, seen_ids, notes, acked_note, checking_since,
+                    SELECT settings, metadata, watch_state, request_file, seen_ids, acked_note, checking_since,
                            last_turn_end, turns_since_save, last_seq, saved_seq
                     FROM {fq_table("sessions")}
                     WHERE bank_id = $1 AND session_id = $2
@@ -519,9 +610,10 @@ class SessionService:
                     **(opts.metadata if opts and opts.metadata else {}),
                 }
                 state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
+                state.request_file = row["request_file"] or ""
+                request_file = state.request_file
                 last_seq = int(row["last_seq"])
                 seen_ids: list[str] = conn.parse_json(row["seen_ids"]) or []
-                notes = _notes_of(conn, row["notes"])
                 at = _now()
 
                 # A retried append resends messages already taken: find them by id.
@@ -561,22 +653,27 @@ class SessionService:
                         turns_since_save += 1
                         if settings.thoughts:
                             passed += W.read_step(state, W.Step(kind="end"), seq=last_seq, at=at.isoformat())
-                counts = self._apply_feedback(state, notes, feedback)
+                judged = await _notes_numbered(conn, bank_id, list(feedback), session_id)
+                counts = self._apply_feedback(state, judged, feedback)
+                await _save_notes(conn, bank_id, session_id, judged)
                 await self._inherit(conn, bank_id, session_id, settings, state)
                 acked = max(int(row["acked_note"]), request.ack or 0)
                 # After the highest ack ever sent, not the one in this request: a client whose state
                 # was wiped (a reboot clears the temp dir it lives in) sends 0 and was handed every
                 # note of the session again (live, 2026-11-18). A lost response loses nothing: its
                 # ack never reached the server, so the note is still after `acked`.
-                out = _notes_after(notes, acked)
-                for n in notes:
-                    if n.seq > acked and n.handed_at is None:
-                        n.handed_at = at
+                waiting = await _notes(conn, bank_id, session_id, after=acked)
+                out = _notes_after(waiting, acked)
+                handed = [n for n in waiting if n.handed_at is None]
+                for n in handed:
+                    n.handed_at = at
+                await _save_notes(conn, bank_id, session_id, handed)
                 await conn.execute(
                     f"""
                     UPDATE {fq_table("sessions")}
                     SET watch_state = $3::jsonb, settings = $4::jsonb, metadata = $5::jsonb,
-                        last_seq = $6, seen_ids = $7::jsonb, notes = $8::jsonb,
+                        last_seq = $6, seen_ids = $7::jsonb,
+                        request_file = CASE WHEN $8 = 1 THEN $16 ELSE request_file END,
                         message_count = message_count + $9, acked_note = $10,
                         credit_count = credit_count + $11, dismissed_count = dismissed_count + $12,
                         turns_since_save = $13, last_turn_end = $14,
@@ -592,7 +689,8 @@ class SessionService:
                     json.dumps(metadata),
                     last_seq,
                     json.dumps((seen_ids + [m.id for m in fresh])[-SEEN_IDS_KEPT:]),
-                    _dump(notes),
+                    # Written only when it changed: an unchanged large value keeps its stored copy.
+                    1 if state.request_file != request_file else 0,
                     len(fresh),
                     acked,
                     counts.credits,
@@ -601,6 +699,7 @@ class SessionService:
                     last_turn_end,
                     # An int compared to 1, not a bare bool bind: Oracle's CASE WHEN takes a condition.
                     1 if state.pending is not None else 0,
+                    state.request_file or None,
                 )
                 if passed:
                     await self._record(
@@ -620,7 +719,6 @@ class SessionService:
                             )
                             for p in passed
                         ],
-                        checked=False,
                     )
                 checking = settings.thoughts and _checking(state.pending is not None, row["checking_since"])
         if created_bank:
@@ -656,14 +754,14 @@ class SessionService:
                 counts.credits += 1
                 if before is not None:  # it was counted as not needed
                     counts.dismissed -= 1
-                state.set_aside = [t for t in state.set_aside if t != note.text]
-                state.found_wrong = [t for t in state.found_wrong if t != note.text]
+                state.set_aside = [x for x in state.set_aside if x != note.number]
+                state.found_wrong = [x for x in state.found_wrong if x != note.number]
                 continue
             if before is None:
                 counts.dismissed += 1
-                state.set_aside = [*state.set_aside, note.text][-W.SET_ASIDE_KEPT :]
-            if fb.verdict == "wrong" and note.text not in state.found_wrong:
-                state.found_wrong = [*state.found_wrong, note.text][-W.SET_ASIDE_KEPT :]
+                state.set_aside = [*state.set_aside, note.number][-W.SET_ASIDE_KEPT :]
+            if fb.verdict == "wrong" and note.number not in state.found_wrong:
+                state.found_wrong = [*state.found_wrong, note.number][-W.SET_ASIDE_KEPT :]
         return counts
 
     async def _inherit(
@@ -715,7 +813,7 @@ class SessionService:
         async with acquire_with_retry(backend) as conn:
             row = await conn.fetchrow(
                 f"""
-                SELECT acked_note, settings, notes, {_json_part(conn, "watch_state", "pending")} AS pending,
+                SELECT acked_note, settings, {_json_part(conn, "watch_state", "pending")} AS pending,
                        checking_since
                 FROM {fq_table("sessions")} WHERE bank_id = $1 AND session_id = $2
                 """,
@@ -725,27 +823,22 @@ class SessionService:
             if row is None:
                 return SessionAppendResponse(notes=[], checking=False)
             acked = max(int(row["acked_note"]), ack or 0)  # the highest ack: see append
-            notes = _notes_of(conn, row["notes"])
-            if acked != int(row["acked_note"]) or any(n.seq > acked and n.handed_at is None for n in notes):
+            notes = await _notes(conn, bank_id, session_id, after=acked)
+            if acked != int(row["acked_note"]) or any(n.handed_at is None for n in notes):
                 async with conn.transaction():
-                    raw = await conn.fetchval(
-                        f"SELECT notes FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2 FOR UPDATE",
-                        bank_id,
-                        session_id,
-                    )
-                    notes = _notes_of(conn, raw)
+                    notes = await _notes(conn, bank_id, session_id, after=acked, lock=True)
+                    handed = [n for n in notes if n.handed_at is None]
                     at = _now()
-                    for n in notes:
-                        if n.seq > acked and n.handed_at is None:
-                            n.handed_at = at
+                    for n in handed:
+                        n.handed_at = at
+                    await _save_notes(conn, bank_id, session_id, handed)
                     await conn.execute(
                         f"""
-                        UPDATE {fq_table("sessions")} SET notes = $3::jsonb, acked_note = GREATEST(acked_note, $4)
+                        UPDATE {fq_table("sessions")} SET acked_note = GREATEST(acked_note, $3)
                         WHERE bank_id = $1 AND session_id = $2
                         """,
                         bank_id,
                         session_id,
-                        _dump(notes),
                         acked,
                     )
             settings = _settings_of(None, conn.parse_json(row["settings"]))
@@ -847,7 +940,7 @@ class SessionService:
                 async with conn.transaction():
                     row = await conn.fetchrow(
                         f"""
-                        SELECT watch_state, pending_since, last_event_at, now() AS db_now
+                        SELECT watch_state, request_file, pending_since, last_event_at, now() AS db_now
                         FROM {fq_table("sessions")}
                         WHERE bank_id = $1 AND session_id = $2 FOR UPDATE
                         """,
@@ -857,6 +950,7 @@ class SessionService:
                     if row is None:
                         return
                     state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
+                    state.request_file = row["request_file"] or ""
                     settle = self._settle_at(row)
                     if state.pending is not None and settle is not None and self._engine._task_backend.can_defer:
                         # Not yet: the sync comes back once the session settles. A deferral is not a
@@ -892,7 +986,6 @@ class SessionService:
                                     outcome=f"skipped: {skip}",
                                 )
                             ],
-                            checked=False,
                         )
             if moment is None:
                 return None
@@ -916,35 +1009,28 @@ class SessionService:
         return at if at > row["db_now"] else None
 
     @staticmethod
-    async def _record(conn: Any, bank_id: str, session_id: str, records: list[CheckRecord], *, checked: bool) -> None:
-        """Moments into the session: each outcome's count, and their short records among the latest ones.
-        Needs the session row locked."""
+    async def _record(
+        conn: Any, bank_id: str, session_id: str, records: list[CheckRecord], note: NoteLog | None = None
+    ) -> None:
+        """Moments into the session: each outcome's count in the session row, and one row each in
+        session_checks (``note`` on the last). Needs the session row locked."""
         # Read, change, write back on the locked row, in Python: it was one UPDATE merging the counts
         # with jsonb_each_text / jsonb_object_agg, which only Postgres has.
-        row = await conn.fetchrow(
-            f"SELECT checks, recent_checks FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2",
+        raw = await conn.fetchval(
+            f"SELECT checks FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2",
             bank_id,
             session_id,
         )
-        checks: dict[str, int] = conn.parse_json(row["checks"]) or {}
+        checks: dict[str, int] = conn.parse_json(raw) or {}
         for r in records:
             checks[r.outcome] = checks.get(r.outcome, 0) + 1
-        recent = [
-            *(conn.parse_json(row["recent_checks"]) or []),
-            *(r.model_dump(mode="json", exclude_none=True) for r in records),
-        ]
         await conn.execute(
-            f"""
-            UPDATE {fq_table("sessions")}
-            SET checks = $3::jsonb, recent_checks = $4::jsonb, check_count = check_count + $5
-            WHERE bank_id = $1 AND session_id = $2
-            """,
+            f"UPDATE {fq_table('sessions')} SET checks = $3::jsonb WHERE bank_id = $1 AND session_id = $2",
             bank_id,
             session_id,
             json.dumps(checks),
-            json.dumps(recent[-RECENT_CHECKS:]),
-            len(records) if checked else 0,
         )
+        await _add_checks(conn, bank_id, session_id, records, note)
 
     async def _check(
         self,
@@ -957,9 +1043,11 @@ class SessionService:
         from ..memory_engine import Budget
 
         goal = state.goal or m.text
-        context = W.situation(
-            goal, m, list(state.sent), list(state.set_aside), state.request_file, list(state.earlier_goals)
-        )
+        # What the agent set aside is kept by thought number (bank-wide: an earlier run's too): the
+        # words come from the thoughts' rows.
+        async with acquire_with_retry(await self._engine._get_backend()) as conn:
+            aside = [n.text for n in await _notes_numbered(conn, bank_id, list(state.set_aside))]
+        context = W.situation(goal, m, list(state.sent), aside, state.request_file, list(state.earlier_goals))
         text, error = "", None
         memories: list[TraceMemory] = []
         steps: list[TraceStep] = []
@@ -1040,7 +1128,7 @@ class SessionService:
             async with conn.transaction():
                 row = await conn.fetchrow(
                     f"""
-                    SELECT watch_state, notes FROM {fq_table("sessions")}
+                    SELECT watch_state, note_count FROM {fq_table("sessions")}
                     WHERE bank_id = $1 AND session_id = $2 FOR UPDATE
                     """,
                     bank_id,
@@ -1049,8 +1137,9 @@ class SessionService:
                 if row is None:
                     return
                 state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
-                notes = _notes_of(conn, row["notes"])
+                notes = await _notes(conn, bank_id, session_id) if repeat in ("same_words", "same_memories") else []
                 number = 0
+                note: NoteLog | None = None
                 # Which thought this one repeated, so a reader can open it.
                 if repeat == "same_words":
                     record.repeat_of = next((n.number for n in reversed(notes) if n.text == text.strip()), None)
@@ -1074,46 +1163,45 @@ class SessionService:
                         )
                     )
                     record.note_number = number
-                    notes.append(
-                        NoteLog(
-                            seq=(notes[-1].seq + 1) if notes else 1,
-                            number=number,
-                            text=text,
-                            trigger=m.trigger,
-                            moment=record.moment,
-                            turn_seq=record.turn_seq,
-                            from_seq=record.from_seq,
-                            memory_ids=memory_ids,
-                            source=source.source if source else None,
-                            # Every step that made the note, so a reader can follow it (notes are few).
-                            trace=NoteTrace(
-                                question=W.QUESTION,
-                                context=context[:4000],
-                                steps=steps,
-                                memories=memories,
-                                answer=text,
-                                quote_score=source.score if source else None,
-                                reflect_ms=reflect_ms,
-                            ),
-                            created_at=_now(),
-                        )
+                    # Numbered on from the session's count: rows past the retention period are gone,
+                    # and a client acknowledges notes by this number.
+                    note = NoteLog(
+                        seq=int(row["note_count"]) + 1,
+                        number=number,
+                        text=text,
+                        trigger=m.trigger,
+                        moment=record.moment,
+                        turn_seq=record.turn_seq,
+                        from_seq=record.from_seq,
+                        memory_ids=memory_ids,
+                        source=source.source if source else None,
+                        # Every step that made the note, so a reader can follow it (notes are few).
+                        trace=NoteTrace(
+                            question=W.QUESTION,
+                            context=context[:4000],
+                            steps=steps,
+                            memories=memories,
+                            answer=text,
+                            quote_score=source.score if source else None,
+                            reflect_ms=reflect_ms,
+                        ),
+                        created_at=_now(),
                     )
                 await conn.execute(
                     f"""
                     UPDATE {fq_table("sessions")}
-                    SET watch_state = $3::jsonb, notes = $4::jsonb, checking_since = NULL,
-                        note_count = note_count + $5, last_note_number = GREATEST(last_note_number, $6),
+                    SET watch_state = $3::jsonb, checking_since = NULL,
+                        note_count = note_count + $4, last_note_number = GREATEST(last_note_number, $5),
                         updated_at = now()
                     WHERE bank_id = $1 AND session_id = $2
                     """,
                     bank_id,
                     session_id,
                     state.model_dump_json(),
-                    _dump(notes[-NOTES_KEPT:]),
                     1 if number else 0,
                     number,
                 )
-                await self._record(conn, bank_id, session_id, [record], checked=True)
+                await self._record(conn, bank_id, session_id, [record], note)
 
     async def _from_this_session(
         self, bank_id: str, session_id: str, memory_ids: list[str], rc: RequestContext
@@ -1233,7 +1321,7 @@ class SessionService:
             async with conn.transaction():
                 row = await conn.fetchrow(
                     f"""
-                    SELECT document_id, settings, metadata, created_at, saved_turns, saved_seq, last_seq, save_plan,
+                    SELECT document_id, settings, metadata, created_at, saved_seq, last_seq, save_plan,
                            turns_since_save, last_event_at, now() AS db_now
                     FROM {fq_table("sessions")} WHERE bank_id = $1 AND session_id = $2 FOR UPDATE
                     """,
@@ -1274,8 +1362,8 @@ class SessionService:
         lines = [line for t in turns for line in _saved_lines(t)]
         document_id: str = row["document_id"]
         if lines:
-            # The sessions' `saved_turns` column: anything ever saved, so the header is written once.
-            if int(row["saved_turns"]) == 0:
+            # Nothing saved yet (saved_seq 0): the header goes first, written once.
+            if saved_seq == 0:
                 # The document names itself, as the coding-agents transcripts always have: a reader of
                 # a memory's source can find the session it came from.
                 lines.insert(
@@ -1317,13 +1405,12 @@ class SessionService:
                 await conn.execute(
                     f"""
                     UPDATE {fq_table("sessions")}
-                    SET saved_seq = $3, saved_turns = saved_turns + $4, turns_since_save = 0, save_plan = NULL
+                    SET saved_seq = $3, turns_since_save = 0, save_plan = NULL
                     WHERE bank_id = $1 AND session_id = $2
                     """,
                     bank_id,
                     session_id,
                     plan.to_seq,
-                    plan.to_seq - saved_seq,
                 )
                 # Turns left after the plan (a save capped at SAVE_MAX_TURNS, or turns that came during
                 # it): the sync comes back at once and decides again whether they are due or wait for idle.
@@ -1336,13 +1423,13 @@ class SessionService:
 
     # ------------------------------------------------------------------ reads
 
-    # The list reads only small columns: the notes and seen ids stay on disk.
+    # The list reads only small columns: the state and seen ids stay on disk.
     @staticmethod
     def _summary_columns(conn: Any) -> str:
         return (
             "session_id, document_id, settings, metadata, "
             f"{_json_part(conn, 'watch_state', 'pending')} AS pending, message_count, "
-            "check_count, note_count, credit_count, dismissed_count, last_seq, saved_seq, "
+            "checks, note_count, credit_count, dismissed_count, last_seq, saved_seq, "
             "acked_note, checking_since, created_at, last_event_at"
         )
 
@@ -1356,13 +1443,11 @@ class SessionService:
             drop_saved_turns=settings.drop_saved_turns,
             index_tool_output=settings.index_tool_output,
             message_count=int(r["message_count"]),
-            check_count=int(r["check_count"]),
+            check_count=_checked(conn.parse_json(r["checks"]) or {}),
             note_count=int(r["note_count"]),
             credit_count=int(r["credit_count"]),
             dismissed_count=int(r["dismissed_count"]),
             turn_count=int(r["last_seq"]),
-            # Turns, by seq: the `saved_turns` column counted saved document lines before the turn
-            # table (19121 "saved" on a live session of 18153 turns), and now only tells the first save.
             saved_turns=int(r["saved_seq"]),
             unsaved_turns=int(r["last_seq"]) - int(r["saved_seq"]),
             acked_note=int(r["acked_note"]),
@@ -1379,8 +1464,8 @@ class SessionService:
             r = await conn.fetchrow(
                 f"""
                 SELECT {self._summary_columns(conn)}, {_json_text(conn, "watch_state", "goal")} AS goal,
-                       {_json_part(conn, "watch_state", "files")} AS files, checks, notes,
-                       recent_checks, turns_since_save, last_turn_end,
+                       {_json_part(conn, "watch_state", "files")} AS files,
+                       turns_since_save, last_turn_end,
                        (SELECT {_json_text(conn, "t.data", "id")} FROM {fq_table("session_turns")} t
                         WHERE t.bank_id = $1 AND t.session_id = $2 AND t.seq = s.last_seq) AS last_id
                 FROM {fq_table("sessions")} s WHERE bank_id = $1 AND session_id = $2
@@ -1395,8 +1480,8 @@ class SessionService:
                 request=r["goal"] or "",
                 files=[FileChange.model_validate(f) for f in (conn.parse_json(r["files"]) or [])],
                 checks=conn.parse_json(r["checks"]) or {},
-                notes=_notes_of(conn, r["notes"]),
-                recent_checks=[CheckRecord.model_validate(c) for c in (conn.parse_json(r["recent_checks"]) or [])],
+                notes=await _notes(conn, bank_id, session_id),
+                recent_checks=await _recent_checks(conn, bank_id, session_id),
                 turns_since_save=int(r["turns_since_save"]),
                 save_every_turns=get_config().session_save_every_turns,
                 # A turn end is named after the last message it ends: a newer last message is a turn
@@ -1495,19 +1580,17 @@ class SessionService:
         backend = await engine._get_backend()
         where = "bank_id = $1"
         args: list[Any] = [bank_id]
-        oracle = backend.backend_type == "oracle"
         if q:
             args.append(f"%{q.lower()}%")
             where += f" AND (LOWER(session_id) LIKE ${len(args)}"
             # "#123" (or "123") also finds the session that got note 123: a note the agent showed
             # the user leads back to its conversation.
             if number := NOTE_SEARCH_RE.fullmatch(q.strip()):
-                if oracle:
-                    # An int literal (the regex took digits only): a JSON path filter takes no bind here.
-                    where += f" OR JSON_EXISTS(notes, '$[*]?(@.number == {int(number.group(1))})')"
-                else:
-                    args.append(json.dumps([{"number": int(number.group(1))}]))
-                    where += f" OR notes @> ${len(args)}::jsonb"
+                args.append(int(number.group(1)))
+                where += (
+                    f" OR EXISTS (SELECT 1 FROM {fq_table('session_checks')} c WHERE c.bank_id = $1"
+                    f" AND c.session_id = {fq_table('sessions')}.session_id AND c.note_number = ${len(args)})"
+                )
             where += ")"
         if start is not None:
             args.append(start)
@@ -1531,7 +1614,7 @@ class SessionService:
             )
 
     async def delete(self, bank_id: str, session_id: str, *, request_context: RequestContext) -> None:
-        """Delete the session: its notes and its turns. The document it saved stays: that is memory
+        """Delete the session: its moments, its thoughts and its turns. The document it saved stays: that is memory
         now, and is deleted as a document. A check or save still queued for it finds no session and
         does nothing."""
         engine = self._engine
@@ -1540,6 +1623,9 @@ class SessionService:
         async with acquire_with_retry(backend) as conn:
             status = await conn.execute(
                 f"DELETE FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
+            )
+            await conn.execute(
+                f"DELETE FROM {fq_table('session_checks')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
             )
         if status.endswith(" 0"):
             raise SessionNotFoundError(session_id)

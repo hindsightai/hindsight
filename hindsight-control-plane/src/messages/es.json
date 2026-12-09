@@ -3030,7 +3030,7 @@
     },
     "thoughtTitle": "Pensamiento de Hindsight #{number}",
     "openThought": "Abrir pensamiento de Hindsight #{number}",
-    "nodeRecords": "Los últimos {shown} de {total} (la sesión solo guarda sus últimos 200 momentos).",
+    "nodeRecords": "Últimos {shown} de {total}. Los momentos se guardan un tiempo limitado (7 días por defecto).",
     "nodeMessages": "Los mensajes que no fueron un momento no se guardan uno a uno. La conversación está en la cronología.",
     "jumpTimeline": "Ir a la cronología",
     "theMoment": "el momento",

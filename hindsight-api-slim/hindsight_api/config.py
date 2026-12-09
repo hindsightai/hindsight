@@ -1175,6 +1175,7 @@ ENV_SESSION_DOCUMENT = "HINDSIGHT_API_SESSION_DOCUMENT"
 ENV_SESSION_THOUGHTS = "HINDSIGHT_API_SESSION_THOUGHTS"
 ENV_SESSION_DROP_SAVED_TURNS = "HINDSIGHT_API_SESSION_DROP_SAVED_TURNS"
 ENV_SESSION_INDEX_TOOL_OUTPUT = "HINDSIGHT_API_SESSION_INDEX_TOOL_OUTPUT"
+ENV_SESSION_RETENTION_DAYS = "HINDSIGHT_API_SESSION_RETENTION_DAYS"
 # How long a task shed for store backpressure is held before it is retried.
 ENV_BACKPRESSURE_DEFER_SECONDS = "HINDSIGHT_API_BACKPRESSURE_DEFER_SECONDS"
 ENV_OPERATION_RETENTION_DAYS = "HINDSIGHT_API_OPERATION_RETENTION_DAYS"
@@ -2413,6 +2414,11 @@ DEFAULT_SESSION_DOCUMENT = True
 DEFAULT_SESSION_THOUGHTS = False
 DEFAULT_SESSION_DROP_SAVED_TURNS = False
 DEFAULT_SESSION_INDEX_TOOL_OUTPUT = True
+# Sessions' turns and moments are kept this many days, like the LLM request log: the conversation is
+# memory once saved into its document, and the turn table is the one that grows with every message
+# (562 MB for 3.5k sessions on a live bank, 2026-12-09). A turn not saved yet is never removed. 0 keeps
+# them forever.
+DEFAULT_SESSION_RETENTION_DAYS = 7
 DEFAULT_WORKER_MAX_SLOTS = 10  # Total concurrent tasks per worker
 # How long shutdown waits for in-flight tasks before cancelling them and handing their
 # rows back to 'pending'. Counted from SIGTERM. Drain + ~5s cancel + ~2s release must fit
@@ -4329,6 +4335,7 @@ class HindsightConfig:
     session_document: bool
     session_thoughts: bool
     session_drop_saved_turns: bool
+    session_retention_days: int  # 0 = keep forever
     session_index_tool_output: bool
     worker_max_retries: int
     worker_task_retry_backoff_seconds: int
@@ -6354,6 +6361,9 @@ class HindsightConfig:
             session_document=_parse_boolean_env(ENV_SESSION_DOCUMENT, DEFAULT_SESSION_DOCUMENT),
             session_thoughts=_parse_boolean_env(ENV_SESSION_THOUGHTS, DEFAULT_SESSION_THOUGHTS),
             session_drop_saved_turns=_parse_boolean_env(ENV_SESSION_DROP_SAVED_TURNS, DEFAULT_SESSION_DROP_SAVED_TURNS),
+            session_retention_days=_parse_non_negative_int(
+                ENV_SESSION_RETENTION_DAYS, os.getenv(ENV_SESSION_RETENTION_DAYS), DEFAULT_SESSION_RETENTION_DAYS
+            ),
             session_index_tool_output=_parse_boolean_env(
                 ENV_SESSION_INDEX_TOOL_OUTPUT, DEFAULT_SESSION_INDEX_TOOL_OUTPUT
             ),

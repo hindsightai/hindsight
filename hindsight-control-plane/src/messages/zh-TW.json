@@ -3030,7 +3030,7 @@
     },
     "thoughtTitle": "Hindsight 想法 #{number}",
     "openThought": "開啟 Hindsight 想法 #{number}",
-    "nodeRecords": "最近 {shown} 筆，共 {total} 筆（工作階段只保留最近 200 個時刻）。",
+    "nodeRecords": "最近 {shown} / {total}。時刻只保留一段時間（預設 7 天）。",
     "nodeMessages": "不是時刻的訊息不會逐筆保存。對話本身在時間軸中。",
     "jumpTimeline": "前往時間軸",
     "theMoment": "這個時刻",

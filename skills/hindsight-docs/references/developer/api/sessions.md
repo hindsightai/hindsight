@@ -424,7 +424,7 @@ of the list (`message_count`, `check_count`, `note_count`, `credit_count`, `dism
   request, or the newest step of the work it answered) and its `trace`: the `question` reflect was asked and the `context` sent
   with it, the `steps` it took (`kind`, `ms`, `detail`), the `memories` it
   read (`id`, `text`), its `answer`, the `quote_score`, and how long reflect took (`reflect_ms`).
-- `recent_checks`, oldest first: the latest 200 checks, each with when it ran (`at`), the `turn_seq`
+- `recent_checks`, oldest first: the latest 200 moments (kept `HINDSIGHT_API_SESSION_RETENTION_DAYS`, 7 by default, like the session's turns and notes), each with when it ran (`at`), the `turn_seq`
   of the turn that made the moment (read the turns around it), its `trigger`,
   its `moment`, its `outcome`, how long it took (`ms`), and the `note_number` it
   wrote, if any.

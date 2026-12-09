@@ -82,9 +82,7 @@ def _edit(n: str, new_text: str) -> tuple[dict, dict, dict]:
 
 _JSON_COLUMNS = {
     "seen_ids",
-    "notes",
     "checks",
-    "recent_checks",
     "watch_state",
     "save_plan",
     "settings",
@@ -395,7 +393,7 @@ async def test_thought_lines_give_each_note_its_verdict_and_set_aside_what_was_n
     assert (detail.credit_count, detail.dismissed_count) == (1, 1)
     # The note it set aside is kept so later checks are told not to raise it again.
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
-    assert state.set_aside == ["Email is never masked."]
+    assert state.set_aside == [unneeded]  # by number: the words are on the thought's row
     assert state.found_wrong == []  # "no change" is not "wrong": a later conflict may still speak
     # Each note carries what the agent made of it, in the agent's own words.
     feedback = {n.number: n.feedback for n in detail.notes}
@@ -1095,7 +1093,7 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
     backend = await memory._get_backend()
     async with backend.acquire() as conn:  # an earlier run that set a note aside
         await conn.execute(
-            "UPDATE sessions SET watch_state = jsonb_set(watch_state, '{set_aside}', '[\"The worktrees folder is outside the rules.\"]') WHERE bank_id = $1 AND session_id = 'run1'",
+            "UPDATE sessions SET watch_state = jsonb_set(watch_state, '{set_aside}', '[41]') WHERE bank_id = $1 AND session_id = 'run1'",
             bank,
         )
     await s.append(
@@ -1105,7 +1103,7 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
         request_context=request_context,
     )
     state = WatchState.model_validate(await _column(memory, bank, "run2", "watch_state"))
-    assert state.set_aside == ["The worktrees folder is outside the rules."]
+    assert state.set_aside == [41]  # thought #41, by its bank-wide number
     # Runs that used a note set the other aside as already done: the next attempt still hears it.
     async with backend.acquire() as conn:
         await conn.execute(
@@ -1193,7 +1191,7 @@ async def test_a_wrong_verdict_mutes_the_note_and_a_later_credit_wins(memory, re
     wrong = f"🧠 Hindsight thought #{n.number} said K is 1000. Wrong: the commit sets 1024."
     await s.append(bank, "s1", _req({"id": "a", "role": "assistant", "text": wrong}), request_context=request_context)
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
-    assert state.found_wrong == [note] and state.set_aside == [note]
+    assert state.found_wrong == [n.number] and state.set_aside == [n.number]
     credit = f"> 🧠 **Thanks to Hindsight thought #{n.number}**, I kept K after all."
     await s.append(bank, "s1", _req({"id": "b", "role": "assistant", "text": credit}), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
@@ -1607,9 +1605,7 @@ async def test_native_search_ranks_the_newest_matches_only(memory, request_conte
 
 
 async def test_the_summary_counts_saved_and_waiting_turns_by_seq(memory, request_context, monkeypatch):
-    """saved = the last saved turn's seq, waiting = the turns after it: turns, not document lines. A
-    session from before the turn table counted lines in its `saved_turns` column (19121 "saved" for
-    18153 turns on a live server), forged here with SQL since no API writes it."""
+    """saved = the last saved turn's seq, waiting = the turns after it: turns, not document lines."""
     _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "1")
     _record_retains(memory, monkeypatch)
     bank, s = _bank(), memory.sessions
@@ -1620,9 +1616,6 @@ async def test_the_summary_counts_saved_and_waiting_turns_by_seq(memory, request
     )
     await s.append(bank, "s1", _req(*turn), request_context=request_context)
     await s.append(bank, "s1", _req({"id": "3", "role": "user", "text": "more"}), request_context=request_context)
-    backend = await memory._get_backend()
-    async with backend.acquire() as conn:
-        await conn.execute("UPDATE sessions SET saved_turns = 999 WHERE bank_id = $1", bank)
     summary = await s.get(bank, "s1", request_context=request_context)
     assert (summary.turn_count, summary.saved_turns, summary.unsaved_turns) == (3, 2, 1)
 
@@ -1680,3 +1673,85 @@ async def test_an_assistant_turn_keeps_the_model_call_that_wrote_it(memory, requ
     )
     page = await s.read_turns(bank, "s1", request_context=request_context)
     assert page.items[1].model_call == call and not hasattr(page.items[0], "model_call")
+
+
+async def test_retention_removes_old_moments_and_saved_turns_never_an_unsaved_one(memory, request_context, monkeypatch):
+    """Turns and moments are kept HINDSIGHT_API_SESSION_RETENTION_DAYS, like the LLM request log; a
+    turn not saved into the document yet is never removed, however old: it would be lost from memory.
+    The session row and its counts stay."""
+    from hindsight_api.engine.maintenance import MaintenanceLoop
+
+    _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "1")
+    _record_retains(memory, monkeypatch)
+    monkeypatch.setattr(memory, "reflect_async", _reflect_stub([("", [])], []))
+    bank, s = _bank(), memory.sessions
+    ask = {"id": "1", "role": "user", "text": "Fix the rounding bug in pay/rounding.py please"}
+    await s.append(
+        bank, "s1", _req(ask, {"kind": "turn_end"}, thoughts=True, document=True), request_context=request_context
+    )
+    _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "10")
+    await s.append(
+        bank, "s1", _req({"id": "2", "role": "user", "text": "and the footer"}), request_context=request_context
+    )
+    before = await s.get(bank, "s1", request_context=request_context)
+    assert (before.saved_turns, before.unsaved_turns) == (1, 1) and before.recent_checks
+    backend = await memory._get_backend()
+    async with backend.acquire() as conn:
+        await conn.execute("UPDATE session_turns SET created_at = now() - interval '30 days' WHERE bank_id = $1", bank)
+        await conn.execute("UPDATE session_checks SET at = now() - interval '30 days' WHERE bank_id = $1", bank)
+
+    loop = MaintenanceLoop(memory)
+    await loop._purge_expired("session_checks", "at", 7)
+    await loop._purge_expired("session_turns", "created_at", 7)
+
+    after = await s.get(bank, "s1", request_context=request_context)
+    assert [seq for seq, _ in await _turn_seqs(memory, bank, "s1")] == [2]  # the unsaved turn stays
+    assert after.recent_checks == [] and after.checks == before.checks and after.check_count == before.check_count
+
+
+async def _turn_seqs(memory, bank: str, session: str) -> list[tuple[int, str]]:
+    backend = await memory._get_backend()
+    async with backend.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT seq, role FROM session_turns WHERE bank_id = $1 AND session_id = $2 ORDER BY seq", bank, session
+        )
+    return [(r["seq"], r["role"]) for r in rows]
+
+
+async def test_the_file_a_request_points_to_has_its_own_column_and_is_not_rewritten_with_the_state(
+    memory, request_context
+):
+    """The job file is the largest part of the watcher's state and rarely changes: it is kept in its own
+    column, written when it changes, so an append does not rewrite it with the state."""
+    bank, s = _bank(), memory.sessions
+    job = {"id": "1", "role": "user", "text": "Read /jobs/site/JOB.md and do what it says."}
+    read = {
+        "id": "2",
+        "role": "assistant",
+        "kind": "tool_call",
+        "tool": "Read",
+        "call_id": "t1",
+        "input": {"file_path": "/jobs/site/JOB.md"},
+    }
+    out = {"id": "3", "role": "tool", "kind": "tool_result", "call_id": "t1", "text": "Improve at most 2 pages."}
+    await s.append(bank, "s1", _req(job, read, out, thoughts=True, document=False), request_context=request_context)
+    assert (await _column(memory, bank, "s1", "request_file")).endswith("Improve at most 2 pages.")
+    assert "request_file" not in await _column(memory, bank, "s1", "watch_state")
+
+
+async def test_thought_numbers_in_the_session_keep_counting_after_old_rows_are_gone(
+    memory, request_context, monkeypatch
+):
+    """A client acknowledges thoughts by their number in the session: it keeps counting from the
+    session's count, not from the rows the retention sweep left."""
+    answers = [("Half cents round down.", [str(uuid.uuid4())]), ("K is 1024.", [str(uuid.uuid4())])]
+    monkeypatch.setattr(memory, "reflect_async", _reflect_stub(answers, []))
+    bank, s = _bank(), memory.sessions
+    ask = {"id": "1", "role": "user", "text": "Fix the rounding bug in pay/rounding.py please"}
+    await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
+    backend = await memory._get_backend()
+    async with backend.acquire() as conn:
+        await conn.execute("DELETE FROM session_checks WHERE bank_id = $1", bank)
+    more = {"id": "2", "role": "user", "text": "Now fix the unit sizes in units.py too"}
+    await s.append(bank, "s1", _req(more), request_context=request_context)
+    assert [n.seq for n in (await s.get(bank, "s1", request_context=request_context)).notes] == [2]

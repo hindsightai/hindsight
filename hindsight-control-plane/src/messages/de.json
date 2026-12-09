@@ -3030,7 +3030,7 @@
     },
     "thoughtTitle": "Hindsight-Gedanke #{number}",
     "openThought": "Hindsight-Gedanke #{number} öffnen",
-    "nodeRecords": "Die letzten {shown} von {total} (die Sitzung behält nur ihre letzten 200 Momente).",
+    "nodeRecords": "Neueste {shown} von {total}. Momente werden begrenzt aufbewahrt (standardmäßig 7 Tage).",
     "nodeMessages": "Nachrichten, die kein Moment waren, werden nicht einzeln aufbewahrt. Die Unterhaltung selbst steht in der Zeitleiste.",
     "jumpTimeline": "Zur Zeitleiste",
     "theMoment": "der Moment",

@@ -3030,7 +3030,7 @@
     },
     "thoughtTitle": "Hindsight 諗法 #{number}",
     "openThought": "打開 Hindsight 諗法 #{number}",
-    "nodeRecords": "最近 {shown} 個，總共 {total} 個（工作階段淨係保留最近 200 個時刻）。",
+    "nodeRecords": "最近 {shown} / {total}。時刻只會保留一段時間（預設 7 日）。",
     "nodeMessages": "唔係時刻嘅訊息唔會逐個保存。對話本身喺時間線度。",
     "jumpTimeline": "去時間線",
     "theMoment": "呢個時刻",

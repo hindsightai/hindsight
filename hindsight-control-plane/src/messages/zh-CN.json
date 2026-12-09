@@ -3030,7 +3030,7 @@
     },
     "thoughtTitle": "Hindsight 想法 #{number}",
     "openThought": "打开 Hindsight 想法 #{number}",
-    "nodeRecords": "最近 {shown} 条，共 {total} 条（会话只保留最近 200 个时刻）。",
+    "nodeRecords": "最近 {shown} / {total}。时刻只保留一段时间（默认 7 天）。",
     "nodeMessages": "不是时刻的消息不会逐条保存。对话本身在时间线中。",
     "jumpTimeline": "前往时间线",
     "theMoment": "这个时刻",

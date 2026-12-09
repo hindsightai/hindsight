@@ -3030,7 +3030,7 @@
     },
     "thoughtTitle": "Hindsight 생각 #{number}",
     "openThought": "Hindsight 생각 #{number} 열기",
-    "nodeRecords": "최근 {shown}개 / 전체 {total}개 (세션은 최근 200개 순간만 보관합니다).",
+    "nodeRecords": "최근 {shown} / {total}. 순간은 일정 기간(기본 7일) 보관됩니다.",
     "nodeMessages": "순간이 아니었던 메시지는 하나씩 보관되지 않습니다. 대화 자체는 타임라인에 있습니다.",
     "jumpTimeline": "타임라인으로",
     "theMoment": "이 순간",

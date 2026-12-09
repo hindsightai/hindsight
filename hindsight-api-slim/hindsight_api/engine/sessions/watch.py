@@ -47,6 +47,8 @@ MIN_REQUEST_WORDS = 5
 _SLASH_OR_URL = re.compile(r"(?<!\S)/[\w:.-]+|https?://\S+")
 _WORK_WORD = re.compile(r"[^\W_][\w'-]*")
 SET_ASIDE_KEPT = 20
+# The thoughts sent a session keeps (their words): the repeat filter reads them on every check.
+SENT_KEPT = 100
 SENT_MEMORIES_KEPT = 300
 # Scheduled jobs: 8 of 37 bad notes in beta told a job what its own instruction file already said, or
 # what that file makes an exception to, because the check saw only "Read JOB.md and do what it says".
@@ -145,15 +147,19 @@ class WatchState(BaseModel):
     # The memories the sent notes were built from: a note built only from these is a repeat.
     sent_memories: list[str] = Field(default_factory=list)
     judged: list[str] = Field(default_factory=list)
-    # The notes the agent set aside (their text): the check is told not to raise them again. In beta one rule the agent had set aside twice ("only my suggestion") came back a third
-    # time, reworded each time.
-    set_aside: list[str] = Field(default_factory=list)
+    # The notes the agent set aside: the check is told not to raise them again. In beta one rule the
+    # agent had set aside twice ("only my suggestion") came back a third time, reworded each time.
+    # By bank-wide number, not by text: the words are on the thought's row in session_checks, and the
+    # texts duplicated them in a state rewritten on every append (2026-12-09).
+    set_aside: list[int] = Field(default_factory=list)
     # The notes the agent called wrong: the next run of the same request sets them aside even when
     # this run used other notes (see the service's _inherit).
-    found_wrong: list[str] = Field(default_factory=list)
+    found_wrong: list[int] = Field(default_factory=list)
     # The file the request points to, as the agent read it ("Read JOB.md and do what it says"): a
     # scheduled job's request is one line, so its rules, and the exceptions they make, live there.
-    request_file: str = ""
+    # Stored in the session's own column, not in this JSON: it is the largest part of the state and
+    # rarely changes, so an append need not rewrite it. The service loads and writes it.
+    request_file: str = Field(default="", exclude=True)
     # The agent's work since the last batch closed (its lines), and how many actions it holds.
     batch: list[str] = Field(default_factory=list)
     batch_from: int = 0  # the seq of the batch's first turn
@@ -482,7 +488,7 @@ def is_repeat(state: WatchState, text: str, memory_ids: list[str]) -> RepeatReas
 
 
 def record_note(state: WatchState, text: str, memory_ids: list[str]) -> None:
-    state.sent.append(text.strip())
+    state.sent = [*state.sent, text.strip()][-SENT_KEPT:]
     state.sent_memories = [*state.sent_memories, *(i for i in memory_ids if i not in state.sent_memories)][
         -SENT_MEMORIES_KEPT:
     ]
