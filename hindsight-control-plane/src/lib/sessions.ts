@@ -327,7 +327,12 @@ export function readableMoment(line: string): { tool: string | null; text: strin
   const call = /^agent called ([^:]+): ([\s\S]*)$/.exec(line);
   if (call) {
     const chip = toolChip({ function: { name: call[1], arguments: call[2] } });
-    return { tool: chip.tool, text: chip.target ?? "" };
+    // The stored line is cut at 200 characters, so its JSON often does not parse: then the first
+    // target-like field is read straight from the text.
+    const cut = chip.target?.startsWith("{")
+      ? new RegExp(`"(?:${TARGET_KEYS.join("|")})":\\s*"((?:[^"\\\\]|\\\\.)*)`).exec(call[2])
+      : null;
+    return { tool: chip.tool, text: cut ? (clip(cut[1].replace(/\\n/g, " "), 60) ?? "") : (chip.target ?? "") };
   }
   const said = /^agent said: ([\s\S]*)$/.exec(line);
   if (said) return { tool: null, text: said[1] };
