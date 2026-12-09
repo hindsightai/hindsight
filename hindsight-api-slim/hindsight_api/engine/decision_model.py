@@ -899,27 +899,31 @@ class DecisionModel:
         try:
             answer = await self._ask_once(state, questions, assets, headers)
             return answer
+        except _EndpointDown:
+            # Refused before it was sent (marked down while it waited for a slot): no call to trace.
+            raise
         except BaseException as e:
             error = e
             raise
         finally:
-            record_decision_call(
-                provider=self.provider,
-                model=self.model,
-                scope=scope,
-                # The images' names only: their bytes would fill the trace.
-                request={
-                    "state": state,
-                    "questions": {k: q.system_one() for k, q in questions.items()},
-                    **({"assets": sorted(assets)} if assets else {}),
-                },
-                # Defaults left out: an answer only fills the fields of its question's type. A
-                # structure, not a JSON string: the row stores it as an object, like rerank scores.
-                response=answer.model_dump(mode="json", exclude_defaults=True) if answer is not None else None,
-                input_tokens=answer.usage.input_tokens if answer is not None else 0,
-                started=started,
-                error=error,
-            )
+            if error is not None or answer is not None:
+                record_decision_call(
+                    provider=self.provider,
+                    model=self.model,
+                    scope=scope,
+                    # The images' names only: their bytes would fill the trace.
+                    request={
+                        "state": state,
+                        "questions": {k: q.system_one() for k, q in questions.items()},
+                        **({"assets": sorted(assets)} if assets else {}),
+                    },
+                    # Defaults left out: an answer only fills the fields of its question's type. A
+                    # structure, not a JSON string: the row stores it as an object, like rerank scores.
+                    response=answer.model_dump(mode="json", exclude_defaults=True) if answer is not None else None,
+                    input_tokens=answer.usage.input_tokens if answer is not None else 0,
+                    started=started,
+                    error=error,
+                )
 
     async def _ask_once(
         self,

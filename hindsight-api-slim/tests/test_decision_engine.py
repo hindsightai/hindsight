@@ -478,9 +478,11 @@ class TestEndpointDown:
         engine._down_until = time.monotonic() + 30
         engine._ask_guarded = engine._ask_traced  # type: ignore[method-assign]  # skip the early check
 
-        with pytest.raises(DecisionModelUnavailableError):
-            await engine.evidence_is_sufficient("q", "evidence")
+        with patch("hindsight_api.engine.decision_model.record_decision_call") as traced:
+            with pytest.raises(DecisionModelUnavailableError):
+                await engine.evidence_is_sufficient("q", "evidence")
         assert session.refused == []
+        traced.assert_not_called()  # never sent, so no failed call in the trace
 
     @pytest.mark.asyncio
     async def test_a_rate_limit_that_outlasts_the_retries_does_not_mark_it_down(self):
