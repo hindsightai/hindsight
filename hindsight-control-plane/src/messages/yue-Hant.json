@@ -2953,8 +2953,6 @@
     "savedTurns": "已儲存 {saved} 輪 · 等緊 {unsaved} 輪",
     "pollError": "即時更新暫停咗,重試緊:{message}",
     "activityEmpty": "暫時冇",
-    "writtenAt": "{when}寫低",
-    "handedAt": "{when}交俾代理",
     "trigger": {
       "request": "請求",
       "work": "代理嘅工作"
@@ -2975,13 +2973,7 @@
     "nextSave": "{count, plural, =0 {呢輪完咗就下次儲存。} other {再過 # 輪下次儲存。}}",
     "roleUser": "用戶",
     "roleAgent": "代理",
-    "stepQuestion": "問咗嘅問題",
-    "contextSent": "傳俾 reflect 嘅確切脈絡",
-    "stepReflect": "reflect 嘅步驟（{time}）",
     "stepSearch": "搜尋記憶（{tool}）",
-    "stepMemories": "{count, plural, other {搵到嘅記憶（#）}}",
-    "stepAnswer": "reflect 寫咗乜",
-    "quoteScore": "同諗法嘅相符度：{score}",
     "stepKind": {
       "decision_pick": "決策模型：揀出要留嘅記憶",
       "decision_prune": "決策模型：剔走唔啱嘅記憶",
@@ -2990,7 +2982,10 @@
       "reflect_tool_call": "模型呼叫：揀下一次搜尋",
       "reflect_structured": "模型呼叫：寫出結構化答案",
       "final_rewrite": "模型呼叫：改寫答案",
-      "closing_done": "模型呼叫：完成"
+      "closing_done": "模型呼叫：完成",
+      "round_query": "將時刻變成一次搜尋",
+      "abstain_answer": "寫低咗諗法",
+      "decision_rank": "決策模型：將記憶排序"
     },
     "flow": {
       "messages": "收到嘅訊息",
@@ -3035,7 +3030,6 @@
     "jumpTimeline": "去時間線",
     "theMoment": "呢個時刻",
     "contextUnavailable": "攞唔到前後嘅對話。",
-    "tabConversation": "對話",
     "tabTrace": "追蹤",
     "trace": "追蹤",
     "traceSearchPlaceholder": "搜尋呢個會話入面講過嘅嘢",
@@ -3068,7 +3062,6 @@
     "cycleStopped": "喺度停低",
     "traceReply": "回覆",
     "traceToggle": "打開或者收埋呢輪",
-    "tabHood": "技術細節",
     "sumThought": "Hindsight 記起咗相關嘅嘢，同代理講咗。",
     "thoughtArrives": "諗法喺度送到",
     "notRecorded": "呢個諗法冇相關記錄。",
@@ -3183,6 +3176,18 @@
       "own_session": "嚟自呢個工作階段自己嘅輪次"
     },
     "sectionHeld": "本來會講嘅嘢",
-    "seeThought": "睇吓諗法"
+    "momentStarts": "時刻開始",
+    "tabTracing": "追蹤",
+    "traceSeen": "Hindsight 見到呢個時刻",
+    "traceWaited": "等工作階段靜落嚟",
+    "traceChecked": "查咗記憶",
+    "traceMemories": "讀咗 {count} 條記憶",
+    "traceAsked": "Hindsight 問記憶嘅內容",
+    "verdictName": {
+      "used": "代理用咗",
+      "known": "代理早已知道",
+      "not_needed": "代理唔需要",
+      "wrong": "代理話佢錯"
+    }
   }
 }

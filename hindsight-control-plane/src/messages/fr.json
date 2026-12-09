@@ -2953,8 +2953,6 @@
     "savedTurns": "{saved} tours enregistrés · {unsaved} en attente",
     "pollError": "Mises à jour en direct en pause, nouvelle tentative : {message}",
     "activityEmpty": "Rien pour l'instant",
-    "writtenAt": "écrite {when}",
-    "handedAt": "remise à l'agent {when}",
     "trigger": {
       "request": "demande",
       "work": "travail de l'agent"
@@ -2975,13 +2973,7 @@
     "nextSave": "{count, plural, =0 {Prochain enregistrement à la fin de ce tour.} one {Prochain enregistrement dans # tour.} other {Prochain enregistrement dans # tours.}}",
     "roleUser": "Utilisateur",
     "roleAgent": "Agent",
-    "stepQuestion": "La question posée",
-    "contextSent": "Contexte exact envoyé à reflect",
-    "stepReflect": "Étapes de reflect ({time})",
     "stepSearch": "Recherche en mémoire ({tool})",
-    "stepMemories": "{count, plural, one {Souvenir trouvé} other {Souvenirs trouvés (#)}}",
-    "stepAnswer": "Ce que reflect a écrit",
-    "quoteScore": "Correspondance avec la pensée : {score}",
     "stepKind": {
       "decision_pick": "Modèle de décision : a choisi les souvenirs à garder",
       "decision_prune": "Modèle de décision : a écarté les souvenirs hors sujet",
@@ -2990,7 +2982,10 @@
       "reflect_tool_call": "Appel au modèle : a choisi la recherche suivante",
       "reflect_structured": "Appel au modèle : a écrit une réponse structurée",
       "final_rewrite": "Appel au modèle : a réécrit la réponse",
-      "closing_done": "Appel au modèle : terminé"
+      "closing_done": "Appel au modèle : terminé",
+      "round_query": "A transformé le moment en recherche",
+      "abstain_answer": "A écrit la pensée",
+      "decision_rank": "Modèle de décision : a classé les souvenirs"
     },
     "flow": {
       "messages": "Messages reçus",
@@ -3035,7 +3030,6 @@
     "jumpTimeline": "Aller à la chronologie",
     "theMoment": "le moment",
     "contextUnavailable": "La conversation autour n'est pas disponible.",
-    "tabConversation": "Conversation",
     "tabTrace": "Trace",
     "trace": "Trace",
     "traceSearchPlaceholder": "Rechercher ce qui a été dit dans cette session",
@@ -3068,7 +3062,6 @@
     "cycleStopped": "Arrêtée ici",
     "traceReply": "Réponse",
     "traceToggle": "Ouvrir ou fermer ce tour",
-    "tabHood": "Détails techniques",
     "sumThought": "Hindsight s'est souvenu de quelque chose de lié et l'a dit à l'agent.",
     "thoughtArrives": "la pensée arrive ici",
     "notRecorded": "Non enregistré pour cette pensée.",
@@ -3183,6 +3176,18 @@
       "own_session": "des tours de cette session"
     },
     "sectionHeld": "Ce qu'elle aurait dit",
-    "seeThought": "Voir la pensée"
+    "momentStarts": "le moment commence",
+    "tabTracing": "Traçage",
+    "traceSeen": "Hindsight a vu le moment",
+    "traceWaited": "A attendu que la session se calme",
+    "traceChecked": "A consulté la mémoire",
+    "traceMemories": "{count, plural, one {A lu # souvenir} other {A lu # souvenirs}}",
+    "traceAsked": "Ce que Hindsight a demandé à la mémoire",
+    "verdictName": {
+      "used": "L'agent l'a utilisée",
+      "known": "L'agent le savait déjà",
+      "not_needed": "L'agent n'en avait pas besoin",
+      "wrong": "L'agent l'a jugée fausse"
+    }
   }
 }

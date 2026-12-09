@@ -2953,8 +2953,6 @@
     "savedTurns": "{saved} turnos guardados · {unsaved} pendientes",
     "pollError": "Actualizaciones en vivo en pausa, reintentando: {message}",
     "activityEmpty": "Nada todavía",
-    "writtenAt": "escrita {when}",
-    "handedAt": "entregada al agente {when}",
     "trigger": {
       "request": "petición",
       "work": "trabajo del agente"
@@ -2975,13 +2973,7 @@
     "nextSave": "{count, plural, =0 {Próximo guardado al final de este turno.} one {Próximo guardado tras # turno más.} other {Próximo guardado tras # turnos más.}}",
     "roleUser": "Usuario",
     "roleAgent": "Agente",
-    "stepQuestion": "La pregunta hecha",
-    "contextSent": "Contexto exacto enviado a reflect",
-    "stepReflect": "Pasos de reflect ({time})",
     "stepSearch": "Buscó en la memoria ({tool})",
-    "stepMemories": "{count, plural, one {Recuerdo encontrado} other {Recuerdos encontrados (#)}}",
-    "stepAnswer": "Lo que escribió reflect",
-    "quoteScore": "Coincidencia con el pensamiento: {score}",
     "stepKind": {
       "decision_pick": "Modelo de decisión: eligió los recuerdos a conservar",
       "decision_prune": "Modelo de decisión: descartó recuerdos que no encajan",
@@ -2990,7 +2982,10 @@
       "reflect_tool_call": "Llamada al modelo: eligió la siguiente búsqueda",
       "reflect_structured": "Llamada al modelo: escribió una respuesta estructurada",
       "final_rewrite": "Llamada al modelo: reescribió la respuesta",
-      "closing_done": "Llamada al modelo: terminó"
+      "closing_done": "Llamada al modelo: terminó",
+      "round_query": "Convirtió el momento en una búsqueda",
+      "abstain_answer": "Escribió el pensamiento",
+      "decision_rank": "Modelo de decisión: ordenó los recuerdos"
     },
     "flow": {
       "messages": "Mensajes recibidos",
@@ -3035,7 +3030,6 @@
     "jumpTimeline": "Ir a la cronología",
     "theMoment": "el momento",
     "contextUnavailable": "La conversación alrededor no está disponible.",
-    "tabConversation": "Conversación",
     "tabTrace": "Traza",
     "trace": "Traza",
     "traceSearchPlaceholder": "Buscar lo que se dijo en esta sesión",
@@ -3068,7 +3062,6 @@
     "cycleStopped": "Se detuvo aquí",
     "traceReply": "Respuesta",
     "traceToggle": "Abrir o cerrar este turno",
-    "tabHood": "Detalles técnicos",
     "sumThought": "Hindsight recordó algo relacionado y se lo dijo al agente.",
     "thoughtArrives": "aquí llega el pensamiento",
     "notRecorded": "No registrado para este pensamiento.",
@@ -3183,6 +3176,18 @@
       "own_session": "de los turnos de esta sesión"
     },
     "sectionHeld": "Lo que habría dicho",
-    "seeThought": "Ver el pensamiento"
+    "momentStarts": "empieza el momento",
+    "tabTracing": "Traza",
+    "traceSeen": "Hindsight vio el momento",
+    "traceWaited": "Esperó a que la sesión se calmara",
+    "traceChecked": "Revisó la memoria",
+    "traceMemories": "{count, plural, one {Leyó # recuerdo} other {Leyó # recuerdos}}",
+    "traceAsked": "Lo que Hindsight preguntó a la memoria",
+    "verdictName": {
+      "used": "El agente lo usó",
+      "known": "El agente ya lo tenía",
+      "not_needed": "El agente no lo necesitó",
+      "wrong": "El agente dijo que era incorrecto"
+    }
   }
 }

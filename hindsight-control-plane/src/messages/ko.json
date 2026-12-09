@@ -2953,8 +2953,6 @@
     "savedTurns": "{saved}턴 저장됨 · {unsaved}턴 대기 중",
     "pollError": "실시간 업데이트 일시 중지, 다시 시도 중: {message}",
     "activityEmpty": "아직 없음",
-    "writtenAt": "{when} 작성",
-    "handedAt": "{when} 에이전트에게 전달",
     "trigger": {
       "request": "요청",
       "work": "에이전트의 작업"
@@ -2975,13 +2973,7 @@
     "nextSave": "{count, plural, =0 {이번 턴이 끝나면 다음 저장.} other {#턴 더 지나면 다음 저장.}}",
     "roleUser": "사용자",
     "roleAgent": "에이전트",
-    "stepQuestion": "던진 질문",
-    "contextSent": "reflect에 보낸 정확한 맥락",
-    "stepReflect": "reflect 단계 ({time})",
     "stepSearch": "기억 검색 ({tool})",
-    "stepMemories": "{count, plural, other {찾은 기억 (#)}}",
-    "stepAnswer": "reflect가 쓴 내용",
-    "quoteScore": "생각과의 일치도: {score}",
     "stepKind": {
       "decision_pick": "판단 모델: 남길 기억을 골랐음",
       "decision_prune": "판단 모델: 맞지 않는 기억을 뺐음",
@@ -2990,7 +2982,10 @@
       "reflect_tool_call": "모델 호출: 다음 검색을 골랐음",
       "reflect_structured": "모델 호출: 구조화된 답을 썼음",
       "final_rewrite": "모델 호출: 답을 다시 썼음",
-      "closing_done": "모델 호출: 끝남"
+      "closing_done": "모델 호출: 끝남",
+      "round_query": "순간을 검색으로 바꿈",
+      "abstain_answer": "생각을 작성함",
+      "decision_rank": "판단 모델: 기억 순위 매김"
     },
     "flow": {
       "messages": "받은 메시지",
@@ -3035,7 +3030,6 @@
     "jumpTimeline": "타임라인으로",
     "theMoment": "이 순간",
     "contextUnavailable": "주변 대화를 볼 수 없습니다.",
-    "tabConversation": "대화",
     "tabTrace": "트레이스",
     "trace": "트레이스",
     "traceSearchPlaceholder": "이 세션에서 한 말 검색",
@@ -3068,7 +3062,6 @@
     "cycleStopped": "여기서 멈춤",
     "traceReply": "답변",
     "traceToggle": "이 턴 열기/닫기",
-    "tabHood": "내부 동작",
     "sumThought": "Hindsight가 관련된 것을 기억해 내고 에이전트에게 전했습니다.",
     "thoughtArrives": "여기서 생각이 도착함",
     "notRecorded": "이 생각에는 기록이 없습니다.",
@@ -3183,6 +3176,18 @@
       "own_session": "이 세션 자체의 턴에서"
     },
     "sectionHeld": "말했을 내용",
-    "seeThought": "생각 보기"
+    "momentStarts": "순간 시작",
+    "tabTracing": "추적",
+    "traceSeen": "Hindsight가 순간을 확인",
+    "traceWaited": "세션이 안정될 때까지 대기",
+    "traceChecked": "기억 확인",
+    "traceMemories": "기억 {count}개 읽음",
+    "traceAsked": "Hindsight가 기억에 물은 내용",
+    "verdictName": {
+      "used": "에이전트가 사용함",
+      "known": "에이전트가 이미 알고 있었음",
+      "not_needed": "에이전트에게 필요 없었음",
+      "wrong": "에이전트가 틀렸다고 함"
+    }
   }
 }

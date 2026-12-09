@@ -104,6 +104,9 @@ const STEP_KINDS = new Set([
   "reflect_structured",
   "final_rewrite",
   "closing_done",
+  "round_query",
+  "abstain_answer",
+  "decision_rank",
 ]);
 type StepKind =
   | "decision_pick"
@@ -113,7 +116,10 @@ type StepKind =
   | "reflect_tool_call"
   | "reflect_structured"
   | "final_rewrite"
-  | "closing_done";
+  | "closing_done"
+  | "round_query"
+  | "abstain_answer"
+  | "decision_rank";
 
 function triggerLabel(t: Translate, trigger: string) {
   return TRIGGERS.has(trigger) ? t(`trigger.${trigger as "request" | "work"}`) : trigger;
@@ -1997,12 +2003,14 @@ function MomentBox({
 function ConversationTab({
   win,
   moment,
+  fromSeq,
   arrives,
   t,
   locale,
 }: {
   win: MomentTurns | null;
   moment: SessionTurn | null;
+  fromSeq?: number | null;
   arrives?: number | null;
   t: Translate;
   locale: string;
@@ -2011,6 +2019,9 @@ function ConversationTab({
   if (win.failed || !win.turns.length)
     return <p className="text-sm text-muted-foreground">{t("contextUnavailable")}</p>;
   const marks = new Map<number, TraceMark[]>();
+  // A batch of work spans several turns: where it starts is marked too, and where it closes.
+  if (moment && fromSeq != null && fromSeq < moment.seq)
+    marks.set(fromSeq, [{ key: "starts", dot: "bg-primary/50", label: t("momentStarts") }]);
   if (moment) marks.set(moment.seq, [{ key: "moment", dot: "bg-primary", label: t("theMoment") }]);
   if (arrives != null)
     marks.set(arrives, [
@@ -2034,7 +2045,7 @@ function ConversationTab({
   );
 }
 
-type MomentTab = "moment" | "thought" | "conversation" | "hood";
+type MomentTab = "moment" | "thought" | "tracing";
 
 function momentSentence(t: Translate, kind: string, text: string | null) {
   return t(`sumMoment.${kind as "request"}`, { text: text ?? "none" });
@@ -2092,20 +2103,7 @@ function MomentView({
   const repeated =
     check.repeat_of != null ? notes.find((n) => n.number === check.repeat_of) : undefined;
   const verdict = thought ? thoughtSummary(thought, ctx.moment?.content ?? null) : null;
-  const ended = Date.parse(check.at);
-  const timing = [
-    check.seen_at && t("timingSeen", { time: timeOf(check.seen_at, locale) }),
-    check.seen_at &&
-      check.started_at &&
-      t("timingWaited", {
-        time: seconds(Date.parse(check.started_at) - Date.parse(check.seen_at)),
-      }),
-    (check.ms != null || check.started_at) &&
-      t("timingChecked", {
-        time: seconds(check.ms ?? ended - Date.parse(check.started_at as string)),
-      }),
-    t("timingEnded", { time: timeOf(check.at, locale) }),
-  ].filter(Boolean);
+
   const turns =
     check.from_seq != null && check.turn_seq != null && check.from_seq < check.turn_seq
       ? t("momentTurns", { from: check.from_seq, to: check.turn_seq })
@@ -2115,8 +2113,7 @@ function MomentView({
   const tabs: Array<{ id: MomentTab; label: string }> = [
     { id: "moment", label: t("tabMoment") },
     ...(wrote ? [{ id: "thought" as const, label: t("tabThought") }] : []),
-    { id: "conversation", label: t("tabConversation") },
-    ...(tr ? [{ id: "hood" as const, label: t("tabHood") }] : []),
+    { id: "tracing", label: t("tabTracing") },
   ];
   const src = thought?.source;
 
@@ -2147,35 +2144,22 @@ function MomentView({
       <UnderlineTabs tabs={tabs} value={tab} onChange={setTab} className="mb-1" />
 
       {tab === "moment" && (
-        <div className="space-y-5">
-          <DialogSection
-            title={t(check.trigger === "request" ? "sectionTheRequest" : "sectionTheWork")}
-          >
-            <MomentBox
-              win={win}
-              moment={ctx.moment}
-              fromSeq={check.from_seq}
-              fallback={check.moment}
-              t={t}
-              locale={locale}
-            />
-          </DialogSection>
-          <DialogSection title={t("sectionHindsight")}>
-            {/* A repeat names its own reason; the generic sentence ("already said") would contradict
-                one held back for coming from this session's own turns. */}
-            <p>
-              {check.repeat_reason
-                ? t(`repeatWhy.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })
-                : t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}
-            </p>
-            <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
-            {wrote && (
-              <Button variant="outline" size="sm" onClick={() => setTab("thought")}>
-                <Lightbulb />
-                {t("seeThought")}
-              </Button>
-            )}
-          </DialogSection>
+        <div className="min-w-0 space-y-3">
+          {/* What Hindsight did, in one line; the conversation around the moment below it, with the
+              moment's turns marked. It was a list of bubbles plus a separate Conversation tab. */}
+          <p className="text-sm">
+            {check.repeat_reason
+              ? t(`repeatWhy.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })
+              : t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}
+          </p>
+          <ConversationTab
+            win={win}
+            moment={ctx.moment}
+            fromSeq={check.from_seq}
+            arrives={ctx.arrives}
+            t={t}
+            locale={locale}
+          />
         </div>
       )}
 
@@ -2235,103 +2219,173 @@ function MomentView({
         </div>
       )}
 
-      {tab === "conversation" && (
-        <ConversationTab
-          win={win}
-          moment={ctx.moment}
-          arrives={ctx.arrives}
-          t={t}
-          locale={locale}
-        />
-      )}
-      {tab === "hood" && thought && tr && (
-        <UnderTheHood note={thought} trace={tr} t={t} locale={locale} />
-      )}
+      {tab === "tracing" && <Tracing check={check} thought={thought} t={t} locale={locale} />}
     </>
   );
 }
 
-/** The server's technical steps for one thought: what reflect was asked and did. */
-function UnderTheHood({
-  note,
-  trace: tr,
+type TraceStepView = {
+  label: string;
+  state: "done" | "stop" | "next";
+  time?: string;
+  detail?: string;
+  steps?: Array<{ label: string; time?: string; detail?: string }>;
+};
+
+/** A reflect step's detail as words: a search's "<query> -> 2 found", a decision's "kept 2 of 8". */
+function stepDetail(detail: string): string {
+  const search = /^(.*) -> (\d+) found$/.exec(detail);
+  if (search) return `“${search[1]}” → ${search[2]}`;
+  const kept = /kept (\d+) of (\d+)/.exec(detail);
+  return kept ? `${kept[1]} / ${kept[2]}` : "";
+}
+
+/**
+ * How Hindsight handled the moment, step by step, the way the check-by-check cards show the
+ * stages: saw it, waited for the session to settle, checked memory (each search and decision of
+ * reflect inside it), how it ended, and for a thought when it reached the agent and what the agent
+ * said. One type size, times on the right. It was a page of headings, raw step names ("round_query"),
+ * ids and a quote score (2026-12-09).
+ */
+function Tracing({
+  check,
+  thought,
   t,
   locale,
 }: {
-  note: SessionThoughtLog;
-  trace: NonNullable<SessionThoughtLog["trace"]>;
+  check: SessionMomentRecord;
+  thought: SessionThoughtLog | undefined;
   t: Translate;
   locale: string;
 }) {
-  const mono = "whitespace-pre-wrap break-words font-mono text-xs";
-  const sections: Array<{ title: string; body: ReactNode }> = [
-    {
-      title: t("stepQuestion"),
-      body: (
-        <>
-          <p>{tr.question}</p>
-          <details>
-            <summary className="cursor-pointer text-xs text-muted-foreground">
-              {t("contextSent")}
-            </summary>
-            <pre className={cn(mono, "mt-1 max-h-64 overflow-auto rounded bg-muted/50 p-2")}>
-              {tr.context}
-            </pre>
-          </details>
-        </>
-      ),
-    },
+  const tr = thought?.trace ?? null;
+  const head = outcomeHead(check.outcome);
+  const sum = checkSummary(check);
+  const seen = check.seen_at ? Date.parse(check.seen_at) : null;
+  const started = check.started_at ? Date.parse(check.started_at) : null;
+  const verdict = thought ? thoughtSummary(thought, null) : null;
+  const steps: TraceStepView[] = [
+    { label: t("traceSeen"), state: "done", time: timeOf(check.seen_at ?? check.at, locale) },
   ];
-  if (tr.steps.length) {
-    sections.push({
-      title: t("stepReflect", { time: seconds(tr.reflect_ms) }),
-      body: tr.steps.map((s, i) => (
-        <div key={i} className="min-w-0">
-          <p>
-            {stepLabel(t, s.kind, s.detail)}{" "}
-            <span className="text-xs text-muted-foreground">{seconds(s.ms)}</span>
-          </p>
-          {s.detail && <p className={cn(mono, "text-muted-foreground")}>{s.detail}</p>}
-        </div>
-      )),
+  if (seen != null && started != null)
+    steps.push({ label: t("traceWaited"), state: "done", time: seconds(started - seen) });
+  if (head === "notChecked" || head === "skipped") {
+    steps.push({ label: t(`flow.${head}`), state: "stop", detail: sum.reason ?? undefined });
+  } else {
+    steps.push({
+      label: t("traceChecked"),
+      state: head === "error" ? "stop" : "done",
+      time: check.ms != null ? seconds(check.ms) : undefined,
+      steps: [
+        ...(tr?.steps ?? []).map((st) => ({
+          label: stepLabel(t, st.kind, st.detail),
+          time: seconds(st.ms),
+          detail: stepDetail(st.detail) || undefined,
+        })),
+        ...(tr?.memories.length
+          ? [
+              {
+                label: t("traceMemories", { count: tr.memories.length }),
+                detail: tr.memories.map((m) => m.text).join(" · "),
+              },
+            ]
+          : []),
+      ],
     });
+    if (head === "thought") steps.push({ label: t("flow.wrote"), state: "done" });
+    else if (head === "repeat")
+      steps.push({
+        label: t("flow.repeat"),
+        state: "stop",
+        detail: check.repeat_reason
+          ? t(`repeatWhy.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })
+          : undefined,
+      });
+    else if (head === "silent") steps.push({ label: t("flow.silent"), state: "stop" });
+    else if (head === "error") steps.push({ label: t("flow.failed"), state: "stop" });
   }
-  if (tr.memories.length) {
-    sections.push({
-      title: t("stepMemories", { count: tr.memories.length }),
-      body: tr.memories.map((m) => (
-        <div key={m.id} className="min-w-0">
-          <p className="break-words">{m.text}</p>
-          <p className={cn(mono, "text-muted-foreground")}>{m.id}</p>
-        </div>
-      )),
+  if (thought) {
+    steps.push({
+      label: t("flow.sent"),
+      state: thought.handed_at ? "done" : "next",
+      time: thought.handed_at ? timeOf(thought.handed_at, locale) : undefined,
     });
-  }
-  if (tr.answer) {
-    sections.push({
-      title: t("stepAnswer"),
-      body: <p className="whitespace-pre-wrap break-words">{tr.answer}</p>,
-    });
-  }
-  if (tr.quote_score != null) {
-    sections.push({
-      title: t("quoteScore", { score: tr.quote_score.toFixed(2) }),
-      body: null,
+    steps.push({
+      label:
+        verdict && verdict.verdict !== "none"
+          ? t(`verdictName.${verdict.verdict}`)
+          : t("flow.noAnswer"),
+      state: verdict && verdict.verdict !== "none" ? "done" : "next",
+      detail: verdict?.reason ?? undefined,
     });
   }
   return (
-    <div className="space-y-4 text-sm">
-      {sections.map((s) => (
-        <section key={s.title} className="min-w-0 space-y-1">
-          <h3 className="font-medium">{s.title}</h3>
-          {s.body}
-        </section>
-      ))}
-      <p className="text-xs text-muted-foreground">
-        {t("writtenAt", { when: new Date(note.created_at).toLocaleString(locale) })}
-        {note.handed_at &&
-          ` · ${t("handedAt", { when: new Date(note.handed_at).toLocaleString(locale) })}`}
-      </p>
+    <div className="min-w-0 space-y-4 text-sm">
+      <ol className="space-y-0">
+        {steps.map((st, i) => (
+          <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
+            {i < steps.length - 1 && (
+              <span
+                className="absolute left-[9px] top-5 h-[calc(100%-1rem)] w-px bg-border"
+                aria-hidden
+              />
+            )}
+            <span
+              className={cn(
+                "relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                st.state === "done" && "border-primary/50 bg-primary/10 text-primary",
+                st.state === "stop" &&
+                  "border-amber-500/60 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                st.state === "next" && "border-dashed border-border text-muted-foreground"
+              )}
+            >
+              {st.state === "done" ? (
+                <Check className="h-3 w-3" aria-hidden />
+              ) : st.state === "stop" ? (
+                <CircleStop className="h-3 w-3" aria-hidden />
+              ) : null}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={cn("font-medium", st.state === "next" && "text-muted-foreground")}>
+                  {st.label}
+                </span>
+                {st.time && (
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{st.time}</span>
+                )}
+              </div>
+              {st.detail && <p className="mt-0.5 break-words text-muted-foreground">{st.detail}</p>}
+              {st.steps && st.steps.length > 0 && (
+                <ul className="mt-2 space-y-1.5 border-l border-border pl-3">
+                  {st.steps.map((x, j) => (
+                    <li key={j} className="min-w-0">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span>{x.label}</span>
+                        {x.time && (
+                          <span className="shrink-0 tabular-nums text-muted-foreground">
+                            {x.time}
+                          </span>
+                        )}
+                      </div>
+                      {x.detail && (
+                        <p className="line-clamp-2 break-words text-muted-foreground">{x.detail}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {tr?.context && (
+        <details className="rounded-lg border border-border/60 p-3">
+          <summary className="cursor-pointer text-muted-foreground">{t("traceAsked")}</summary>
+          <p className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">
+            {tr.context}
+          </p>
+        </details>
+      )}
     </div>
   );
 }

@@ -2953,8 +2953,6 @@
     "savedTurns": "已保存 {saved} 轮 · 等待中 {unsaved} 轮",
     "pollError": "实时更新已暂停,正在重试:{message}",
     "activityEmpty": "暂无",
-    "writtenAt": "{when}写下",
-    "handedAt": "{when}交给代理",
     "trigger": {
       "request": "请求",
       "work": "代理的工作"
@@ -2975,13 +2973,7 @@
     "nextSave": "{count, plural, =0 {本轮结束时下次保存。} other {再过 # 轮下次保存。}}",
     "roleUser": "用户",
     "roleAgent": "代理",
-    "stepQuestion": "提出的问题",
-    "contextSent": "发送给 reflect 的确切上下文",
-    "stepReflect": "reflect 的步骤（{time}）",
     "stepSearch": "搜索记忆（{tool}）",
-    "stepMemories": "{count, plural, other {找到的记忆（#）}}",
-    "stepAnswer": "reflect 写下的内容",
-    "quoteScore": "与想法的匹配度：{score}",
     "stepKind": {
       "decision_pick": "决策模型：选出要保留的记忆",
       "decision_prune": "决策模型：去掉不相关的记忆",
@@ -2990,7 +2982,10 @@
       "reflect_tool_call": "模型调用：选择下一次搜索",
       "reflect_structured": "模型调用：写出结构化回答",
       "final_rewrite": "模型调用：改写回答",
-      "closing_done": "模型调用：完成"
+      "closing_done": "模型调用：完成",
+      "round_query": "把时刻转成一次搜索",
+      "abstain_answer": "写下了想法",
+      "decision_rank": "决策模型：给记忆排序"
     },
     "flow": {
       "messages": "收到的消息",
@@ -3035,7 +3030,6 @@
     "jumpTimeline": "前往时间线",
     "theMoment": "这个时刻",
     "contextUnavailable": "无法获取前后的对话。",
-    "tabConversation": "对话",
     "tabTrace": "追踪",
     "trace": "追踪",
     "traceSearchPlaceholder": "搜索此会话中说过的话",
@@ -3068,7 +3062,6 @@
     "cycleStopped": "在此停止",
     "traceReply": "回复",
     "traceToggle": "展开或收起此轮",
-    "tabHood": "技术细节",
     "sumThought": "Hindsight 想起了相关的内容并告诉了代理。",
     "thoughtArrives": "想法在这里送达",
     "notRecorded": "这个想法没有相关记录。",
@@ -3183,6 +3176,18 @@
       "own_session": "来自本会话自己的轮次"
     },
     "sectionHeld": "本来要说的话",
-    "seeThought": "查看想法"
+    "momentStarts": "时刻开始",
+    "tabTracing": "追踪",
+    "traceSeen": "Hindsight 看到了这个时刻",
+    "traceWaited": "等待会话平静下来",
+    "traceChecked": "检查了记忆",
+    "traceMemories": "读了 {count} 条记忆",
+    "traceAsked": "Hindsight 向记忆提问的内容",
+    "verdictName": {
+      "used": "代理用了它",
+      "known": "代理已经知道",
+      "not_needed": "代理不需要",
+      "wrong": "代理说它是错的"
+    }
   }
 }
