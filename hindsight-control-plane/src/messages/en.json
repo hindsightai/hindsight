@@ -3182,6 +3182,7 @@
       "same_memories": "same memories as #{number}",
       "own_session": "from this session's own turns"
     },
-    "sectionHeld": "What it would have said"
+    "sectionHeld": "What it would have said",
+    "seeThought": "See the thought"
   }
 }

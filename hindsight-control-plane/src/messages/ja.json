@@ -3182,6 +3182,7 @@
       "same_memories": "#{number} と同じ記憶",
       "own_session": "このセッション自身のターンから"
     },
-    "sectionHeld": "言うはずだった内容"
+    "sectionHeld": "言うはずだった内容",
+    "seeThought": "ソートを見る"
   }
 }

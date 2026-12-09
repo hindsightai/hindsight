@@ -515,6 +515,7 @@ export function SessionDetail({
         sessionId={sessionId}
         opened={opened}
         notes={session.thoughts}
+        moments={session.recent_moments ?? []}
         t={t}
         locale={locale}
         onOpen={setOpened}
@@ -1071,6 +1072,7 @@ function NodeDialog({
           </ul>
         );
     } else if (match) {
+      const byNumber = new Map(session.thoughts.map((n) => [n.number, n]));
       const records = (session.recent_moments ?? []).filter((c) => match(c.outcome)).reverse();
       body = (
         <>
@@ -1083,7 +1085,7 @@ function NodeDialog({
             <ul className="min-w-0 space-y-1 overflow-y-auto pr-1">
               {records.map((c) => (
                 <li key={checkKey(c)}>
-                  <MomentRow check={c} t={t} locale={locale} onOpen={onOpen} />
+                  <MomentRow check={c} thoughts={byNumber} t={t} locale={locale} onOpen={onOpen} />
                 </li>
               ))}
             </ul>
@@ -1496,7 +1498,7 @@ function Cycles({
 
 type Opened =
   | { kind: "turn"; turn: SessionTurn }
-  | { kind: "moment"; check: SessionMomentRecord }
+  | { kind: "moment"; check: SessionMomentRecord; tab?: MomentTab }
   | { kind: "thought"; note: SessionThoughtLog };
 
 function timeOf(iso: string, locale: string) {
@@ -1661,17 +1663,22 @@ function NoteRow({
  *  target, not as the watcher's raw line), how its check ended and when. */
 function MomentRow({
   check,
+  thoughts,
   t,
   locale,
   onOpen,
 }: {
   check: SessionMomentRecord;
+  thoughts?: Map<number, SessionThoughtLog>;
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
 }) {
   const line = readableMoment(check.moment);
   const head = outcomeHead(check.outcome);
+  // The thought the moment wrote, shown in the list: sent (its text) or held back (what it would have said).
+  const wrote =
+    check.thought_number != null ? thoughts?.get(check.thought_number)?.text : check.thought;
   return (
     <button
       type="button"
@@ -1691,6 +1698,17 @@ function MomentRow({
           {line.tool && <span className="font-mono"> · {line.tool}</span>}
         </span>
         <span className="block truncate text-sm">{line.text || check.moment}</span>
+        {wrote && (
+          <span
+            className={cn(
+              "mt-0.5 flex min-w-0 items-center gap-1 text-xs",
+              check.thought_number != null ? "text-primary" : "italic text-muted-foreground"
+            )}
+          >
+            <Lightbulb className="h-3 w-3 shrink-0" />
+            <span className="truncate">{wrote}</span>
+          </span>
+        )}
       </span>
       <span className="text-right text-xs tabular-nums text-muted-foreground">
         <span className="block">{head ? t(`outcome.${head}`) : check.outcome}</span>
@@ -1716,7 +1734,7 @@ function HeldRow({
   return (
     <button
       type="button"
-      onClick={() => onOpen({ kind: "moment", check })}
+      onClick={() => onOpen({ kind: "moment", check, tab: "thought" })}
       className={cn(
         ROW_BUTTON,
         "rounded-lg border border-dashed border-border px-3 py-2 hover:bg-muted/40"
@@ -1761,6 +1779,7 @@ function ItemDialog({
   sessionId,
   opened,
   notes,
+  moments,
   t,
   locale,
   onOpen,
@@ -1770,6 +1789,7 @@ function ItemDialog({
   sessionId: string;
   opened: Opened | null;
   notes: SessionThoughtLog[];
+  moments: SessionMomentRecord[];
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
@@ -1797,31 +1817,30 @@ function ItemDialog({
         {turn.role === "assistant" && <ToolChips calls={turn.tool_calls} />}
       </>
     );
-  } else if (opened?.kind === "moment") {
+  } else if (opened) {
+    // A thought is written by one moment: it opens that moment, on its Thought tab. A moment older
+    // than the kept records is rebuilt from what the thought itself says about it.
+    const check =
+      opened.kind === "moment"
+        ? opened.check
+        : (moments.find((c) => c.thought_number === opened.note.number) ??
+          momentOfThought(opened.note));
+    const tab: MomentTab = opened.kind === "thought" ? "thought" : (opened.tab ?? "moment");
     const thought =
-      opened.check.thought_number != null
-        ? notes.find((n) => n.number === opened.check.thought_number)
+      check.thought_number != null
+        ? notes.find((n) => n.number === check.thought_number)
         : undefined;
     body = (
-      <CheckView
-        key={checkKey(opened.check)}
+      <MomentView
+        key={`${checkKey(check)}:${tab}`}
         sessionId={sessionId}
-        check={opened.check}
+        check={check}
         thought={thought}
         notes={notes}
+        initialTab={tab}
         t={t}
         locale={locale}
         onOpen={onOpen}
-      />
-    );
-  } else if (opened?.kind === "thought") {
-    body = (
-      <ThoughtView
-        key={opened.note.seq}
-        sessionId={sessionId}
-        note={opened.note}
-        t={t}
-        locale={locale}
         onOpenDocument={onOpenDocument}
       />
     );
@@ -2015,64 +2034,155 @@ function ConversationTab({
   );
 }
 
-type DialogTab = "story" | "conversation" | "hood";
+type MomentTab = "moment" | "thought" | "conversation" | "hood";
 
 function momentSentence(t: Translate, kind: string, text: string | null) {
   return t(`sumMoment.${kind as "request"}`, { text: text ?? "none" });
 }
 
-function ThoughtView({
+/** A moment the kept records no longer hold, rebuilt from its thought (which keeps its moment). */
+function momentOfThought(note: SessionThoughtLog): SessionMomentRecord {
+  return {
+    at: note.created_at,
+    trigger: note.trigger,
+    moment: note.moment ?? "",
+    outcome: "thought",
+    turn_seq: note.turn_seq ?? null,
+    from_seq: note.from_seq ?? null,
+    thought_number: note.number,
+  };
+}
+
+/**
+ * One moment and everything about it, in one dialog: what the agent did and what Hindsight did
+ * (Moment), the thought it wrote, sent or held back (Thought), the conversation around it, and the
+ * server's steps (Under the hood). A thought and its moment were two dialogs, and opening one from
+ * the chart did not lead to the other (2026-12-09).
+ */
+function MomentView({
   sessionId,
-  note,
+  check,
+  thought,
+  notes,
+  initialTab,
   t,
   locale,
+  onOpen,
   onOpenDocument,
 }: {
   sessionId: string;
-  note: SessionThoughtLog;
+  check: SessionMomentRecord;
+  thought: SessionThoughtLog | undefined;
+  notes: SessionThoughtLog[];
+  initialTab: MomentTab;
   t: Translate;
   locale: string;
+  onOpen: (item: Opened) => void;
   onOpenDocument: (id: string) => void;
 }) {
-  const [tab, setTab] = useState<DialogTab>("story");
-  const win = useMomentTurns(sessionId, note.turn_seq, note.from_seq);
-  const ctx = momentContext(win?.turns ?? [], note.turn_seq, note.handed_at);
-  const sum = thoughtSummary(note, ctx.moment?.content ?? null);
-  const tr = note.trace ?? null;
-  const src = note.source;
-  const tabs: Array<{ id: DialogTab; label: string }> = [
-    { id: "story", label: t("tabThought") },
+  const wrote = !!thought || !!check.thought;
+  const tr = thought?.trace ?? null;
+  const [tab, setTab] = useState<MomentTab>(
+    initialTab === "thought" && !wrote ? "moment" : initialTab
+  );
+  const win = useMomentTurns(sessionId, check.turn_seq, check.from_seq);
+  const ctx = momentContext(win?.turns ?? [], check.turn_seq, thought?.handed_at);
+  const sum = checkSummary(check);
+  const head = outcomeHead(check.outcome);
+  const repeated =
+    check.repeat_of != null ? notes.find((n) => n.number === check.repeat_of) : undefined;
+  const verdict = thought ? thoughtSummary(thought, ctx.moment?.content ?? null) : null;
+  const ended = Date.parse(check.at);
+  const timing = [
+    check.seen_at && t("timingSeen", { time: timeOf(check.seen_at, locale) }),
+    check.seen_at &&
+      check.started_at &&
+      t("timingWaited", {
+        time: seconds(Date.parse(check.started_at) - Date.parse(check.seen_at)),
+      }),
+    (check.ms != null || check.started_at) &&
+      t("timingChecked", {
+        time: seconds(check.ms ?? ended - Date.parse(check.started_at as string)),
+      }),
+    t("timingEnded", { time: timeOf(check.at, locale) }),
+  ].filter(Boolean);
+  const turns =
+    check.from_seq != null && check.turn_seq != null && check.from_seq < check.turn_seq
+      ? t("momentTurns", { from: check.from_seq, to: check.turn_seq })
+      : check.turn_seq != null
+        ? `#${check.turn_seq}`
+        : null;
+  const tabs: Array<{ id: MomentTab; label: string }> = [
+    { id: "moment", label: t("tabMoment") },
+    ...(wrote ? [{ id: "thought" as const, label: t("tabThought") }] : []),
     { id: "conversation", label: t("tabConversation") },
     ...(tr ? [{ id: "hood" as const, label: t("tabHood") }] : []),
   ];
+  const src = thought?.source;
 
   return (
     <>
       <DialogHeader>
         <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
-          {t("thoughtTitle", { number: note.number })}
-          <VerdictBadge note={note} t={t} />
+          {t(check.trigger === "request" ? "momentRequest" : "momentWork")}
+          {head && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium">
+              <OutcomeIcon outcome={check.outcome} />
+              {t(`outcome.${head}`)}
+            </span>
+          )}
+          {thought && (
+            <>
+              <span className="text-sm font-normal text-muted-foreground">
+                {t("thoughtTitle", { number: thought.number })}
+              </span>
+              <VerdictBadge note={thought} t={t} />
+            </>
+          )}
         </DialogTitle>
-        <DialogDescription className="text-sm text-foreground">
-          {momentSentence(t, sum.kind, sum.text)} {t("sumThought")}{" "}
-          {t(`sumVerdict.${sum.verdict}`, { reason: sum.reason ?? "none" })}
+        <DialogDescription>
+          {[new Date(check.at).toLocaleString(locale), turns].filter(Boolean).join(" · ")}
         </DialogDescription>
       </DialogHeader>
       <UnderlineTabs tabs={tabs} value={tab} onChange={setTab} className="mb-1" />
 
-      {tab === "story" && (
+      {tab === "moment" && (
         <div className="space-y-5">
           <DialogSection
-            title={t(note.trigger === "request" ? "sectionTheRequest" : "sectionTheWork")}
+            title={t(check.trigger === "request" ? "sectionTheRequest" : "sectionTheWork")}
           >
             <MomentBox
               win={win}
               moment={ctx.moment}
-              fromSeq={note.from_seq}
-              fallback={note.moment ?? ""}
+              fromSeq={check.from_seq}
+              fallback={check.moment}
               t={t}
               locale={locale}
             />
+          </DialogSection>
+          <DialogSection title={t("sectionHindsight")}>
+            {/* A repeat names its own reason; the generic sentence ("already said") would contradict
+                one held back for coming from this session's own turns. */}
+            <p>
+              {check.repeat_reason
+                ? t(`repeatWhy.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })
+                : t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}
+            </p>
+            <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
+            {wrote && (
+              <Button variant="outline" size="sm" onClick={() => setTab("thought")}>
+                <Lightbulb />
+                {t("seeThought")}
+              </Button>
+            )}
+          </DialogSection>
+        </div>
+      )}
+
+      {tab === "thought" && thought && verdict && (
+        <div className="space-y-5">
+          <DialogSection title={t("sectionTold")}>
+            <p className="whitespace-pre-wrap break-words">{thought.text}</p>
           </DialogSection>
           <DialogSection title={t("sectionRemembered")}>
             {tr?.memories[0] && <p className="line-clamp-3">{tr.memories[0].text}</p>}
@@ -2096,17 +2206,35 @@ function ThoughtView({
               <p className="text-muted-foreground">{t("notRecorded")}</p>
             )}
           </DialogSection>
-          <DialogSection title={t("sectionTold")}>
-            <p className="whitespace-pre-wrap break-words">{note.text}</p>
-          </DialogSection>
           <DialogSection title={t("sectionAnswer")}>
-            <p>{t(`sumVerdict.${sum.verdict}`, { reason: sum.reason ?? "none" })}</p>
+            <p>{t(`sumVerdict.${verdict.verdict}`, { reason: verdict.reason ?? "none" })}</p>
             {ctx.agentAfter.map((turn) => (
               <Bubble key={turn.seq} turn={turn} t={t} locale={locale} />
             ))}
           </DialogSection>
         </div>
       )}
+
+      {tab === "thought" && !thought && check.thought && (
+        <div className="space-y-5">
+          <DialogSection title={t("sectionHeld")}>
+            <p className="whitespace-pre-wrap break-words">{check.thought}</p>
+          </DialogSection>
+          <DialogSection title={t("sectionHindsight")}>
+            <p>
+              {check.repeat_reason
+                ? t(`repeatWhy.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })
+                : t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}
+            </p>
+          </DialogSection>
+          {repeated && (
+            <DialogSection title={t("sectionRepeated")}>
+              <NoteRow note={repeated} t={t} onOpen={onOpen} />
+            </DialogSection>
+          )}
+        </div>
+      )}
+
       {tab === "conversation" && (
         <ConversationTab
           win={win}
@@ -2116,118 +2244,8 @@ function ThoughtView({
           locale={locale}
         />
       )}
-      {tab === "hood" && tr && <UnderTheHood note={note} trace={tr} t={t} locale={locale} />}
-    </>
-  );
-}
-
-function CheckView({
-  sessionId,
-  check,
-  thought,
-  notes,
-  t,
-  locale,
-  onOpen,
-}: {
-  sessionId: string;
-  check: SessionMomentRecord;
-  thought: SessionThoughtLog | undefined;
-  notes: SessionThoughtLog[];
-  t: Translate;
-  locale: string;
-  onOpen: (item: Opened) => void;
-}) {
-  const [tab, setTab] = useState<DialogTab>("story");
-  const win = useMomentTurns(sessionId, check.turn_seq, check.from_seq);
-  const { moment } = momentContext(win?.turns ?? [], check.turn_seq);
-  const sum = checkSummary(check);
-  const head = outcomeHead(check.outcome);
-  const repeated =
-    check.repeat_of != null ? notes.find((n) => n.number === check.repeat_of) : undefined;
-  const ended = Date.parse(check.at);
-  const timing = [
-    check.seen_at && t("timingSeen", { time: timeOf(check.seen_at, locale) }),
-    check.seen_at &&
-      check.started_at &&
-      t("timingWaited", {
-        time: seconds(Date.parse(check.started_at) - Date.parse(check.seen_at)),
-      }),
-    (check.ms != null || check.started_at) &&
-      t("timingChecked", {
-        time: seconds(check.ms ?? ended - Date.parse(check.started_at as string)),
-      }),
-    t("timingEnded", { time: timeOf(check.at, locale) }),
-  ].filter(Boolean);
-  const turns =
-    check.from_seq != null && check.turn_seq != null && check.from_seq < check.turn_seq
-      ? t("momentTurns", { from: check.from_seq, to: check.turn_seq })
-      : check.turn_seq != null
-        ? `#${check.turn_seq}`
-        : null;
-
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
-          {t(check.trigger === "request" ? "momentRequest" : "momentWork")}
-          {head && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium">
-              <OutcomeIcon outcome={check.outcome} />
-              {t(`outcome.${head}`)}
-            </span>
-          )}
-        </DialogTitle>
-        <DialogDescription>
-          {[new Date(check.at).toLocaleString(locale), turns].filter(Boolean).join(" · ")}
-        </DialogDescription>
-      </DialogHeader>
-      <UnderlineTabs
-        tabs={[
-          { id: "story" as const, label: t("tabMoment") },
-          { id: "conversation" as const, label: t("tabConversation") },
-        ]}
-        value={tab === "hood" ? "story" : tab}
-        onChange={setTab}
-        className="mb-1"
-      />
-      {tab === "conversation" ? (
-        <ConversationTab win={win} moment={moment} t={t} locale={locale} />
-      ) : (
-        <div className="space-y-5">
-          <DialogSection
-            title={t(check.trigger === "request" ? "sectionTheRequest" : "sectionTheWork")}
-          >
-            <MomentBox
-              win={win}
-              moment={moment}
-              fromSeq={check.from_seq}
-              fallback={check.moment}
-              t={t}
-              locale={locale}
-            />
-          </DialogSection>
-          <DialogSection title={t("sectionHindsight")}>
-            {/* A repeat names its own reason; the generic sentence ("already said") would contradict
-                one held back for coming from this session's own turns. */}
-            <p>
-              {check.repeat_reason
-                ? t(`repeatWhy.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })
-                : t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}
-            </p>
-            <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
-          </DialogSection>
-          {check.thought && (
-            <DialogSection title={t("sectionHeld")}>
-              <p className="whitespace-pre-wrap break-words">{check.thought}</p>
-            </DialogSection>
-          )}
-          {(thought || repeated) && (
-            <DialogSection title={t(thought ? "sectionThought" : "sectionRepeated")}>
-              <NoteRow note={(thought ?? repeated) as SessionThoughtLog} t={t} onOpen={onOpen} />
-            </DialogSection>
-          )}
-        </div>
+      {tab === "hood" && thought && tr && (
+        <UnderTheHood note={thought} trace={tr} t={t} locale={locale} />
       )}
     </>
   );

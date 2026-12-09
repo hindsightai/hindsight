@@ -3182,6 +3182,7 @@
       "same_memories": "gleiche Erinnerungen wie #{number}",
       "own_session": "aus den eigenen Zügen dieser Sitzung"
     },
-    "sectionHeld": "Was er gesagt hätte"
+    "sectionHeld": "Was er gesagt hätte",
+    "seeThought": "Gedanken ansehen"
   }
 }

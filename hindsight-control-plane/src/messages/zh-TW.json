@@ -3182,6 +3182,7 @@
       "same_memories": "與 #{number} 記憶相同",
       "own_session": "來自本工作階段自己的輪次"
     },
-    "sectionHeld": "本來要說的話"
+    "sectionHeld": "本來要說的話",
+    "seeThought": "查看想法"
   }
 }

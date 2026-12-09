@@ -3182,6 +3182,7 @@
       "same_memories": "mismos recuerdos que #{number}",
       "own_session": "de los turnos de esta sesión"
     },
-    "sectionHeld": "Lo que habría dicho"
+    "sectionHeld": "Lo que habría dicho",
+    "seeThought": "Ver el pensamiento"
   }
 }

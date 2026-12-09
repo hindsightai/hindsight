@@ -3182,6 +3182,7 @@
       "same_memories": "#{number}와 같은 기억",
       "own_session": "이 세션 자체의 턴에서"
     },
-    "sectionHeld": "말했을 내용"
+    "sectionHeld": "말했을 내용",
+    "seeThought": "생각 보기"
   }
 }

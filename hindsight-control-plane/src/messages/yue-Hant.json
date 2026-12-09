@@ -3182,6 +3182,7 @@
       "same_memories": "同 #{number} 嚟自同一啲記憶",
       "own_session": "嚟自呢個工作階段自己嘅輪次"
     },
-    "sectionHeld": "本來會講嘅嘢"
+    "sectionHeld": "本來會講嘅嘢",
+    "seeThought": "睇吓諗法"
   }
 }

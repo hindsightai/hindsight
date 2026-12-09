@@ -3182,6 +3182,7 @@
       "same_memories": "mêmes souvenirs que #{number}",
       "own_session": "des tours de cette session"
     },
-    "sectionHeld": "Ce qu'elle aurait dit"
+    "sectionHeld": "Ce qu'elle aurait dit",
+    "seeThought": "Voir la pensée"
   }
 }

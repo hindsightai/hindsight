@@ -3182,6 +3182,7 @@
       "same_memories": "mesmas memórias que #{number}",
       "own_session": "dos turnos desta sessão"
     },
-    "sectionHeld": "O que teria dito"
+    "sectionHeld": "O que teria dito",
+    "seeThought": "Ver o pensamento"
   }
 }
