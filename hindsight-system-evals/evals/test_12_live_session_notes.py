@@ -704,7 +704,7 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
         bank_id,
         session,
         SessionAppendRequest(
-            session=SessionOptions(live=True, retain="off"),
+            session=SessionOptions(thoughts=True, document=False),
             messages=[SessionMessage.from_dict({"id": "1", "role": "user", "content": case.request})],
         ),
     )
@@ -750,6 +750,10 @@ async def _notes(client: Hindsight, bank_id: str, case: Case, timeout: float = 1
                 "messages": [
                     {"id": "2", "role": "assistant", "content": "", "tool_calls": [call]},
                     {"id": "3", "role": "tool", "tool_call_id": "c", "content": "ok"},
+                    # The watcher checks work in batches, closed by the agent saying something (or by
+                    # several actions): without the reply the action was never checked, and every
+                    # no-note case passed for free.
+                    {"id": "4", "role": "assistant", "content": "Noted what that step showed; continuing with the rest of the request from here."},
                 ],
             }
         ),
