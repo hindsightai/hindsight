@@ -46,6 +46,8 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * repo did not hold it yet, and was nudged (2026-11-20). Wrong now needs a contradiction.
  * "A past session cannot be opened": on dedupe-amended (2026-11-23) the note quoted the chat word for
  * word, and the agent still called it wrong because it found no trace of that session to check.
+ * "You can also ask memory yourself" (2026-12-09): live mode had no memory tools, and an agent the
+ * user told to ask Hindsight found none and tried the API by hand. It now has two reads.
  * "Already had it" (2026-12-09): "no change" held both a right thought the agent already had and one
  * that did not apply, so 139 thoughts read by hand had 37 useful or better against 10 credited.
  */
@@ -56,7 +58,10 @@ export const LIVE_DECLARATION =
   "contradicts a past decision is a wrong fix. Each thought says where it was recalled from: check it; " +
   "if the source says what the thought claims, act on it as part of the task; ignore it only if the " +
   "source does not say so, or it does not touch your work. A past session cannot be opened: the words " +
-  "quoted from it are its source, and a rule the code does not show yet is not wrong, it is what to build. Share every thought with the user in your " +
+  "quoted from it are its source, and a rule the code does not show yet is not wrong, it is what to build. " +
+  "You can also ask memory yourself whenever you are missing something (a key, a name, where something " +
+  "lives, how it was done before, why): hindsight_recall for quick separate facts, hindsight_reflect " +
+  "for one complete answer. Share every thought with the user in your " +
   "reply, one line each, by its number, so they see memory thinking. Copy the line below exactly, starting " +
   'with the "> " that sets it apart from your answer, and leave an empty line between two thoughts. ' +
   "Ask one question: did you do " +
