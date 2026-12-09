@@ -170,72 +170,37 @@ class SessionAppendRequest(BaseModel):
     ack: int | None = Field(
         default=None,
         ge=0,
-        description="The `seq` of the last note this client delivered. The response carries the notes after it. "
-        "Omit it to get every note the session has not had acknowledged.",
+        description="The `seq` of the last thought this client delivered. The response carries the thoughts after "
+        "it. Omit it to get every thought the session has not had acknowledged.",
     )
     session: SessionOptions | None = None
 
 
-class SessionNoteSource(BaseModel):
-    """Where a note comes from, so the agent can check it before acting on it."""
+class SessionThoughtSource(BaseModel):
+    """Where a thought comes from, so the agent can check it before acting on it."""
 
     document_id: str
-    quote: str = Field(default="", description="The source's own sentence closest to the note, verbatim.")
+    quote: str = Field(default="", description="The source's own sentence closest to the thought, verbatim.")
     mentioned_at: datetime | None = None
 
 
-class SessionNote(BaseModel):
-    """A note for the agent."""
+class SessionThought(BaseModel):
+    """A thought for the agent."""
 
-    seq: int = Field(description="Its position among the session's notes: acknowledge it by sending it back as `ack`.")
+    seq: int = Field(
+        description="Its position among the session's thoughts: acknowledge it by sending it back as `ack`."
+    )
     number: int = Field(
         description="Its number in the bank: what the agent is shown and names in its reply, and what "
         "finds the session again."
     )
     text: str
-    source: SessionNoteSource | None = None
+    source: SessionThoughtSource | None = None
 
 
 class SessionAppendResponse(BaseModel):
-    notes: list[SessionNote] = Field(description="Notes after `ack`, oldest first.")
-    checking: bool = Field(description="A check is queued or running: another note may still come.")
-
-
-class SessionSummary(BaseModel):
-    session_id: str
-    document_id: str
-    document: bool = Field(description="The conversation is saved into its document.")
-    thoughts: bool = Field(description="Hindsight follows the session and may send thoughts back.")
-    drop_saved_turns: bool = Field(description="Turns are deleted once saved into the document.")
-    index_tool_output: bool = Field(description="Tool outputs are searchable.")
-    message_count: int = Field(description="Messages the client sent.")
-    check_count: int = Field(description="Moments the watcher checked against memory.")
-    note_count: int
-    credit_count: int = Field(
-        description="Notes the agent told the user it used, each counted once: assistant lines carrying "
-        "`**Thanks to Hindsight thought #<note number>**`."
-    )
-    dismissed_count: int = Field(
-        description="Notes the agent told the user it did not need or found wrong, each counted once: "
-        "assistant lines carrying `🧠 Hindsight thought #<note number> — ...`."
-    )
-    turn_count: int = Field(description="Turns the session has stored, by `seq`: the last turn's `seq`.")
-    saved_turns: int = Field(
-        description="Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines)."
-    )
-    unsaved_turns: int = Field(description="Turns after the last saved one, waiting for the next save.")
-    acked_note: int = Field(description="The `seq` of the last note the client delivered.")
-    checking: bool
-    created_at: datetime
-    last_event_at: datetime | None = Field(default=None, description="When the client last sent something.")
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class SessionListResponse(BaseModel):
-    items: list[SessionSummary]
-    total: int
-    limit: int
-    offset: int
+    thoughts: list[SessionThought] = Field(description="Thoughts after `ack`, oldest first.")
+    checking: bool = Field(description="A check is queued or running: another thought may still come.")
 
 
 class SessionSettings(BaseModel):
@@ -252,6 +217,41 @@ class SessionSettings(BaseModel):
     observation_scopes: Literal["per_tag", "combined", "all_combinations", "shared"] | list[list[str]] | None = None
 
 
+class SessionSummary(BaseModel):
+    session_id: str
+    document_id: str
+    settings: SessionSettings = Field(
+        description="Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may "
+        "send thoughts back), `drop_saved_turns`, `index_tool_output`, and how its saves are retained."
+    )
+    message_count: int = Field(description="Messages the client sent.")
+    checked_count: int = Field(description="Moments the watcher checked against memory.")
+    thought_count: int = Field(description="Thoughts Hindsight sent the agent.")
+    verdicts: dict[str, int] = Field(
+        default_factory=dict,
+        description="The agent's answer about each thought, counted once per thought, by verdict: `used` "
+        "(`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — "
+        "...; already had it / no change / wrong: ...`).",
+    )
+    turn_count: int = Field(description="Turns the session has stored, by `seq`: the last turn's `seq`.")
+    saved_turns: int = Field(
+        description="Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines)."
+    )
+    unsaved_turns: int = Field(description="Turns after the last saved one, waiting for the next save.")
+    acked_thought: int = Field(description="The `seq` of the last thought the client delivered.")
+    checking: bool
+    created_at: datetime
+    last_event_at: datetime | None = Field(default=None, description="When the client last sent something.")
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class SessionListResponse(BaseModel):
+    items: list[SessionSummary]
+    total: int
+    limit: int
+    offset: int
+
+
 class SavedTurn(BaseModel):
     """One line of the transcript a save writes into the session's document."""
 
@@ -260,13 +260,13 @@ class SavedTurn(BaseModel):
     timestamp: str
 
 
-NoteVerdict = Literal["used", "known", "not_needed", "wrong"]
+Verdict = Literal["used", "known", "not_needed", "wrong"]
 
 
-class NoteFeedback(BaseModel):
-    """What the agent said a note did for its work, read from the line it writes about the note."""
+class ThoughtFeedback(BaseModel):
+    """What the agent said a thought did for its work, read from the line it writes about it."""
 
-    verdict: NoteVerdict = Field(
+    verdict: Verdict = Field(
         description="used: it changed the work; known: right and on the work, but the agent already had "
         "it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source "
         "does not say it, or it is outdated"
@@ -287,41 +287,43 @@ class TraceMemory(BaseModel):
     text: str
 
 
-class NoteTrace(BaseModel):
-    """How the server made a note, step by step. Kept for notes only: they are few."""
+class ThoughtTrace(BaseModel):
+    """How the server made a thought, step by step. Kept for thoughts only: they are few."""
 
     question: str = Field(description="The question reflect was asked.")
     context: str = Field(description="What reflect was told about the work, as sent (cut at 4000 characters).")
     steps: list[TraceStep] = Field(description="Reflect's searches and model calls, in order.")
-    memories: list[TraceMemory] = Field(description="The memories the note was written from.")
-    answer: str = Field(description="What reflect wrote, before the note went out.")
-    quote_score: float | None = Field(default=None, description="How well the source sentence matches the note.")
+    memories: list[TraceMemory] = Field(description="The memories the thought was written from.")
+    answer: str = Field(description="What reflect wrote, before the thought went out.")
+    quote_score: float | None = Field(default=None, description="How well the source sentence matches the thought.")
     reflect_ms: int
 
 
-class NoteLog(BaseModel):
-    """A note as the session keeps it (the ``notes`` column)."""
+class ThoughtLog(BaseModel):
+    """A thought as the session keeps it (the ``thought`` column of its moment's row)."""
 
-    seq: int = Field(description="Its position among the session's notes, from 1.")
+    seq: int = Field(description="Its position among the session's thoughts, from 1.")
     number: int = Field(description="Its number in the bank.")
     text: str
-    trigger: str = Field(description="What it answered: task (a request) or work (a batch of the agent's work).")
+    trigger: str = Field(
+        description="What it answered: request (a user's request) or work (a batch of the agent's work)."
+    )
     moment: str = Field(default="", description="The moment the check judged, in short (never code).")
     turn_seq: int | None = Field(default=None, description="The `seq` of the turn that made the moment it judged.")
     from_seq: int | None = Field(
         default=None, description="The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
     )
     memory_ids: list[str]
-    source: SessionNoteSource | None = None
-    trace: NoteTrace | None = None
+    source: SessionThoughtSource | None = None
+    trace: ThoughtTrace | None = None
     created_at: datetime
     handed_at: datetime | None = Field(default=None, description="When it first went back to the client.")
-    # Set once the agent writes its line about the note (see sessions.service.note_feedback).
-    feedback: NoteFeedback | None = None
+    # Set once the agent writes its line about the thought (see sessions.service.thought_feedback).
+    feedback: ThoughtFeedback | None = None
 
 
-class CheckRecord(BaseModel):
-    """One moment the watcher saw, as the session keeps its latest ones (``recent_checks``): checked or
+class MomentRecord(BaseModel):
+    """One moment the watcher saw, as the session keeps its latest ones (``recent_moments``): checked or
     not, and how it ended. Enough to see why a moment got a thought or not, never what memory said."""
 
     at: datetime = Field(description="When it ended: the check's answer, or when the moment was set aside.")
@@ -334,23 +336,23 @@ class CheckRecord(BaseModel):
         default=None, description="The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
     )
     outcome: str = Field(
-        description="note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or "
+        description="thought, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or "
         "`not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
     )
     ms: int | None = Field(default=None, description="How long the check took.")
-    note_number: int | None = None
+    thought_number: int | None = None
     repeat_reason: Literal["same_words", "same_memories", "own_session"] | None = Field(
         default=None,
         description="Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a "
         "memory built only from this session's own turns.",
     )
     repeat_of: int | None = Field(default=None, description="The number of the thought a `repeat` repeated.")
-    thought: str | None = Field(default=None, description="What a `repeat` would have said: it is not in `notes`.")
+    thought: str | None = Field(default=None, description="What a `repeat` would have said: it is not in `thoughts`.")
     steps: int | None = Field(default=None, description="How many steps the moment holds: 1 for a request.")
 
 
 class SessionDetail(SessionSummary):
-    """One session: its summary, what the agent is working on, and every note with the agent's verdict."""
+    """One session: its summary, what the agent is working on, and every thought with the agent's verdict."""
 
     request: str = Field(default="", description="The user's latest request, as the watcher reads it.")
     turn_open: bool = Field(
@@ -359,12 +361,13 @@ class SessionDetail(SessionSummary):
         "mid-turn (crashed) leaves it open; read it with `last_event_at`.",
     )
     files: list[FileChange] = Field(default_factory=list, description="The files the work changed so far.")
-    checks: dict[str, int] = Field(
+    outcomes: dict[str, int] = Field(
         default_factory=dict,
-        description="How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`.",
+        description="How the moments ended, by outcome: `thought` (sent), `silent` (memory had nothing), `repeat` "
+        "(held back), `error`, `skipped: <why>` and `not checked: <why>`.",
     )
-    notes: list[NoteLog] = Field(description="Oldest first.")
-    recent_checks: list[CheckRecord] = Field(description="The latest checks, oldest first.")
+    thoughts: list[ThoughtLog] = Field(description="Oldest first.")
+    recent_moments: list[MomentRecord] = Field(description="The latest moments, oldest first.")
     turns_since_save: int = Field(description="Turns ended since the last save.")
     save_every_turns: int = Field(description="The save comes once this many turns have ended (with `document`).")
 

@@ -2956,11 +2956,11 @@
     "writtenAt": "escrita {when}",
     "handedAt": "entregue ao agente {when}",
     "trigger": {
-      "task": "pedido",
+      "request": "pedido",
       "work": "trabalho do agente"
     },
     "outcome": {
-      "note": "pensamento enviado",
+      "thought": "pensamento enviado",
       "silent": "nada a acrescentar",
       "repeat": "já dito",
       "skipped": "ignorado",
@@ -3077,7 +3077,7 @@
     "timingChecked": "verificado em {time}",
     "timingEnded": "terminou às {time}",
     "sumMoment": {
-      "task": "{text, select, none {Você pediu algo novo.} other {Você pediu: “{text}”.}}",
+      "request": "{text, select, none {Você pediu algo novo.} other {Você pediu: “{text}”.}}",
       "other": "{text, select, none {Algo aconteceu.} other {“{text}”.}}",
       "work": "{text, select, none {O agente trabalhou.} other {O agente: “{text}”.}}"
     },
@@ -3089,7 +3089,7 @@
       "none": "O agente ainda não respondeu."
     },
     "sumCheck": {
-      "note": "O Hindsight consultou a memória e escreveu um pensamento para o agente.",
+      "thought": "O Hindsight consultou a memória e escreveu um pensamento para o agente.",
       "silent": "O Hindsight consultou a memória e não tinha nada a dizer.",
       "repeat": "O Hindsight já tinha dito o mesmo, então ficou quieto.",
       "error": "A verificação falhou.",
@@ -3143,11 +3143,11 @@
     "traceRawCount": "{count, plural, one {# turno carregado, como guardado} other {# turnos carregados, como guardados}}",
     "pillNote": "Pensamento #{number}",
     "cycleWhat": {
-      "task": "este pedido",
+      "request": "este pedido",
       "work": "o trabalho do agente"
     },
     "cycleSays": {
-      "note": "O Hindsight verificou {what} com a memória e enviou o pensamento #{number}.",
+      "thought": "O Hindsight verificou {what} com a memória e enviou o pensamento #{number}.",
       "silent": "O Hindsight verificou {what} com a memória e não tinha nada a acrescentar.",
       "repeat": "O Hindsight encontrou algo para {what}, mas já o tinha dito.",
       "skipped": "O Hindsight ignorou {what}: {reason}.",

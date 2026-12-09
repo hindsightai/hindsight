@@ -2956,11 +2956,11 @@
     "writtenAt": "written {when}",
     "handedAt": "handed to the agent {when}",
     "trigger": {
-      "task": "request",
+      "request": "request",
       "work": "agent's work"
     },
     "outcome": {
-      "note": "thought sent",
+      "thought": "thought sent",
       "silent": "nothing to add",
       "repeat": "already said",
       "skipped": "skipped",
@@ -3077,7 +3077,7 @@
     "timingChecked": "checked in {time}",
     "timingEnded": "ended at {time}",
     "sumMoment": {
-      "task": "{text, select, none {You asked for something new.} other {You asked: “{text}”.}}",
+      "request": "{text, select, none {You asked for something new.} other {You asked: “{text}”.}}",
       "other": "{text, select, none {Something happened.} other {“{text}”.}}",
       "work": "{text, select, none {The agent worked.} other {The agent: “{text}”.}}"
     },
@@ -3089,7 +3089,7 @@
       "none": "The agent hasn't answered yet."
     },
     "sumCheck": {
-      "note": "Hindsight checked memory and sent the agent a thought.",
+      "thought": "Hindsight checked memory and sent the agent a thought.",
       "silent": "Hindsight checked memory and had nothing to add.",
       "repeat": "Hindsight had already said this, so it stayed quiet.",
       "error": "The check failed.",
@@ -3143,11 +3143,11 @@
     "traceRawCount": "{count, plural, one {# turn loaded, as stored} other {# turns loaded, as stored}}",
     "pillNote": "Thought #{number}",
     "cycleWhat": {
-      "task": "this request",
+      "request": "this request",
       "work": "the agent's work"
     },
     "cycleSays": {
-      "note": "Hindsight checked {what} against memory and sent thought #{number}.",
+      "thought": "Hindsight checked {what} against memory and sent thought #{number}.",
       "silent": "Hindsight checked {what} against memory and had nothing to add.",
       "repeat": "Hindsight found something for {what}, but had already said it.",
       "skipped": "Hindsight skipped {what}: {reason}.",

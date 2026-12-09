@@ -19,10 +19,10 @@ import {
 } from "lucide-react";
 import {
   client,
-  type SessionCheckRecord,
+  type SessionMomentRecord,
   type SessionDetail as Session,
   type SessionFlags,
-  type SessionNoteLog,
+  type SessionThoughtLog,
   type SessionSearchResponse,
   type SessionTurn,
 } from "@/lib/api";
@@ -91,9 +91,9 @@ type Translate = ReturnType<typeof useTranslations<"sessionsView">>;
 // One tab per feature: the session's own trace, what Hindsight did alongside it, its settings.
 type PageTab = "trace" | "thoughts" | "settings";
 
-const TRIGGERS = new Set(["task", "work"]);
-const OUTCOMES = new Set(["note", "silent", "repeat", "skipped", "error"]);
-type Outcome = "note" | "silent" | "repeat" | "skipped" | "error" | "notChecked";
+const TRIGGERS = new Set(["request", "work"]);
+const OUTCOMES = new Set(["thought", "silent", "repeat", "skipped", "error"]);
+type Outcome = "thought" | "silent" | "repeat" | "skipped" | "error" | "notChecked";
 // Reflect's model calls that have a plain-words name; any other kind is shown as is.
 const STEP_KINDS = new Set([
   "decision_pick",
@@ -116,7 +116,7 @@ type StepKind =
   | "closing_done";
 
 function triggerLabel(t: Translate, trigger: string) {
-  return TRIGGERS.has(trigger) ? t(`trigger.${trigger as "task" | "work"}`) : trigger;
+  return TRIGGERS.has(trigger) ? t(`trigger.${trigger as "request" | "work"}`) : trigger;
 }
 
 function outcomeHead(outcome: string): Outcome | null {
@@ -136,7 +136,7 @@ function stepLabel(t: Translate, kind: string, detail: string) {
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 const OUTCOME_COLOR: Record<Outcome, string> = {
-  note: "bg-primary",
+  thought: "bg-primary",
   silent: "bg-muted-foreground/40",
   repeat: "bg-amber-500",
   skipped: "bg-muted-foreground/20",
@@ -376,10 +376,10 @@ export function SessionDetail({
                   : "border border-border text-muted-foreground"
               )}
             >
-              {session.thoughts ? t("thoughtsOn") : t("thoughtsOff")}
+              {session.settings.thoughts ? t("thoughtsOn") : t("thoughtsOff")}
             </span>
             <span className="rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground">
-              {session.document ? t("documentOn") : t("documentOff")}
+              {session.settings.document ? t("documentOn") : t("documentOff")}
             </span>
             {session.checking && (
               <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
@@ -514,7 +514,7 @@ export function SessionDetail({
       <ItemDialog
         sessionId={sessionId}
         opened={opened}
-        notes={session.notes}
+        notes={session.thoughts}
         t={t}
         locale={locale}
         onOpen={setOpened}
@@ -572,7 +572,7 @@ function FlagsPanel({
                 {t(`flag.${key}.label`)}
               </label>
               <p className="text-xs text-muted-foreground">{t(`flag.${key}.hint`)}</p>
-              {flag === "document" && session.document && (
+              {flag === "document" && session.settings.document && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t("savedTurns", { saved: session.saved_turns, unsaved: session.unsaved_turns })}
                   {untilSave !== null && ` · ${t("nextSave", { count: untilSave })}`}
@@ -581,7 +581,7 @@ function FlagsPanel({
             </div>
             <Switch
               id={`flag-${flag}`}
-              checked={session[flag]}
+              checked={session.settings[flag]}
               disabled={busy}
               onCheckedChange={(v) => set(flag, v)}
             />
@@ -699,7 +699,7 @@ function errorText(e: unknown) {
 }
 
 // Two moments of one append share a time, trigger and moment text: the turn tells them apart.
-function checkKey(check: SessionCheckRecord) {
+function checkKey(check: SessionMomentRecord) {
   return `${check.at}-${check.turn_seq ?? ""}-${check.trigger}-${check.moment}-${check.outcome}`;
 }
 
@@ -987,13 +987,13 @@ function FlowLink({
 const NODE_RECORDS: Partial<Record<FlowKey, (outcome: string) => boolean>> = {
   checked: () => true,
   looked: (o) => !o.startsWith("skipped") && !o.startsWith("not checked"),
-  wrote: (o) => o === "note" || o === "repeat",
+  wrote: (o) => o === "thought" || o === "repeat",
   silent: (o) => o === "silent",
   failed: (o) => o === "error",
   skipped: (o) => o.startsWith("skipped"),
   notChecked: (o) => o.startsWith("not checked"),
   repeat: (o) => o === "repeat",
-  sent: (o) => o === "note",
+  sent: (o) => o === "thought",
 };
 
 // Which thoughts an answer stage holds.
@@ -1029,10 +1029,10 @@ function NodeDialog({
     if (node.key === "wrote" || node.key === "repeat") {
       // What was written is thoughts: the ones sent (in the notes) and the ones held back as
       // repeats (kept on their check), newest first.
-      const held = (session.recent_checks ?? []).filter((c) => c.outcome === "repeat");
+      const held = (session.recent_moments ?? []).filter((c) => c.outcome === "repeat");
       const rows: Array<{ at: string; node: ReactNode }> = [
         ...(node.key === "wrote"
-          ? session.notes.map((n) => ({
+          ? session.thoughts.map((n) => ({
               at: n.created_at,
               node: <NoteRow note={n} t={t} onOpen={onOpen} />,
             }))
@@ -1055,7 +1055,7 @@ function NodeDialog({
     } else if (node.key === "sent" || node.key in NODE_VERDICT) {
       // What went to the agent is a thought: list the thoughts, not the moments behind them.
       const verdict = NODE_VERDICT[node.key];
-      const notes = session.notes
+      const notes = session.thoughts
         .filter((n) => node.key === "sent" || (n.feedback?.verdict ?? null) === verdict)
         .reverse();
       body =
@@ -1071,7 +1071,7 @@ function NodeDialog({
           </ul>
         );
     } else if (match) {
-      const records = (session.recent_checks ?? []).filter((c) => match(c.outcome)).reverse();
+      const records = (session.recent_moments ?? []).filter((c) => match(c.outcome)).reverse();
       body = (
         <>
           <p className="text-xs text-muted-foreground">
@@ -1239,8 +1239,8 @@ function CycleCard({
   locale,
   onOpen,
 }: {
-  check: SessionCheckRecord;
-  note: SessionNoteLog | undefined;
+  check: SessionMomentRecord;
+  note: SessionThoughtLog | undefined;
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
@@ -1254,7 +1254,7 @@ function CycleCard({
           story, and the conversation around it. */}
       <button
         type="button"
-        onClick={() => onOpen(note ? { kind: "note", note } : { kind: "check", check })}
+        onClick={() => onOpen(note ? { kind: "thought", note } : { kind: "moment", check })}
         className="block w-full rounded-lg border border-border/60 bg-muted/30 p-3 text-left transition-colors hover:bg-muted/60"
       >
         {note ? (
@@ -1346,22 +1346,22 @@ function CycleCard({
 }
 
 // How a check ended, in the order the filters list them.
-const OUTCOME_ORDER: Outcome[] = ["note", "silent", "repeat", "skipped", "notChecked", "error"];
+const OUTCOME_ORDER: Outcome[] = ["thought", "silent", "repeat", "skipped", "notChecked", "error"];
 
 /** A check's mark on the trace: only how it ended (the step it marks already shows what it was). */
 function outcomePill(t: Translate, head: Outcome, number: number | null | undefined) {
-  if (head === "note") return t("pillNote", { number: number ?? "?" });
+  if (head === "thought") return t("pillNote", { number: number ?? "?" });
   return t(`flow.${head === "error" ? "failed" : head}`);
 }
 
 /** What Hindsight did with one moment, in one sentence. */
-function cycleSentence(t: Translate, check: SessionCheckRecord, reason: string | null) {
+function cycleSentence(t: Translate, check: SessionMomentRecord, reason: string | null) {
   const head = outcomeHead(check.outcome) ?? "silent";
-  const what = t(check.trigger === "task" ? "cycleWhat.task" : "cycleWhat.work");
+  const what = t(check.trigger === "request" ? "cycleWhat.request" : "cycleWhat.work");
   const said = t(`cycleSays.${head}`, {
     what,
     reason: reason ?? "",
-    number: check.note_number ?? "?",
+    number: check.thought_number ?? "?",
   });
   return check.ms != null ? `${said} (${seconds(check.ms)})` : said;
 }
@@ -1389,7 +1389,7 @@ function Cycles({
   locale: string;
   onOpen: (item: Opened) => void;
 }) {
-  const checks = useMemo(() => [...(session.recent_checks ?? [])].reverse(), [session]);
+  const checks = useMemo(() => [...(session.recent_moments ?? [])].reverse(), [session]);
   const [hidden, setHidden] = useState<Set<Outcome>>(() => new Set());
   const [only, setOnly] = useState(false);
   const present = OUTCOME_ORDER.filter((o) => checks.some((c) => outcomeHead(c.outcome) === o));
@@ -1404,12 +1404,14 @@ function Cycles({
     list.push({
       key: checkKey(c),
       dot: head ? OUTCOME_COLOR[head] : "bg-muted-foreground/40",
-      label: head ? outcomePill(t, head, c.note_number) : c.outcome,
+      label: head ? outcomePill(t, head, c.thought_number) : c.outcome,
     });
     marks.set(c.turn_seq!, list);
   }
-  const noteOf = (c: SessionCheckRecord) =>
-    c.note_number != null ? session.notes.find((n) => n.number === c.note_number) : undefined;
+  const noteOf = (c: SessionMomentRecord) =>
+    c.thought_number != null
+      ? session.thoughts.find((n) => n.number === c.thought_number)
+      : undefined;
   const flip = (k: Outcome) =>
     setHidden((s) => {
       const next = new Set(s);
@@ -1452,7 +1454,7 @@ function Cycles({
             )}
           >
             <span className={cn("h-1.5 w-1.5 rounded-full", OUTCOME_COLOR[k])} />
-            {k === "note" ? t("flow.sent") : outcomePill(t, k, null)}
+            {k === "thought" ? t("flow.sent") : outcomePill(t, k, null)}
           </button>
         ))}
       </div>
@@ -1494,8 +1496,8 @@ function Cycles({
 
 type Opened =
   | { kind: "turn"; turn: SessionTurn }
-  | { kind: "check"; check: SessionCheckRecord }
-  | { kind: "note"; note: SessionNoteLog };
+  | { kind: "moment"; check: SessionMomentRecord }
+  | { kind: "thought"; note: SessionThoughtLog };
 
 function timeOf(iso: string, locale: string) {
   return new Date(iso).toLocaleTimeString(locale, {
@@ -1566,7 +1568,7 @@ function ToolOutput({ text, error, t }: { text: string; error: boolean; t: Trans
 }
 
 const OUTCOME_ICON: Record<Outcome, typeof Lightbulb> = {
-  note: Lightbulb,
+  thought: Lightbulb,
   silent: Minus,
   repeat: Repeat,
   skipped: SkipForward,
@@ -1575,7 +1577,7 @@ const OUTCOME_ICON: Record<Outcome, typeof Lightbulb> = {
 };
 
 const OUTCOME_TEXT: Record<Outcome, string> = {
-  note: "text-primary",
+  thought: "text-primary",
   silent: "text-muted-foreground",
   repeat: "text-amber-500",
   skipped: "text-muted-foreground/60",
@@ -1608,7 +1610,7 @@ function verdictLabel(t: Translate, verdict: string | undefined) {
           : t("noteNoAnswer");
 }
 
-function VerdictBadge({ note, t }: { note: SessionNoteLog; t: Translate }) {
+function VerdictBadge({ note, t }: { note: SessionThoughtLog; t: Translate }) {
   const verdict = note.feedback?.verdict;
   return (
     <span
@@ -1630,14 +1632,14 @@ function NoteRow({
   t,
   onOpen,
 }: {
-  note: SessionNoteLog;
+  note: SessionThoughtLog;
   t: Translate;
   onOpen: (item: Opened) => void;
 }) {
   return (
     <button
       type="button"
-      onClick={() => onOpen({ kind: "note", note })}
+      onClick={() => onOpen({ kind: "thought", note })}
       className={cn(
         ROW_BUTTON,
         "rounded-lg border border-primary/30 bg-primary/[0.04] px-3 py-2 hover:border-primary/60"
@@ -1663,7 +1665,7 @@ function MomentRow({
   locale,
   onOpen,
 }: {
-  check: SessionCheckRecord;
+  check: SessionMomentRecord;
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
@@ -1673,7 +1675,7 @@ function MomentRow({
   return (
     <button
       type="button"
-      onClick={() => onOpen({ kind: "check", check })}
+      onClick={() => onOpen({ kind: "moment", check })}
       className={cn(
         ROW_BUTTON,
         "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md border border-border/40 px-3 py-2 hover:bg-muted/40"
@@ -1683,7 +1685,7 @@ function MomentRow({
       <span className="min-w-0">
         <span className="block truncate text-xs text-muted-foreground">
           {triggerLabel(t, check.trigger)}
-          {check.trigger !== "task" && check.steps != null && (
+          {check.trigger !== "request" && check.steps != null && (
             <> · {t("momentSteps", { count: check.steps })}</>
           )}
           {line.tool && <span className="font-mono"> · {line.tool}</span>}
@@ -1706,7 +1708,7 @@ function HeldRow({
   locale,
   onOpen,
 }: {
-  check: SessionCheckRecord;
+  check: SessionMomentRecord;
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
@@ -1714,7 +1716,7 @@ function HeldRow({
   return (
     <button
       type="button"
-      onClick={() => onOpen({ kind: "check", check })}
+      onClick={() => onOpen({ kind: "moment", check })}
       className={cn(
         ROW_BUTTON,
         "rounded-lg border border-dashed border-border px-3 py-2 hover:bg-muted/40"
@@ -1767,7 +1769,7 @@ function ItemDialog({
 }: {
   sessionId: string;
   opened: Opened | null;
-  notes: SessionNoteLog[];
+  notes: SessionThoughtLog[];
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
@@ -1795,10 +1797,10 @@ function ItemDialog({
         {turn.role === "assistant" && <ToolChips calls={turn.tool_calls} />}
       </>
     );
-  } else if (opened?.kind === "check") {
+  } else if (opened?.kind === "moment") {
     const thought =
-      opened.check.note_number != null
-        ? notes.find((n) => n.number === opened.check.note_number)
+      opened.check.thought_number != null
+        ? notes.find((n) => n.number === opened.check.thought_number)
         : undefined;
     body = (
       <CheckView
@@ -1812,7 +1814,7 @@ function ItemDialog({
         onOpen={onOpen}
       />
     );
-  } else if (opened?.kind === "note") {
+  } else if (opened?.kind === "thought") {
     body = (
       <ThoughtView
         key={opened.note.seq}
@@ -2016,7 +2018,7 @@ function ConversationTab({
 type DialogTab = "story" | "conversation" | "hood";
 
 function momentSentence(t: Translate, kind: string, text: string | null) {
-  return t(`sumMoment.${kind as "task"}`, { text: text ?? "none" });
+  return t(`sumMoment.${kind as "request"}`, { text: text ?? "none" });
 }
 
 function ThoughtView({
@@ -2027,7 +2029,7 @@ function ThoughtView({
   onOpenDocument,
 }: {
   sessionId: string;
-  note: SessionNoteLog;
+  note: SessionThoughtLog;
   t: Translate;
   locale: string;
   onOpenDocument: (id: string) => void;
@@ -2061,7 +2063,7 @@ function ThoughtView({
       {tab === "story" && (
         <div className="space-y-5">
           <DialogSection
-            title={t(note.trigger === "task" ? "sectionTheRequest" : "sectionTheWork")}
+            title={t(note.trigger === "request" ? "sectionTheRequest" : "sectionTheWork")}
           >
             <MomentBox
               win={win}
@@ -2129,9 +2131,9 @@ function CheckView({
   onOpen,
 }: {
   sessionId: string;
-  check: SessionCheckRecord;
-  thought: SessionNoteLog | undefined;
-  notes: SessionNoteLog[];
+  check: SessionMomentRecord;
+  thought: SessionThoughtLog | undefined;
+  notes: SessionThoughtLog[];
   t: Translate;
   locale: string;
   onOpen: (item: Opened) => void;
@@ -2168,7 +2170,7 @@ function CheckView({
     <>
       <DialogHeader>
         <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
-          {t(check.trigger === "task" ? "momentRequest" : "momentWork")}
+          {t(check.trigger === "request" ? "momentRequest" : "momentWork")}
           {head && (
             <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium">
               <OutcomeIcon outcome={check.outcome} />
@@ -2194,7 +2196,7 @@ function CheckView({
       ) : (
         <div className="space-y-5">
           <DialogSection
-            title={t(check.trigger === "task" ? "sectionTheRequest" : "sectionTheWork")}
+            title={t(check.trigger === "request" ? "sectionTheRequest" : "sectionTheWork")}
           >
             <MomentBox
               win={win}
@@ -2222,7 +2224,7 @@ function CheckView({
           )}
           {(thought || repeated) && (
             <DialogSection title={t(thought ? "sectionThought" : "sectionRepeated")}>
-              <NoteRow note={(thought ?? repeated) as SessionNoteLog} t={t} onOpen={onOpen} />
+              <NoteRow note={(thought ?? repeated) as SessionThoughtLog} t={t} onOpen={onOpen} />
             </DialogSection>
           )}
         </div>
@@ -2238,8 +2240,8 @@ function UnderTheHood({
   t,
   locale,
 }: {
-  note: SessionNoteLog;
-  trace: NonNullable<SessionNoteLog["trace"]>;
+  note: SessionThoughtLog;
+  trace: NonNullable<SessionThoughtLog["trace"]>;
   t: Translate;
   locale: string;
 }) {

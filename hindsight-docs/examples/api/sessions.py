@@ -39,21 +39,21 @@ async def main() -> None:
             ],
         }),
     )
-    print(r.notes, r.checking)
+    print(r.thoughts, r.checking)
     # [/docs:sessions-append]
 
-    # [docs:sessions-notes]
-    # Notes come back with every append. `ack` is the seq of the last note you delivered:
-    # the response carries the notes after it, so a note is handed over until you confirm it.
+    # [docs:sessions-thoughts]
+    # Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+    # the response carries the thoughts after it, so a thought is handed over until you confirm it.
     delivered = 0
     r = await client.sessions.append_session_events(
         "my-bank", session_id, SessionAppendRequest(ack=delivered)
     )
-    for note in r.notes:
-        source = note.source.document_id if note.source else "memory"
-        print(f"#{note.seq} {note.text} (source: {source})")
-        delivered = note.seq
-    # [/docs:sessions-notes]
+    for thought in r.thoughts:
+        source = thought.source.document_id if thought.source else "memory"
+        print(f"#{thought.number} {thought.text} (source: {source})")
+        delivered = thought.seq
+    # [/docs:sessions-thoughts]
 
     # [docs:sessions-turn-end]
     # The end of a turn saves the conversation into the session's document
@@ -70,12 +70,12 @@ async def main() -> None:
     # [/docs:sessions-turn-end]
 
     # [docs:sessions-get]
-    # One session: its counts, what the agent is working on, and every note with what the agent
-    # said it did with it (used, not needed, or wrong).
+    # One session: its counts, what the agent is working on, and every thought with what the agent
+    # said it did with it (used, already had it, not needed, or wrong).
     s = await client.sessions.get_session("my-bank", session_id)
-    print(s.request, [f"{f.path} +{f.added} -{f.removed}" for f in s.files], s.checks)
-    for note in s.notes:
-        print(f"#{note.number} [{note.trigger}] {note.text}", note.feedback.verdict if note.feedback else "-")
+    print(s.request, [f"{f.path} +{f.added} -{f.removed}" for f in s.files], s.outcomes, s.verdicts)
+    for thought in s.thoughts:
+        print(f"#{thought.number} [{thought.trigger}] {thought.text}", thought.feedback.verdict if thought.feedback else "-")
     # [/docs:sessions-get]
 
     # [docs:sessions-turns]
@@ -87,14 +87,14 @@ async def main() -> None:
         calls = [c.function.name for c in turn.tool_calls or []] if turn.role == "assistant" else []
         print(turn.seq, turn.role, turn.content, calls)
 
-    # Why each moment did or did not get a note: the latest checks (with the seq of the turn that
-    # made the moment), and the steps behind each note.
+    # Why each moment did or did not get a thought: the latest moments (with the seq of the turn that
+    # made each), and the steps behind each thought.
     s = await client.sessions.get_session("my-bank", session_id)
-    for check in s.recent_checks:
-        print(check.at, check.turn_seq, check.trigger, check.moment, check.outcome, check.gate)
-    for note in s.notes:
-        print(f"#{note.number} at {note.moment!r} (turn {note.turn_seq}), gate {note.gate}")
-        for step in note.trace.steps if note.trace else []:
+    for moment in s.recent_moments:
+        print(moment.at, moment.turn_seq, moment.trigger, moment.moment, moment.outcome)
+    for thought in s.thoughts:
+        print(f"#{thought.number} at {thought.moment!r} (turn {thought.turn_seq})")
+        for step in thought.trace.steps if thought.trace else []:
             print(f"  {step.kind} ({step.ms}ms): {step.detail}")
     # [/docs:sessions-turns]
 
@@ -109,13 +109,13 @@ async def main() -> None:
     # [docs:sessions-update]
     # Change a session's flags later: here, stop the thoughts and keep saving the conversation.
     s = await client.sessions.update_session("my-bank", session_id, SessionUpdateRequest(thoughts=False))
-    print(s.document, s.thoughts, s.drop_saved_turns, s.index_tool_output)
+    print(s.settings.document, s.settings.thoughts, s.settings.drop_saved_turns, s.settings.index_tool_output)
     # [/docs:sessions-update]
 
     # [docs:sessions-list]
     sessions = await client.sessions.list_sessions("my-bank", limit=20)
     for s in sessions.items:
-        print(s.session_id, s.last_event_at, s.note_count)
+        print(s.session_id, s.last_event_at, s.thought_count)
     # [/docs:sessions-list]
 
 

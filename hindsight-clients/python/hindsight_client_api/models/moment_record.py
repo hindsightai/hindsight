@@ -23,9 +23,9 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 
-class CheckRecord(BaseModel):
+class MomentRecord(BaseModel):
     """
-    One moment the watcher saw, as the session keeps its latest ones (``recent_checks``): checked or not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
+    One moment the watcher saw, as the session keeps its latest ones (``recent_moments``): checked or not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
     """ # noqa: E501
     at: datetime = Field(description="When it ended: the check's answer, or when the moment was set aside.")
     seen_at: Optional[datetime] = None
@@ -34,14 +34,14 @@ class CheckRecord(BaseModel):
     moment: StrictStr = Field(description="The moment in short: the request or command, or the file an edit touched.")
     turn_seq: Optional[StrictInt] = None
     from_seq: Optional[StrictInt] = None
-    outcome: StrictStr = Field(description="note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).")
+    outcome: StrictStr = Field(description="thought, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).")
     ms: Optional[StrictInt] = None
-    note_number: Optional[StrictInt] = None
+    thought_number: Optional[StrictInt] = None
     repeat_reason: Optional[StrictStr] = None
     repeat_of: Optional[StrictInt] = None
     thought: Optional[StrictStr] = None
     steps: Optional[StrictInt] = None
-    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "from_seq", "outcome", "ms", "note_number", "repeat_reason", "repeat_of", "thought", "steps"]
+    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "from_seq", "outcome", "ms", "thought_number", "repeat_reason", "repeat_of", "thought", "steps"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -61,7 +61,7 @@ class CheckRecord(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-        """Create an instance of CheckRecord from a JSON string"""
+        """Create an instance of MomentRecord from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -107,10 +107,10 @@ class CheckRecord(BaseModel):
         if self.ms is None and "ms" in self.model_fields_set:
             _dict['ms'] = None
 
-        # set to None if note_number (nullable) is None
+        # set to None if thought_number (nullable) is None
         # and model_fields_set contains the field
-        if self.note_number is None and "note_number" in self.model_fields_set:
-            _dict['note_number'] = None
+        if self.thought_number is None and "thought_number" in self.model_fields_set:
+            _dict['thought_number'] = None
 
         # set to None if repeat_reason (nullable) is None
         # and model_fields_set contains the field
@@ -136,7 +136,7 @@ class CheckRecord(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-        """Create an instance of CheckRecord from a dict"""
+        """Create an instance of MomentRecord from a dict"""
         if obj is None:
             return None
 
@@ -153,7 +153,7 @@ class CheckRecord(BaseModel):
             "from_seq": obj.get("from_seq"),
             "outcome": obj.get("outcome"),
             "ms": obj.get("ms"),
-            "note_number": obj.get("note_number"),
+            "thought_number": obj.get("thought_number"),
             "repeat_reason": obj.get("repeat_reason"),
             "repeat_of": obj.get("repeat_of"),
             "thought": obj.get("thought"),

@@ -62,10 +62,10 @@ pub fn list(
         println!(
             "    {}",
             ui::dim(&format!(
-                "{} messages · {} checks · {} notes · last active {}",
+                "{} messages · {} moments checked · {} thoughts · last active {}",
                 s["message_count"],
-                s["check_count"],
-                s["note_count"],
+                s["checked_count"],
+                s["thought_count"],
                 s["last_event_at"].as_str().unwrap_or("-")
             ))
         );
@@ -75,23 +75,31 @@ pub fn list(
     Ok(())
 }
 
-/// A gate score (the decision model's send probability) as ` · gate 0.82`, or nothing.
-fn gate(v: &Value) -> String {
-    v.as_f64()
-        .map(|g| format!(" · gate {g:.2}"))
-        .unwrap_or_default()
+/// The agent's answers about the thoughts, as `used 1, not_needed 2`, or `no answers yet`.
+fn verdicts(v: &Value) -> String {
+    let parts: Vec<String> = v
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, n)| n.as_i64().unwrap_or_default() > 0)
+        .map(|(k, n)| format!("{k} {n}"))
+        .collect();
+    if parts.is_empty() {
+        "no answers yet".to_string()
+    } else {
+        parts.join(", ")
+    }
 }
 
-/// One session as lines: counts, the request, the files, the recent checks, then each note with
-/// its verdict (and, with `trace`, the steps that made it).
+/// One session as lines: counts, the request, the files, the recent moments, then each thought
+/// with its verdict (and, with `trace`, the steps that made it).
 pub(crate) fn detail_lines(s: &Value, trace: bool) -> Vec<String> {
     let mut out = vec![format!(
-        "{} messages · {} checks · {} notes ({} used, {} dismissed) · {} turns saved, {} waiting{}",
+        "{} messages · {} moments checked · {} thoughts ({}) · {} turns saved, {} waiting{}",
         s["message_count"],
-        s["check_count"],
-        s["note_count"],
-        s["credit_count"],
-        s["dismissed_count"],
+        s["checked_count"],
+        s["thought_count"],
+        verdicts(&s["verdicts"]),
         s["saved_turns"],
         s["unsaved_turns"],
         if s["checking"].as_bool().unwrap_or(false) {
@@ -112,9 +120,9 @@ pub(crate) fn detail_lines(s: &Value, trace: bool) -> Vec<String> {
             f["removed"].as_i64().unwrap_or_default()
         ));
     }
-    if let Some(checks) = s["checks"].as_object().filter(|c| !c.is_empty()) {
-        let parts: Vec<String> = checks.iter().map(|(k, v)| format!("{k} {v}")).collect();
-        out.push(format!("checks: {}", parts.join(", ")));
+    if let Some(outcomes) = s["outcomes"].as_object().filter(|c| !c.is_empty()) {
+        let parts: Vec<String> = outcomes.iter().map(|(k, v)| format!("{k} {v}")).collect();
+        out.push(format!("outcomes: {}", parts.join(", ")));
     }
     if let Some(every) = s["save_every_turns"].as_i64() {
         out.push(format!(
@@ -123,25 +131,24 @@ pub(crate) fn detail_lines(s: &Value, trace: bool) -> Vec<String> {
             every
         ));
     }
-    for c in s["recent_checks"].as_array().into_iter().flatten() {
+    for c in s["recent_moments"].as_array().into_iter().flatten() {
         out.push(format!(
-            "check {} ({}): {} → {}{}{}{}",
+            "moment {} ({}): {} → {}{}{}",
             text(c, "at"),
             text(c, "trigger"),
             clip(&text(c, "moment"), 80),
             text(c, "outcome"),
-            gate(&c["gate"]),
             c["ms"]
                 .as_i64()
                 .map(|ms| format!(" · {ms}ms"))
                 .unwrap_or_default(),
-            c["note_number"]
+            c["thought_number"]
                 .as_i64()
-                .map(|n| format!(" · note #{n}"))
+                .map(|n| format!(" · thought #{n}"))
                 .unwrap_or_default()
         ));
     }
-    for n in s["notes"].as_array().into_iter().flatten() {
+    for n in s["thoughts"].as_array().into_iter().flatten() {
         let verdict = match n["feedback"]["verdict"].as_str() {
             Some(v) => {
                 let reason = text(&n["feedback"], "reason");
@@ -155,15 +162,15 @@ pub(crate) fn detail_lines(s: &Value, trace: bool) -> Vec<String> {
             None => "not delivered yet".to_string(),
         };
         out.push(format!(
-            "note #{} ({}): {} [{}]",
+            "thought #{} ({}): {} [{}]",
             n["number"],
             text(n, "trigger"),
             text(n, "text"),
             verdict
         ));
         let moment = text(n, "moment");
-        if !moment.is_empty() || n["gate"].is_number() {
-            out.push(format!("  at: {}{}", clip(&moment, 120), gate(&n["gate"])));
+        if !moment.is_empty() {
+            out.push(format!("  at: {}", clip(&moment, 120)));
         }
         if let Some(src) = n["source"].as_object() {
             let quote = src.get("quote").and_then(Value::as_str).unwrap_or_default();
@@ -458,10 +465,10 @@ pub fn append(
     } else {
         "Sent"
     });
-    for n in v["notes"].as_array().cloned().unwrap_or_default() {
+    for n in v["thoughts"].as_array().cloned().unwrap_or_default() {
         println!(
             "  {} {}",
-            ui::gradient_text(&format!("note #{}", n["seq"])),
+            ui::gradient_text(&format!("thought #{}", n["number"])),
             n["text"].as_str().unwrap_or_default()
         );
     }
@@ -518,50 +525,52 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_session_shows_its_request_files_and_notes_with_verdicts() {
+    fn a_session_shows_its_request_files_and_thoughts_with_verdicts() {
         let s = json!({
-            "message_count": 4, "check_count": 2, "note_count": 2, "credit_count": 1,
-            "dismissed_count": 0, "saved_turns": 3, "unsaved_turns": 1, "checking": false,
+            "message_count": 4, "checked_count": 2, "thought_count": 2, "verdicts": {"used": 1},
+            "saved_turns": 3, "unsaved_turns": 1, "checking": false,
             "request": "make K configurable",
             "files": [{"path": "a.py", "added": 3, "removed": 1}],
-            "checks": {"note": 2},
-            "notes": [
-                {"seq": 1, "number": 7, "text": "K is 1024.", "trigger": "edit",
+            "outcomes": {"thought": 2},
+            "thoughts": [
+                {"seq": 1, "number": 7, "text": "K is 1024.", "trigger": "work",
                  "handed_at": "2026-01-01T00:00:00Z",
                  "feedback": {"verdict": "used", "reason": "kept 1024"},
                  "source": {"document_id": "doc-1", "quote": "We set K to 1024."}},
-                {"seq": 2, "number": 8, "text": "Run make test.", "trigger": "plan"}
+                {"seq": 2, "number": 8, "text": "Run make test.", "trigger": "request"}
             ]
         });
         let lines = detail_lines(&s, false);
-        assert!(lines[0].starts_with("4 messages · 2 checks · 2 notes (1 used, 0 dismissed)"));
+        assert!(lines[0].starts_with("4 messages · 2 moments checked · 2 thoughts (used 1)"));
         assert!(lines.contains(&"request: make K configurable".to_string()));
         assert!(lines.contains(&"file: a.py +3 -1".to_string()));
-        assert!(lines.contains(&"checks: note 2".to_string()));
-        assert!(lines.contains(&"note #7 (edit): K is 1024. [used: kept 1024]".to_string()));
+        assert!(lines.contains(&"outcomes: thought 2".to_string()));
+        assert!(lines.contains(&"thought #7 (work): K is 1024. [used: kept 1024]".to_string()));
         assert!(lines.contains(&"  from doc-1: \"We set K to 1024.\"".to_string()));
-        assert!(lines.contains(&"note #8 (plan): Run make test. [not delivered yet]".to_string()));
+        assert!(
+            lines.contains(&"thought #8 (request): Run make test. [not delivered yet]".to_string())
+        );
     }
 
     #[test]
-    fn recent_checks_and_a_notes_moment_gate_and_steps_show() {
+    fn recent_moments_and_a_thoughts_moment_and_steps_show() {
         let s = json!({
             "turns_since_save": 1, "save_every_turns": 3,
-            "recent_checks": [
-                {"at": "t1", "trigger": "edit", "moment": "a.py", "outcome": "silent", "gate": 0.12, "ms": 900},
-                {"at": "t2", "trigger": "plan", "moment": "make K configurable", "outcome": "note", "note_number": 7}
+            "recent_moments": [
+                {"at": "t1", "trigger": "work", "moment": "a.py", "outcome": "silent", "ms": 900},
+                {"at": "t2", "trigger": "request", "moment": "make K configurable", "outcome": "thought", "thought_number": 7}
             ],
-            "notes": [{"seq": 1, "number": 7, "text": "K is 1024.", "trigger": "plan",
-                       "moment": "make K configurable", "gate": 0.875,
+            "thoughts": [{"seq": 1, "number": 7, "text": "K is 1024.", "trigger": "request",
+                       "moment": "make K configurable",
                        "trace": {"steps": [{"kind": "search", "ms": 40, "detail": "K default: 3 memories"}]}}]
         });
         let lines = detail_lines(&s, false);
         assert!(lines.contains(&"next save: 1 of 3 turns".to_string()));
-        assert!(lines.contains(&"check t1 (edit): a.py → silent · gate 0.12 · 900ms".to_string()));
-        assert!(
-            lines.contains(&"check t2 (plan): make K configurable → note · note #7".to_string())
-        );
-        assert!(lines.contains(&"  at: make K configurable · gate 0.88".to_string()));
+        assert!(lines.contains(&"moment t1 (work): a.py → silent · 900ms".to_string()));
+        assert!(lines.contains(
+            &"moment t2 (request): make K configurable → thought · thought #7".to_string()
+        ));
+        assert!(lines.contains(&"  at: make K configurable".to_string()));
         assert!(!lines.iter().any(|l| l.starts_with("  step")));
         let traced = detail_lines(&s, true);
         assert!(traced.contains(&"  step search (40ms): K default: 3 memories".to_string()));

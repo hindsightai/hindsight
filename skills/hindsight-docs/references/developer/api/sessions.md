@@ -4,7 +4,7 @@
 A **live session** is one conversation that your client streams into a bank while it happens: a
 coding agent's run, a support chat, an assistant's day. Hindsight keeps every turn of it, so you can
 read it back and search it; saves it into memory every few turns; and, with `thoughts` on, follows it
-and sends notes back when memory holds something the agent must hear right now.
+and sends **thoughts** back when memory holds something that helps the agent's next step.
 
 It turns retain and reflect into a three-way conversation: the user, your agent, and Hindsight
 following along.
@@ -43,12 +43,12 @@ Your client does one thing: after something happens, it sends the new messages.
 - **Append.** `POST /v1/default/banks/{bank_id}/sessions/{session_id}/events` with the messages since
   your last append. The first append creates the session. Each message is stored as a **turn**,
   numbered by `seq` (1, 2, 3, ...) in the session, tool outputs included. The response comes back in
-  milliseconds and carries any notes waiting for you.
-- **Follow.** With `thoughts` on, each new request, and each batch of the agent's work (closed when
-  the agent says something, or after 5 actions), queues one memory check in the background. Your
-  append never waits for it. A check runs one [reflect](./reflect.md) with `abstain`: most moments end
-  silently, and a note is written only when memory records a decision the moment does not state or
-  goes against, and the agent has not been told it already.
+  milliseconds and carries any thoughts waiting for you.
+- **Follow.** With `thoughts` on, each **moment** (a user's request, or a batch of the agent's work,
+  closed when the agent says something or after 5 actions) is checked against memory in the
+  background. Your append never waits for it. A check runs one [reflect](./reflect.md) with `abstain`:
+  most moments end silently, and a thought is sent only when memory holds something the agent cannot
+  see and has not been told already.
 - **Save.** With `document` on, every few turns (`HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS`, 10 by
   default; and every 600 turns of a turn that keeps going), and when the session goes idle, the new
   turns are appended to the session's document, and memories are extracted from it like from any
@@ -56,7 +56,7 @@ Your client does one thing: after something happens, it sends the new messages.
   There is no "close": a session is idle once it has been quiet for a while (10 minutes by default),
   so a client that finishes and a client that crashes mid-turn end the same way, with nothing lost.
 - **Read.** `GET .../sessions/{session_id}` returns the session: its counts, the request and files
-  the checks read, how the checks ended, and every note with what the agent said it did with it.
+  the checks read, how its moments ended, and every thought with what the agent said it did with it.
   `GET .../sessions/{session_id}/turns` reads its turns, and `GET .../sessions/search` finds turns
   across the bank's sessions by their words. The control plane's **Sessions** view shows the same.
 
@@ -67,8 +67,8 @@ call is safe to repeat:
 
 - Each message carries **your own id**, unique in the session. An append that is retried after a lost
   response stores nothing twice.
-- **Notes are delivered until you acknowledge them.** Send `ack` = the `seq` of the last note you
-  handed to your agent; the response carries only the notes after it.
+- **Thoughts are delivered until you acknowledge them.** Send `ack` = the `seq` of the last thought
+  you handed to your agent; the response carries only the thoughts after it.
 - Checks and saves are queued jobs. A server that dies in the middle of one leaves it to the next
   worker, and a save that is retried writes the same turns once.
 
@@ -95,7 +95,7 @@ r = await client.sessions.append_session_events(
         ],
     }),
 )
-print(r.notes, r.checking)
+print(r.thoughts, r.checking)
 ```
 
 ### Node.js
@@ -120,7 +120,7 @@ const { data: appended } = await sdk.appendSessionEvents({
         ],
     },
 });
-console.log(appended.notes, appended.checking);
+console.log(appended.thoughts, appended.checking);
 ```
 
 ### CLI
@@ -163,7 +163,7 @@ appended, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", sessi
 if err != nil {
 	log.Fatalf("append: %v", err)
 }
-fmt.Println(appended.Notes, appended.Checking)
+fmt.Println(appended.Thoughts, appended.Checking)
 ```
 
 Messages are in the OpenAI chat format most agents already keep, plus your own `id` per message
@@ -201,59 +201,59 @@ carry options update what they set. The four flags can also be changed later
 | Option | Meaning | Default |
 |---|---|---|
 | `document` | Save the conversation into its document, where memories are extracted (every `HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS` turn ends, and when idle) | `true` |
-| `thoughts` | Hindsight follows the session and may send notes back. Works without `document` | `false` |
+| `thoughts` | Hindsight follows the session and may send thoughts back. Works without `document` | `false` |
 | `drop_saved_turns` | Delete the turns once they are saved into the document, for a client that only wants the memories | `false` |
 | `index_tool_output` | Make tool outputs searchable. Off, they are still stored and read back, only not searched | `true` |
 | `document_id` | The document it is saved into; fixed once the session exists | `session:<session_id>` |
 | `metadata` | Labels, copied onto the saved document. `harness` names the client (e.g. `claude-code`) and the Control Plane shows its logo | — |
 | `tags`, `context`, `strategy`, `observation_scopes` | Passed to the save's retain, as on [retain](./retain.md) | the bank's |
 
-## Getting notes back
+## Getting thoughts back
 
 ### Python
 
 ```python
-# Notes come back with every append. `ack` is the seq of the last note you delivered:
-# the response carries the notes after it, so a note is handed over until you confirm it.
+# Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+# the response carries the thoughts after it, so a thought is handed over until you confirm it.
 delivered = 0
 r = await client.sessions.append_session_events(
     "my-bank", session_id, SessionAppendRequest(ack=delivered)
 )
-for note in r.notes:
-    source = note.source.document_id if note.source else "memory"
-    print(f"#{note.seq} {note.text} (source: {source})")
-    delivered = note.seq
+for thought in r.thoughts:
+    source = thought.source.document_id if thought.source else "memory"
+    print(f"#{thought.number} {thought.text} (source: {source})")
+    delivered = thought.seq
 ```
 
 ### Node.js
 
 ```javascript
-// Notes come back with every append. `ack` is the seq of the last note you delivered:
-// the response carries the notes after it, so a note is handed over until you confirm it.
+// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+// the response carries the thoughts after it, so a thought is handed over until you confirm it.
 let delivered = 0;
 const { data: polled } = await sdk.appendSessionEvents({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: { ack: delivered },
 });
-for (const note of polled.notes) {
-    console.log(`#${note.seq} ${note.text} (source: ${note.source?.document_id ?? 'memory'})`);
-    delivered = note.seq;
+for (const thought of polled.thoughts) {
+    console.log(`#${thought.number} ${thought.text} (source: ${thought.source?.document_id ?? 'memory'})`);
+    delivered = thought.seq;
 }
 ```
 
 ### CLI
 
 ```bash
-# With no message, an append just fetches the notes after --ack (the seq of the last note you delivered).
+# With no message, an append just fetches the thoughts after --ack (the seq of the last thought you delivered).
 hindsight session append my-bank "$SESSION_ID" --ack 0
 ```
 
 ### Go
 
 ```go
-// Notes come back with every append. `ack` is the seq of the last note you delivered:
-// the response carries the notes after it, so a note is handed over until you confirm it.
+// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+// the response carries the thoughts after it, so a thought is handed over until you confirm it.
 delivered := int32(0)
 poll := hindsight.NewSessionAppendRequest()
 poll.SetAck(delivered)
@@ -262,33 +262,33 @@ polled, _, err := client.SessionsAPI.AppendSessionEvents(ctx, "my-bank", session
 if err != nil {
 	log.Fatalf("poll: %v", err)
 }
-for _, note := range polled.Notes {
-	fmt.Printf("#%d %s\n", note.Seq, note.Text)
-	delivered = note.Seq
+for _, thought := range polled.Thoughts {
+	fmt.Printf("#%d %s\n", thought.Number, thought.Text)
+	delivered = thought.Seq
 }
 ```
 
-Every append answers with just two fields: `notes` (the notes after your `ack`) and `checking`. A
-note has its `seq` (its position among the session's notes: send it back as `ack` once delivered), its
-`number` (its number in the bank: what your agent is shown and names), its `text`, and its `source`:
-the document it comes from and the sentence of that memory's source text closest to the note
-(`quote`), so your agent can check it. What caused a note and the memories it used are on the
-session ([below](#reading-a-session)).
-`checking` is `true` while a check is queued or running: another note may still come, so a client at
-the end of a turn can poll a little longer.
+Every append answers with just two fields: `thoughts` (the thoughts after your `ack`) and `checking`.
+A thought has its `seq` (its position among the session's thoughts: send it back as `ack` once
+delivered), its `number` (its number in the bank: what your agent is shown and names), its `text`, and
+its `source`: the document it comes from and the sentence of that memory's source text closest to the
+thought (`quote`), so your agent can check it. What caused a thought and the memories it used are on
+the session ([below](#reading-a-session)).
+`checking` is `true` while a check is queued or running: another thought may still come, so a client
+at the end of a turn can poll a little longer.
 
-The rules for notes: Hindsight waits for the session to settle before checking (a plan and the command
-right after it are one check), never sends a note built only from memories an earlier note of the
-session used, nor one resting on a memory built only from the session's own saved turns (the agent
-already has those), and judges the same situation once.
+The rules for thoughts: Hindsight waits for the session to settle before checking (a plan and the
+command right after it are one moment), never sends a thought built only from memories an earlier
+thought of the session used, nor one resting on a memory built only from the session's own saved turns
+(the agent already has those), and judges the same moment once.
 
-Ask your agent to tell the user about every note, in its reply, with one line naming the note by its
-`number`: `**Thanks to Hindsight thought #12**, <what changed>` for a note it used, and
+Ask your agent to tell the user about every thought, in its reply, with one line naming it by its
+`number`: `**Thanks to Hindsight thought #12**, <what changed>` for a thought it used, and
 `🧠 Hindsight thought #12 — <what it said>; already had it: <how>` for one that was right but the
 agent already had, `...; no change: <why>` for one that does not apply, and `...; wrong: <why>` when
-the note is false or outdated. Hindsight reads these lines in the agent's messages as they
-stream in, records each note's verdict and reason, and counts each note of the session once: the
-session's `credit_count` (notes used) and `dismissed_count` (notes shown but not used).
+it is false or outdated. Hindsight reads these lines in the agent's messages as they stream in,
+records each thought's verdict and reason, and counts each thought once under its latest verdict, in
+the session's `verdicts` (`used`, `known`, `not_needed`, `wrong`).
 
 ## Saving into memory
 
@@ -358,80 +358,83 @@ the last saved one, so its memories are extracted from the new turns only.
 ### Python
 
 ```python
-# One session: its counts, what the agent is working on, and every note with what the agent
-# said it did with it (used, not needed, or wrong).
+# One session: its counts, what the agent is working on, and every thought with what the agent
+# said it did with it (used, already had it, not needed, or wrong).
 s = await client.sessions.get_session("my-bank", session_id)
-print(s.request, [f"{f.path} +{f.added} -{f.removed}" for f in s.files], s.checks)
-for note in s.notes:
-    print(f"#{note.number} [{note.trigger}] {note.text}", note.feedback.verdict if note.feedback else "-")
+print(s.request, [f"{f.path} +{f.added} -{f.removed}" for f in s.files], s.outcomes, s.verdicts)
+for thought in s.thoughts:
+    print(f"#{thought.number} [{thought.trigger}] {thought.text}", thought.feedback.verdict if thought.feedback else "-")
 ```
 
 ### Node.js
 
 ```javascript
-// One session: its counts, what the agent is working on, and every note with what the agent
-// said it did with it (used, not needed, or wrong).
+// One session: its counts, what the agent is working on, and every thought with what the agent
+// said it did with it (used, already had it, not needed, or wrong).
 const { data: s } = await sdk.getSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
 });
-console.log(s.request, s.files.map((f) => `${f.path} +${f.added} -${f.removed}`), s.checks);
-for (const note of s.notes) {
-    console.log(`#${note.number} [${note.trigger}] ${note.text}`, note.feedback?.verdict ?? '-');
+console.log(s.request, s.files.map((f) => `${f.path} +${f.added} -${f.removed}`), s.outcomes, s.verdicts);
+for (const thought of s.thoughts) {
+    console.log(`#${thought.number} [${thought.trigger}] ${thought.text}`, thought.feedback?.verdict ?? '-');
 }
 ```
 
 ### CLI
 
 ```bash
-# One session: its counts, the request and files the watcher reads, and every note with its verdict.
+# One session: its counts, the request and files the watcher reads, and every thought with its verdict.
 hindsight session get my-bank "$SESSION_ID"
 ```
 
 ### Go
 
 ```go
-// One session: its counts, what the agent is working on, and every note with what the agent
-// said it did with it (used, not needed, or wrong).
+// One session: its counts, what the agent is working on, and every thought with what the agent
+// said it did with it (used, already had it, not needed, or wrong).
 s, _, err := client.SessionsAPI.GetSession(ctx, "my-bank", sessionID).Execute()
 if err != nil {
 	log.Fatalf("get: %v", err)
 }
-fmt.Println(s.GetRequest(), s.GetFiles(), s.GetChecks())
-for _, note := range s.Notes {
+fmt.Println(s.GetRequest(), s.GetFiles(), s.GetOutcomes(), s.GetVerdicts())
+for _, thought := range s.Thoughts {
 	verdict := "-"
-	if fb, ok := note.GetFeedbackOk(); ok && fb != nil {
+	if fb, ok := thought.GetFeedbackOk(); ok && fb != nil {
 		verdict = fb.Verdict
 	}
-	fmt.Printf("#%d [%s] %s %s\n", note.Number, note.Trigger, note.Text, verdict)
+	fmt.Printf("#%d [%s] %s %s\n", thought.Number, thought.Trigger, thought.Text, verdict)
 }
 ```
 
-Besides its flags (`document`, `thoughts`, `drop_saved_turns`, `index_tool_output`) and the counts
-of the list (`message_count`, `check_count`, `note_count`, `credit_count`, `dismissed_count`,
-`turn_count`, `saved_turns`, `unsaved_turns`), a session has:
+Besides its `settings` (`document`, `thoughts`, `drop_saved_turns`, `index_tool_output`, and how its
+saves are retained) and the counts of the list (`message_count`, `checked_count`, `thought_count`,
+`verdicts`, `turn_count`, `saved_turns`, `unsaved_turns`), a session has:
 
 - `request`: the user's latest request, as the checks read it.
 - `files`: the files the work changed so far, from your latest `state`.
-- `checks`: how the checks ended, by outcome: `note`, `silent` (nothing worth saying), `repeat` (already
-  said, or built only from memories an earlier note used, or from this session's own turns), `error`,
-  `skipped: <why>` and `not checked: <why>`.
-- `notes`, oldest first: each note's `seq`, `number`, `text`, `trigger` (what it answered: `task` for a request,
-  `work` for a batch of the agent's work; older notes may say `plan`, `command`, `edit` or `failure`), the `turn_seq` of the turn that made the moment, the
-  `memory_ids` it used, its `source`, when it was written
-  (`created_at`) and first handed to your client (`handed_at`), and the agent's `feedback`: a `verdict`
-  (`used`, `known`, `not_needed`, `wrong`) and the agent's own `reason`. Each note also has its `moment` (the
-  request, or the newest step of the work it answered) and its `trace`: the `question` reflect was asked and the `context` sent
-  with it, the `steps` it took (`kind`, `ms`, `detail`), the `memories` it
-  read (`id`, `text`), its `answer`, the `quote_score`, and how long reflect took (`reflect_ms`).
-- `recent_checks`, oldest first: the latest 200 moments (kept `HINDSIGHT_API_SESSION_RETENTION_DAYS`, 7 by default, like the session's turns and notes), each with when it ran (`at`), the `turn_seq`
-  of the turn that made the moment (read the turns around it), its `trigger`,
-  its `moment`, its `outcome`, how long it took (`ms`), and the `note_number` it
-  wrote, if any.
+- `outcomes`: how its moments ended, by outcome: `thought` (sent), `silent` (nothing worth saying),
+  `repeat` (held back: already said, built only from memories an earlier thought used, or from this
+  session's own turns), `error`, `skipped: <why>` and `not checked: <why>`.
+- `thoughts`, oldest first: each thought's `seq`, `number`, `text`, `trigger` (what it answered:
+  `request` for a user's request, `work` for a batch of the agent's work), the `turn_seq` of the turn
+  that made the moment and the `from_seq` of its first turn, the `memory_ids` it used, its `source`,
+  when it was written (`created_at`) and first handed to your client (`handed_at`), and the agent's
+  `feedback`: a `verdict` (`used`, `known`, `not_needed`, `wrong`) and the agent's own `reason`. Each
+  thought also has its `moment` (the request, or what the agent said in the batch it answered) and its
+  `trace`: the `question` reflect was asked and the `context` sent with it, the `steps` it took (`kind`,
+  `ms`, `detail`), the `memories` it read (`id`, `text`), its `answer`, the `quote_score`, and how long
+  reflect took (`reflect_ms`).
+- `recent_moments`, oldest first: the latest 200 moments (kept `HINDSIGHT_API_SESSION_RETENTION_DAYS`,
+  7 by default, like the session's turns and thoughts), each with when it ended (`at`), its `trigger`,
+  its `moment` and how many `steps` it holds, the turns it spans (`from_seq` to `turn_seq`: read them
+  to see what was happening), its `outcome`, how long it took (`ms`), the `thought_number` it sent, if
+  any, and for a `repeat` why it was held back (`repeat_reason`), the `thought` it would have said and
+  the thought it repeated (`repeat_of`).
 - `turns_since_save` and `save_every_turns`: how many ended turns are waiting, and how many make a
   save (with `document` on).
 
-### Turns and why a note came
+### Turns and why a thought came
 
 `GET .../sessions/{session_id}/turns` returns the session's turns in `seq` order, from `from_seq`
 (default 1) to `to_seq`, at most `limit` (default 100, at most 1000); `more` says turns follow. Each
@@ -444,7 +447,7 @@ turn has its `seq`, your message `id`, when the server got it (`at`) and its `co
 | `assistant` | `tool_calls`: `[{id, type, function: {name, arguments}}]` |
 | `tool` | `tool_call_id`, `is_error`; `content` is the tool's output |
 
-A check and a note carry the `turn_seq` of the turn that made their moment: read the turns around
+A moment and a thought carry the `turn_seq` of the turn that made the moment: read the turns around
 it to see what was happening. Turns a save deleted (`drop_saved_turns`) are not there.
 
 ### Python
@@ -458,14 +461,14 @@ for item in page.items:
     calls = [c.function.name for c in turn.tool_calls or []] if turn.role == "assistant" else []
     print(turn.seq, turn.role, turn.content, calls)
 
-# Why each moment did or did not get a note: the latest checks (with the seq of the turn that
-# made the moment), and the steps behind each note.
+# Why each moment did or did not get a thought: the latest moments (with the seq of the turn that
+# made each), and the steps behind each thought.
 s = await client.sessions.get_session("my-bank", session_id)
-for check in s.recent_checks:
-    print(check.at, check.turn_seq, check.trigger, check.moment, check.outcome, check.gate)
-for note in s.notes:
-    print(f"#{note.number} at {note.moment!r} (turn {note.turn_seq}), gate {note.gate}")
-    for step in note.trace.steps if note.trace else []:
+for moment in s.recent_moments:
+    print(moment.at, moment.turn_seq, moment.trigger, moment.moment, moment.outcome)
+for thought in s.thoughts:
+    print(f"#{thought.number} at {thought.moment!r} (turn {thought.turn_seq})")
+    for step in thought.trace.steps if thought.trace else []:
         print(f"  {step.kind} ({step.ms}ms): {step.detail}")
 ```
 
@@ -484,17 +487,17 @@ for (const turn of page.items) {
     console.log(turn.seq, turn.role, turn.content, calls);
 }
 
-// Why each moment did or did not get a note: the latest checks, and the steps behind each note.
+// Why each moment did or did not get a thought: the latest moments, and the steps behind each thought.
 const { data: detail } = await sdk.getSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
 });
-for (const check of detail.recent_checks) {
-    console.log(check.at, check.trigger, check.moment, check.outcome, check.gate);
+for (const moment of detail.recent_moments) {
+    console.log(moment.at, moment.trigger, moment.moment, moment.outcome);
 }
-for (const note of detail.notes) {
-    console.log(`#${note.number} at ${note.moment}, gate ${note.gate}`);
-    for (const step of note.trace?.steps ?? []) {
+for (const thought of detail.thoughts) {
+    console.log(`#${thought.number} at ${thought.moment}`);
+    for (const step of thought.trace?.steps ?? []) {
         console.log(`  ${step.kind} (${step.ms}ms): ${step.detail}`);
     }
 }
@@ -506,7 +509,7 @@ for (const note of detail.notes) {
 # The turns in order: what was said, the tools called, and each tool's output.
 hindsight session turns my-bank "$SESSION_ID" --from-seq 1 --limit 100
 
-# The latest checks, and each note's moment and gate score; --trace adds the steps behind each note.
+# The latest moments, and each thought's moment; --trace adds the steps behind each thought.
 hindsight session get my-bank "$SESSION_ID" --trace
 ```
 
@@ -531,17 +534,17 @@ for _, item := range page.Items {
 	}
 }
 
-// Why each moment did or did not get a note: the latest checks, and the steps behind each note.
+// Why each moment did or did not get a thought: the latest moments, and the steps behind each thought.
 detail, _, err := client.SessionsAPI.GetSession(ctx, "my-bank", sessionID).Execute()
 if err != nil {
 	log.Fatalf("get: %v", err)
 }
-for _, check := range detail.RecentChecks {
-	fmt.Println(check.At, check.Trigger, check.Moment, check.Outcome, check.GetGate())
+for _, moment := range detail.RecentMoments {
+	fmt.Println(moment.At, moment.Trigger, moment.Moment, moment.Outcome)
 }
-for _, note := range detail.Notes {
-	fmt.Printf("#%d at %q, gate %.2f\n", note.Number, note.GetMoment(), note.GetGate())
-	if trace, ok := note.GetTraceOk(); ok && trace != nil {
+for _, thought := range detail.Thoughts {
+	fmt.Printf("#%d at %q\n", thought.Number, thought.GetMoment())
+	if trace, ok := thought.GetTraceOk(); ok && trace != nil {
 		for _, step := range trace.Steps {
 			fmt.Printf("  %s (%dms): %s\n", step.Kind, step.Ms, step.GetDetail())
 		}
@@ -617,7 +620,7 @@ on later saves the turns kept so far; `index_tool_output` applies to the turns t
 ```python
 # Change a session's flags later: here, stop the thoughts and keep saving the conversation.
 s = await client.sessions.update_session("my-bank", session_id, SessionUpdateRequest(thoughts=False))
-print(s.document, s.thoughts, s.drop_saved_turns, s.index_tool_output)
+print(s.settings.document, s.settings.thoughts, s.settings.drop_saved_turns, s.settings.index_tool_output)
 ```
 
 ### Node.js
@@ -629,7 +632,7 @@ const { data: updated } = await sdk.updateSession({
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: { thoughts: false },
 });
-console.log(updated.document, updated.thoughts, updated.drop_saved_turns, updated.index_tool_output);
+console.log(updated.settings.document, updated.settings.thoughts, updated.settings.drop_saved_turns, updated.settings.index_tool_output);
 ```
 
 ### CLI
@@ -650,7 +653,7 @@ updated, _, err := client.SessionsAPI.UpdateSession(ctx, "my-bank", sessionID).
 if err != nil {
 	log.Fatalf("update: %v", err)
 }
-fmt.Println(updated.Document, updated.Thoughts, updated.DropSavedTurns, updated.IndexToolOutput)
+fmt.Println(updated.Settings.GetDocument(), updated.Settings.GetThoughts(), updated.Settings.GetDropSavedTurns(), updated.Settings.GetIndexToolOutput())
 ```
 
 ## Listing and deleting
@@ -660,7 +663,7 @@ fmt.Println(updated.Document, updated.Thoughts, updated.DropSavedTurns, updated.
 ```python
 sessions = await client.sessions.list_sessions("my-bank", limit=20)
 for s in sessions.items:
-    print(s.session_id, s.last_event_at, s.note_count)
+    print(s.session_id, s.last_event_at, s.thought_count)
 ```
 
 ### Node.js
@@ -672,7 +675,7 @@ const { data: sessions } = await sdk.listSessions({
     query: { limit: 20 },
 });
 for (const s of sessions.items) {
-    console.log(s.session_id, s.last_event_at, s.note_count);
+    console.log(s.session_id, s.last_event_at, s.thought_count);
 }
 ```
 
@@ -690,7 +693,7 @@ if err != nil {
 	log.Fatalf("list: %v", err)
 }
 for _, s := range sessions.Items {
-	fmt.Println(s.SessionId, s.GetLastEventAt(), s.NoteCount)
+	fmt.Println(s.SessionId, s.GetLastEventAt(), s.ThoughtCount)
 }
 ```
 
@@ -729,7 +732,7 @@ if _, _, err := client.SessionsAPI.DeleteSession(ctx, "my-bank", sessionID).Exec
 Sessions go through the same extension hooks as other bank reads and writes
 (`append_session_events`, `update_session`, `delete_session`; `list_sessions`, `get_session` (also
 for turns), `search_sessions`). A caller confined to a tag scope is refused (`403`): the checks search the
-whole bank, so the notes could carry memories outside the caller's tags.
+whole bank, so the thoughts could carry memories outside the caller's tags.
 
 ## Configuration
 

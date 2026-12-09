@@ -76,19 +76,19 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
             messages=[SessionMessage.from_dict({"id": "1", "role": "user", "content": REQUEST})],
         ),
     )
-    assert r.notes == [], "the append never waits for the check"
+    assert r.thoughts == [], "the append never waits for the check"
 
-    s = await _session_once(client, decided_bank, session, lambda s: s.notes, "note")
-    assert [(n.seq, n.trigger, n.text, n.turn_seq) for n in s.notes] == [(1, "task", NOTE, 1)]
-    assert s.request == REQUEST and s.checks.get("note") == 1
-    assert s.notes[0].handed_at is None and s.notes[0].feedback is None
+    s = await _session_once(client, decided_bank, session, lambda s: s.thoughts, "note")
+    assert [(n.seq, n.trigger, n.text, n.turn_seq) for n in s.thoughts] == [(1, "request", NOTE, 1)]
+    assert s.request == REQUEST and s.outcomes.get("thought") == 1
+    assert s.thoughts[0].handed_at is None and s.thoughts[0].feedback is None
 
     # Handed back on the next append, until acknowledged.
     r = await client.sessions.append_session_events(decided_bank, session, SessionAppendRequest())
-    assert [n.text for n in r.notes] == [NOTE]
-    note = r.notes[0]
+    assert [n.text for n in r.thoughts] == [NOTE]
+    note = r.thoughts[0]
     r = await client.sessions.append_session_events(decided_bank, session, SessionAppendRequest(ack=note.seq))
-    assert r.notes == []
+    assert r.thoughts == []
 
     # The agent tells the user it used the note, naming it by number.
     reply = (
@@ -123,11 +123,11 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
         ("assistant", "Reading parse_quantity as binary."),
     ]
     s = await client.sessions.get_session(decided_bank, session)
-    assert s.note_count == 1 and s.acked_note == note.seq
+    assert s.thought_count == 1 and s.acked_thought == note.seq
     # The agent told the user it used the note: counted once, though the turn was sent again, and
     # its own words are kept as the note's verdict.
-    assert (s.credit_count, s.dismissed_count) == (1, 0)
-    [logged] = s.notes
+    assert s.verdicts == {"used": 1}
+    [logged] = s.thoughts
     assert logged.handed_at is not None
     assert logged.feedback.verdict == "used" and logged.feedback.reason == "I read K as binary."
     # The files the work changed, by name and size only.
@@ -151,7 +151,7 @@ async def test_a_watched_session_hears_the_decision_once_and_its_turn_is_saved(c
 
     # The watcher can be turned off later; the session goes on being saved.
     summary = await client.sessions.update_session(decided_bank, session, SessionUpdateRequest(thoughts=False))
-    assert (summary.thoughts, summary.document, summary.turn_count) == (False, True, 2)
+    assert (summary.settings.thoughts, summary.settings.document, summary.turn_count) == (False, True, 2)
 
 
 async def test_saved_turns_are_dropped_from_the_log_and_kept_in_the_document(client, decided_bank, settled):
@@ -172,7 +172,7 @@ async def test_saved_turns_are_dropped_from_the_log_and_kept_in_the_document(cli
     )
     s = await _session_once(client, decided_bank, session, lambda s: s.saved_turns == 2, "save")
     await settled(decided_bank)
-    assert (s.turn_count, s.saved_turns, s.unsaved_turns, s.drop_saved_turns) == (2, 2, 0, True)
+    assert (s.turn_count, s.saved_turns, s.unsaved_turns, s.settings.drop_saved_turns) == (2, 2, 0, True)
 
     turns = await client.sessions.list_session_turns(decided_bank, session)
     assert turns.items == [] and not turns.more
@@ -208,15 +208,21 @@ async def test_thoughts_without_a_document_check_the_bank_and_save_nothing(clien
             turn_end=True,
         ),
     )
-    assert r.notes == []
-    s = await _session_once(client, decided_bank, session, lambda s: s.notes, "note")
-    assert [(n.trigger, n.text, n.turn_seq) for n in s.notes] == [("task", NOTE, 1)]
+    assert r.thoughts == []
+    s = await _session_once(client, decided_bank, session, lambda s: s.thoughts, "note")
+    assert [(n.trigger, n.text, n.turn_seq) for n in s.thoughts] == [("request", NOTE, 1)]
     r = await client.sessions.append_session_events(decided_bank, session, SessionAppendRequest())
-    assert [n.text for n in r.notes] == [NOTE]
+    assert [n.text for n in r.thoughts] == [NOTE]
 
     await settled(decided_bank)
     s = await client.sessions.get_session(decided_bank, session)
-    assert (s.document, s.thoughts, s.turn_count, s.saved_turns, s.unsaved_turns) == (False, True, 1, 0, 1)
+    assert (s.settings.document, s.settings.thoughts, s.turn_count, s.saved_turns, s.unsaved_turns) == (
+        False,
+        True,
+        1,
+        0,
+        1,
+    )
     with pytest.raises(NotFoundException):
         await client.documents.get_document(decided_bank, f"session:{session}")
     turns = await client.sessions.list_session_turns(decided_bank, session)

@@ -20,29 +20,29 @@ import json
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
-from hindsight_client_api.models.note_feedback import NoteFeedback
-from hindsight_client_api.models.note_trace import NoteTrace
-from hindsight_client_api.models.session_note_source import SessionNoteSource
+from hindsight_client_api.models.session_thought_source import SessionThoughtSource
+from hindsight_client_api.models.thought_feedback import ThoughtFeedback
+from hindsight_client_api.models.thought_trace import ThoughtTrace
 from typing import Optional, Set
 from typing_extensions import Self
 
-class NoteLog(BaseModel):
+class ThoughtLog(BaseModel):
     """
-    A note as the session keeps it (the ``notes`` column).
+    A thought as the session keeps it (the ``thought`` column of its moment's row).
     """ # noqa: E501
-    seq: StrictInt = Field(description="Its position among the session's notes, from 1.")
+    seq: StrictInt = Field(description="Its position among the session's thoughts, from 1.")
     number: StrictInt = Field(description="Its number in the bank.")
     text: StrictStr
-    trigger: StrictStr = Field(description="What it answered: task (a request) or work (a batch of the agent's work).")
+    trigger: StrictStr = Field(description="What it answered: request (a user's request) or work (a batch of the agent's work).")
     moment: Optional[StrictStr] = Field(default='', description="The moment the check judged, in short (never code).")
     turn_seq: Optional[StrictInt] = None
     from_seq: Optional[StrictInt] = None
     memory_ids: List[StrictStr]
-    source: Optional[SessionNoteSource] = None
-    trace: Optional[NoteTrace] = None
+    source: Optional[SessionThoughtSource] = None
+    trace: Optional[ThoughtTrace] = None
     created_at: datetime
     handed_at: Optional[datetime] = None
-    feedback: Optional[NoteFeedback] = None
+    feedback: Optional[ThoughtFeedback] = None
     __properties: ClassVar[List[str]] = ["seq", "number", "text", "trigger", "moment", "turn_seq", "from_seq", "memory_ids", "source", "trace", "created_at", "handed_at", "feedback"]
 
     model_config = ConfigDict(
@@ -63,7 +63,7 @@ class NoteLog(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-        """Create an instance of NoteLog from a JSON string"""
+        """Create an instance of ThoughtLog from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -127,7 +127,7 @@ class NoteLog(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-        """Create an instance of NoteLog from a dict"""
+        """Create an instance of ThoughtLog from a dict"""
         if obj is None:
             return None
 
@@ -143,11 +143,11 @@ class NoteLog(BaseModel):
             "turn_seq": obj.get("turn_seq"),
             "from_seq": obj.get("from_seq"),
             "memory_ids": obj.get("memory_ids"),
-            "source": SessionNoteSource.from_dict(obj["source"]) if obj.get("source") is not None else None,
-            "trace": NoteTrace.from_dict(obj["trace"]) if obj.get("trace") is not None else None,
+            "source": SessionThoughtSource.from_dict(obj["source"]) if obj.get("source") is not None else None,
+            "trace": ThoughtTrace.from_dict(obj["trace"]) if obj.get("trace") is not None else None,
             "created_at": obj.get("created_at"),
             "handed_at": obj.get("handed_at"),
-            "feedback": NoteFeedback.from_dict(obj["feedback"]) if obj.get("feedback") is not None else None
+            "feedback": ThoughtFeedback.from_dict(obj["feedback"]) if obj.get("feedback") is not None else None
         })
         return _obj
 

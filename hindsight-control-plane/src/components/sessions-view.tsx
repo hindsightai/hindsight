@@ -84,6 +84,9 @@ let lastSearch: SearchState = NO_SEARCH;
  * The client streaming a session, read like a document's: the `harness` metadata the
  * coding-agents plugin stamps (and the session's own `source` as a fallback).
  */
+/** Thoughts the agent answered about, whatever it said. */
+const answered = (s: SessionSummary) => Object.values(s.verdicts).reduce((a, b) => a + (b ?? 0), 0);
+
 export function sessionHarness(session: Pick<SessionSummary, "metadata">) {
   return documentHarness(session.metadata, null);
 }
@@ -409,28 +412,28 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
                   <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                     {t("counts", {
                       messages: s.message_count,
-                      checks: s.check_count,
+                      checks: s.checked_count,
                     })}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {s.note_count > 0 ? (
+                    {s.thought_count > 0 ? (
                       <span
                         className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
-                        title={t("deliveredCount", { count: s.acked_note })}
+                        title={t("deliveredCount", { count: s.acked_thought })}
                       >
-                        {t("noteCount", { count: s.note_count })}
-                        {s.acked_note > 0 && <CheckCheck className="h-3 w-3" />}
+                        {t("noteCount", { count: s.thought_count })}
+                        {s.acked_thought > 0 && <CheckCheck className="h-3 w-3" />}
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground">
-                        {s.thoughts ? "—" : t("thoughtsOff")}
+                        {s.settings.thoughts ? "—" : t("thoughtsOff")}
                       </span>
                     )}
-                    {s.note_count > 0 && s.credit_count + s.dismissed_count > 0 && (
+                    {s.thought_count > 0 && answered(s) > 0 && (
                       <span className="ml-1.5 text-xs text-muted-foreground">
                         {t("noteMentions", {
-                          used: s.credit_count,
-                          skipped: s.dismissed_count,
+                          used: s.verdicts.used ?? 0,
+                          skipped: answered(s) - (s.verdicts.used ?? 0),
                         })}
                       </span>
                     )}

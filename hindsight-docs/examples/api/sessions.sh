@@ -32,10 +32,10 @@ hindsight session append my-bank "$SESSION_ID" --messages-file "$MESSAGES_FILE"
 # [/docs:sessions-append]
 
 
-# [docs:sessions-notes]
-# With no message, an append just fetches the notes after --ack (the seq of the last note you delivered).
+# [docs:sessions-thoughts]
+# With no message, an append just fetches the thoughts after --ack (the seq of the last thought you delivered).
 hindsight session append my-bank "$SESSION_ID" --ack 0
-# [/docs:sessions-notes]
+# [/docs:sessions-thoughts]
 
 
 # [docs:sessions-turn-end]
@@ -45,7 +45,7 @@ hindsight session append my-bank "$SESSION_ID" --id 4 --role assistant --text "F
 
 
 # [docs:sessions-get]
-# One session: its counts, the request and files the watcher reads, and every note with its verdict.
+# One session: its counts, the request and files the watcher reads, and every thought with its verdict.
 hindsight session get my-bank "$SESSION_ID"
 # [/docs:sessions-get]
 
@@ -53,7 +53,7 @@ hindsight session get my-bank "$SESSION_ID"
 # The turns in order: what was said, the tools called, and each tool's output.
 hindsight session turns my-bank "$SESSION_ID" --from-seq 1 --limit 100
 
-# The latest checks, and each note's moment and gate score; --trace adds the steps behind each note.
+# The latest moments, and each thought's moment; --trace adds the steps behind each thought.
 hindsight session get my-bank "$SESSION_ID" --trace
 # [/docs:sessions-turns]
 

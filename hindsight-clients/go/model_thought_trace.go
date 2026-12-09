@@ -16,33 +16,33 @@ import (
 	"fmt"
 )
 
-// checks if the NoteTrace type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &NoteTrace{}
+// checks if the ThoughtTrace type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &ThoughtTrace{}
 
-// NoteTrace How the server made a note, step by step. Kept for notes only: they are few.
-type NoteTrace struct {
+// ThoughtTrace How the server made a thought, step by step. Kept for thoughts only: they are few.
+type ThoughtTrace struct {
 	// The question reflect was asked.
 	Question string `json:"question"`
 	// What reflect was told about the work, as sent (cut at 4000 characters).
 	Context string `json:"context"`
 	// Reflect's searches and model calls, in order.
 	Steps []TraceStep `json:"steps"`
-	// The memories the note was written from.
+	// The memories the thought was written from.
 	Memories []TraceMemory `json:"memories"`
-	// What reflect wrote, before the note went out.
+	// What reflect wrote, before the thought went out.
 	Answer string `json:"answer"`
 	QuoteScore NullableFloat32 `json:"quote_score,omitempty"`
 	ReflectMs int32 `json:"reflect_ms"`
 }
 
-type _NoteTrace NoteTrace
+type _ThoughtTrace ThoughtTrace
 
-// NewNoteTrace instantiates a new NoteTrace object
+// NewThoughtTrace instantiates a new ThoughtTrace object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewNoteTrace(question string, context string, steps []TraceStep, memories []TraceMemory, answer string, reflectMs int32) *NoteTrace {
-	this := NoteTrace{}
+func NewThoughtTrace(question string, context string, steps []TraceStep, memories []TraceMemory, answer string, reflectMs int32) *ThoughtTrace {
+	this := ThoughtTrace{}
 	this.Question = question
 	this.Context = context
 	this.Steps = steps
@@ -52,16 +52,16 @@ func NewNoteTrace(question string, context string, steps []TraceStep, memories [
 	return &this
 }
 
-// NewNoteTraceWithDefaults instantiates a new NoteTrace object
+// NewThoughtTraceWithDefaults instantiates a new ThoughtTrace object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewNoteTraceWithDefaults() *NoteTrace {
-	this := NoteTrace{}
+func NewThoughtTraceWithDefaults() *ThoughtTrace {
+	this := ThoughtTrace{}
 	return &this
 }
 
 // GetQuestion returns the Question field value
-func (o *NoteTrace) GetQuestion() string {
+func (o *ThoughtTrace) GetQuestion() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -72,7 +72,7 @@ func (o *NoteTrace) GetQuestion() string {
 
 // GetQuestionOk returns a tuple with the Question field value
 // and a boolean to check if the value has been set.
-func (o *NoteTrace) GetQuestionOk() (*string, bool) {
+func (o *ThoughtTrace) GetQuestionOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -80,12 +80,12 @@ func (o *NoteTrace) GetQuestionOk() (*string, bool) {
 }
 
 // SetQuestion sets field value
-func (o *NoteTrace) SetQuestion(v string) {
+func (o *ThoughtTrace) SetQuestion(v string) {
 	o.Question = v
 }
 
 // GetContext returns the Context field value
-func (o *NoteTrace) GetContext() string {
+func (o *ThoughtTrace) GetContext() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -96,7 +96,7 @@ func (o *NoteTrace) GetContext() string {
 
 // GetContextOk returns a tuple with the Context field value
 // and a boolean to check if the value has been set.
-func (o *NoteTrace) GetContextOk() (*string, bool) {
+func (o *ThoughtTrace) GetContextOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -104,12 +104,12 @@ func (o *NoteTrace) GetContextOk() (*string, bool) {
 }
 
 // SetContext sets field value
-func (o *NoteTrace) SetContext(v string) {
+func (o *ThoughtTrace) SetContext(v string) {
 	o.Context = v
 }
 
 // GetSteps returns the Steps field value
-func (o *NoteTrace) GetSteps() []TraceStep {
+func (o *ThoughtTrace) GetSteps() []TraceStep {
 	if o == nil {
 		var ret []TraceStep
 		return ret
@@ -120,7 +120,7 @@ func (o *NoteTrace) GetSteps() []TraceStep {
 
 // GetStepsOk returns a tuple with the Steps field value
 // and a boolean to check if the value has been set.
-func (o *NoteTrace) GetStepsOk() ([]TraceStep, bool) {
+func (o *ThoughtTrace) GetStepsOk() ([]TraceStep, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -128,12 +128,12 @@ func (o *NoteTrace) GetStepsOk() ([]TraceStep, bool) {
 }
 
 // SetSteps sets field value
-func (o *NoteTrace) SetSteps(v []TraceStep) {
+func (o *ThoughtTrace) SetSteps(v []TraceStep) {
 	o.Steps = v
 }
 
 // GetMemories returns the Memories field value
-func (o *NoteTrace) GetMemories() []TraceMemory {
+func (o *ThoughtTrace) GetMemories() []TraceMemory {
 	if o == nil {
 		var ret []TraceMemory
 		return ret
@@ -144,7 +144,7 @@ func (o *NoteTrace) GetMemories() []TraceMemory {
 
 // GetMemoriesOk returns a tuple with the Memories field value
 // and a boolean to check if the value has been set.
-func (o *NoteTrace) GetMemoriesOk() ([]TraceMemory, bool) {
+func (o *ThoughtTrace) GetMemoriesOk() ([]TraceMemory, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -152,12 +152,12 @@ func (o *NoteTrace) GetMemoriesOk() ([]TraceMemory, bool) {
 }
 
 // SetMemories sets field value
-func (o *NoteTrace) SetMemories(v []TraceMemory) {
+func (o *ThoughtTrace) SetMemories(v []TraceMemory) {
 	o.Memories = v
 }
 
 // GetAnswer returns the Answer field value
-func (o *NoteTrace) GetAnswer() string {
+func (o *ThoughtTrace) GetAnswer() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -168,7 +168,7 @@ func (o *NoteTrace) GetAnswer() string {
 
 // GetAnswerOk returns a tuple with the Answer field value
 // and a boolean to check if the value has been set.
-func (o *NoteTrace) GetAnswerOk() (*string, bool) {
+func (o *ThoughtTrace) GetAnswerOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -176,12 +176,12 @@ func (o *NoteTrace) GetAnswerOk() (*string, bool) {
 }
 
 // SetAnswer sets field value
-func (o *NoteTrace) SetAnswer(v string) {
+func (o *ThoughtTrace) SetAnswer(v string) {
 	o.Answer = v
 }
 
 // GetQuoteScore returns the QuoteScore field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteTrace) GetQuoteScore() float32 {
+func (o *ThoughtTrace) GetQuoteScore() float32 {
 	if o == nil || IsNil(o.QuoteScore.Get()) {
 		var ret float32
 		return ret
@@ -192,7 +192,7 @@ func (o *NoteTrace) GetQuoteScore() float32 {
 // GetQuoteScoreOk returns a tuple with the QuoteScore field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteTrace) GetQuoteScoreOk() (*float32, bool) {
+func (o *ThoughtTrace) GetQuoteScoreOk() (*float32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -200,7 +200,7 @@ func (o *NoteTrace) GetQuoteScoreOk() (*float32, bool) {
 }
 
 // HasQuoteScore returns a boolean if a field has been set.
-func (o *NoteTrace) HasQuoteScore() bool {
+func (o *ThoughtTrace) HasQuoteScore() bool {
 	if o != nil && o.QuoteScore.IsSet() {
 		return true
 	}
@@ -209,21 +209,21 @@ func (o *NoteTrace) HasQuoteScore() bool {
 }
 
 // SetQuoteScore gets a reference to the given NullableFloat32 and assigns it to the QuoteScore field.
-func (o *NoteTrace) SetQuoteScore(v float32) {
+func (o *ThoughtTrace) SetQuoteScore(v float32) {
 	o.QuoteScore.Set(&v)
 }
 // SetQuoteScoreNil sets the value for QuoteScore to be an explicit nil
-func (o *NoteTrace) SetQuoteScoreNil() {
+func (o *ThoughtTrace) SetQuoteScoreNil() {
 	o.QuoteScore.Set(nil)
 }
 
 // UnsetQuoteScore ensures that no value is present for QuoteScore, not even an explicit nil
-func (o *NoteTrace) UnsetQuoteScore() {
+func (o *ThoughtTrace) UnsetQuoteScore() {
 	o.QuoteScore.Unset()
 }
 
 // GetReflectMs returns the ReflectMs field value
-func (o *NoteTrace) GetReflectMs() int32 {
+func (o *ThoughtTrace) GetReflectMs() int32 {
 	if o == nil {
 		var ret int32
 		return ret
@@ -234,7 +234,7 @@ func (o *NoteTrace) GetReflectMs() int32 {
 
 // GetReflectMsOk returns a tuple with the ReflectMs field value
 // and a boolean to check if the value has been set.
-func (o *NoteTrace) GetReflectMsOk() (*int32, bool) {
+func (o *ThoughtTrace) GetReflectMsOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -242,11 +242,11 @@ func (o *NoteTrace) GetReflectMsOk() (*int32, bool) {
 }
 
 // SetReflectMs sets field value
-func (o *NoteTrace) SetReflectMs(v int32) {
+func (o *ThoughtTrace) SetReflectMs(v int32) {
 	o.ReflectMs = v
 }
 
-func (o NoteTrace) MarshalJSON() ([]byte, error) {
+func (o ThoughtTrace) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -254,7 +254,7 @@ func (o NoteTrace) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o NoteTrace) ToMap() (map[string]interface{}, error) {
+func (o ThoughtTrace) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["question"] = o.Question
 	toSerialize["context"] = o.Context
@@ -268,7 +268,7 @@ func (o NoteTrace) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-func (o *NoteTrace) UnmarshalJSON(data []byte) (err error) {
+func (o *ThoughtTrace) UnmarshalJSON(data []byte) (err error) {
 	// This validates that all required properties are included in the JSON object
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
@@ -295,52 +295,52 @@ func (o *NoteTrace) UnmarshalJSON(data []byte) (err error) {
 		}
 	}
 
-	varNoteTrace := _NoteTrace{}
+	varThoughtTrace := _ThoughtTrace{}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	err = decoder.Decode(&varNoteTrace)
+	err = decoder.Decode(&varThoughtTrace)
 
 	if err != nil {
 		return err
 	}
 
-	*o = NoteTrace(varNoteTrace)
+	*o = ThoughtTrace(varThoughtTrace)
 
 	return err
 }
 
-type NullableNoteTrace struct {
-	value *NoteTrace
+type NullableThoughtTrace struct {
+	value *ThoughtTrace
 	isSet bool
 }
 
-func (v NullableNoteTrace) Get() *NoteTrace {
+func (v NullableThoughtTrace) Get() *ThoughtTrace {
 	return v.value
 }
 
-func (v *NullableNoteTrace) Set(val *NoteTrace) {
+func (v *NullableThoughtTrace) Set(val *ThoughtTrace) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableNoteTrace) IsSet() bool {
+func (v NullableThoughtTrace) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableNoteTrace) Unset() {
+func (v *NullableThoughtTrace) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableNoteTrace(val *NoteTrace) *NullableNoteTrace {
-	return &NullableNoteTrace{value: val, isSet: true}
+func NewNullableThoughtTrace(val *ThoughtTrace) *NullableThoughtTrace {
+	return &NullableThoughtTrace{value: val, isSet: true}
 }
 
-func (v NullableNoteTrace) MarshalJSON() ([]byte, error) {
+func (v NullableThoughtTrace) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableNoteTrace) UnmarshalJSON(src []byte) error {
+func (v *NullableThoughtTrace) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

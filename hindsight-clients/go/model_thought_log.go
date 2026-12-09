@@ -17,38 +17,38 @@ import (
 	"fmt"
 )
 
-// checks if the NoteLog type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &NoteLog{}
+// checks if the ThoughtLog type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &ThoughtLog{}
 
-// NoteLog A note as the session keeps it (the ``notes`` column).
-type NoteLog struct {
-	// Its position among the session's notes, from 1.
+// ThoughtLog A thought as the session keeps it (the ``thought`` column of its moment's row).
+type ThoughtLog struct {
+	// Its position among the session's thoughts, from 1.
 	Seq int32 `json:"seq"`
 	// Its number in the bank.
 	Number int32 `json:"number"`
 	Text string `json:"text"`
-	// What it answered: task (a request) or work (a batch of the agent's work).
+	// What it answered: request (a user's request) or work (a batch of the agent's work).
 	Trigger string `json:"trigger"`
 	// The moment the check judged, in short (never code).
 	Moment *string `json:"moment,omitempty"`
 	TurnSeq NullableInt32 `json:"turn_seq,omitempty"`
 	FromSeq NullableInt32 `json:"from_seq,omitempty"`
 	MemoryIds []string `json:"memory_ids"`
-	Source NullableSessionNoteSource `json:"source,omitempty"`
-	Trace NullableNoteTrace `json:"trace,omitempty"`
+	Source NullableSessionThoughtSource `json:"source,omitempty"`
+	Trace NullableThoughtTrace `json:"trace,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	HandedAt NullableTime `json:"handed_at,omitempty"`
-	Feedback NullableNoteFeedback `json:"feedback,omitempty"`
+	Feedback NullableThoughtFeedback `json:"feedback,omitempty"`
 }
 
-type _NoteLog NoteLog
+type _ThoughtLog ThoughtLog
 
-// NewNoteLog instantiates a new NoteLog object
+// NewThoughtLog instantiates a new ThoughtLog object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewNoteLog(seq int32, number int32, text string, trigger string, memoryIds []string, createdAt time.Time) *NoteLog {
-	this := NoteLog{}
+func NewThoughtLog(seq int32, number int32, text string, trigger string, memoryIds []string, createdAt time.Time) *ThoughtLog {
+	this := ThoughtLog{}
 	this.Seq = seq
 	this.Number = number
 	this.Text = text
@@ -60,18 +60,18 @@ func NewNoteLog(seq int32, number int32, text string, trigger string, memoryIds 
 	return &this
 }
 
-// NewNoteLogWithDefaults instantiates a new NoteLog object
+// NewThoughtLogWithDefaults instantiates a new ThoughtLog object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewNoteLogWithDefaults() *NoteLog {
-	this := NoteLog{}
+func NewThoughtLogWithDefaults() *ThoughtLog {
+	this := ThoughtLog{}
 	var moment string = ""
 	this.Moment = &moment
 	return &this
 }
 
 // GetSeq returns the Seq field value
-func (o *NoteLog) GetSeq() int32 {
+func (o *ThoughtLog) GetSeq() int32 {
 	if o == nil {
 		var ret int32
 		return ret
@@ -82,7 +82,7 @@ func (o *NoteLog) GetSeq() int32 {
 
 // GetSeqOk returns a tuple with the Seq field value
 // and a boolean to check if the value has been set.
-func (o *NoteLog) GetSeqOk() (*int32, bool) {
+func (o *ThoughtLog) GetSeqOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -90,12 +90,12 @@ func (o *NoteLog) GetSeqOk() (*int32, bool) {
 }
 
 // SetSeq sets field value
-func (o *NoteLog) SetSeq(v int32) {
+func (o *ThoughtLog) SetSeq(v int32) {
 	o.Seq = v
 }
 
 // GetNumber returns the Number field value
-func (o *NoteLog) GetNumber() int32 {
+func (o *ThoughtLog) GetNumber() int32 {
 	if o == nil {
 		var ret int32
 		return ret
@@ -106,7 +106,7 @@ func (o *NoteLog) GetNumber() int32 {
 
 // GetNumberOk returns a tuple with the Number field value
 // and a boolean to check if the value has been set.
-func (o *NoteLog) GetNumberOk() (*int32, bool) {
+func (o *ThoughtLog) GetNumberOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -114,12 +114,12 @@ func (o *NoteLog) GetNumberOk() (*int32, bool) {
 }
 
 // SetNumber sets field value
-func (o *NoteLog) SetNumber(v int32) {
+func (o *ThoughtLog) SetNumber(v int32) {
 	o.Number = v
 }
 
 // GetText returns the Text field value
-func (o *NoteLog) GetText() string {
+func (o *ThoughtLog) GetText() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -130,7 +130,7 @@ func (o *NoteLog) GetText() string {
 
 // GetTextOk returns a tuple with the Text field value
 // and a boolean to check if the value has been set.
-func (o *NoteLog) GetTextOk() (*string, bool) {
+func (o *ThoughtLog) GetTextOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -138,12 +138,12 @@ func (o *NoteLog) GetTextOk() (*string, bool) {
 }
 
 // SetText sets field value
-func (o *NoteLog) SetText(v string) {
+func (o *ThoughtLog) SetText(v string) {
 	o.Text = v
 }
 
 // GetTrigger returns the Trigger field value
-func (o *NoteLog) GetTrigger() string {
+func (o *ThoughtLog) GetTrigger() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -154,7 +154,7 @@ func (o *NoteLog) GetTrigger() string {
 
 // GetTriggerOk returns a tuple with the Trigger field value
 // and a boolean to check if the value has been set.
-func (o *NoteLog) GetTriggerOk() (*string, bool) {
+func (o *ThoughtLog) GetTriggerOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -162,12 +162,12 @@ func (o *NoteLog) GetTriggerOk() (*string, bool) {
 }
 
 // SetTrigger sets field value
-func (o *NoteLog) SetTrigger(v string) {
+func (o *ThoughtLog) SetTrigger(v string) {
 	o.Trigger = v
 }
 
 // GetMoment returns the Moment field value if set, zero value otherwise.
-func (o *NoteLog) GetMoment() string {
+func (o *ThoughtLog) GetMoment() string {
 	if o == nil || IsNil(o.Moment) {
 		var ret string
 		return ret
@@ -177,7 +177,7 @@ func (o *NoteLog) GetMoment() string {
 
 // GetMomentOk returns a tuple with the Moment field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *NoteLog) GetMomentOk() (*string, bool) {
+func (o *ThoughtLog) GetMomentOk() (*string, bool) {
 	if o == nil || IsNil(o.Moment) {
 		return nil, false
 	}
@@ -185,7 +185,7 @@ func (o *NoteLog) GetMomentOk() (*string, bool) {
 }
 
 // HasMoment returns a boolean if a field has been set.
-func (o *NoteLog) HasMoment() bool {
+func (o *ThoughtLog) HasMoment() bool {
 	if o != nil && !IsNil(o.Moment) {
 		return true
 	}
@@ -194,12 +194,12 @@ func (o *NoteLog) HasMoment() bool {
 }
 
 // SetMoment gets a reference to the given string and assigns it to the Moment field.
-func (o *NoteLog) SetMoment(v string) {
+func (o *ThoughtLog) SetMoment(v string) {
 	o.Moment = &v
 }
 
 // GetTurnSeq returns the TurnSeq field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteLog) GetTurnSeq() int32 {
+func (o *ThoughtLog) GetTurnSeq() int32 {
 	if o == nil || IsNil(o.TurnSeq.Get()) {
 		var ret int32
 		return ret
@@ -210,7 +210,7 @@ func (o *NoteLog) GetTurnSeq() int32 {
 // GetTurnSeqOk returns a tuple with the TurnSeq field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteLog) GetTurnSeqOk() (*int32, bool) {
+func (o *ThoughtLog) GetTurnSeqOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -218,7 +218,7 @@ func (o *NoteLog) GetTurnSeqOk() (*int32, bool) {
 }
 
 // HasTurnSeq returns a boolean if a field has been set.
-func (o *NoteLog) HasTurnSeq() bool {
+func (o *ThoughtLog) HasTurnSeq() bool {
 	if o != nil && o.TurnSeq.IsSet() {
 		return true
 	}
@@ -227,21 +227,21 @@ func (o *NoteLog) HasTurnSeq() bool {
 }
 
 // SetTurnSeq gets a reference to the given NullableInt32 and assigns it to the TurnSeq field.
-func (o *NoteLog) SetTurnSeq(v int32) {
+func (o *ThoughtLog) SetTurnSeq(v int32) {
 	o.TurnSeq.Set(&v)
 }
 // SetTurnSeqNil sets the value for TurnSeq to be an explicit nil
-func (o *NoteLog) SetTurnSeqNil() {
+func (o *ThoughtLog) SetTurnSeqNil() {
 	o.TurnSeq.Set(nil)
 }
 
 // UnsetTurnSeq ensures that no value is present for TurnSeq, not even an explicit nil
-func (o *NoteLog) UnsetTurnSeq() {
+func (o *ThoughtLog) UnsetTurnSeq() {
 	o.TurnSeq.Unset()
 }
 
 // GetFromSeq returns the FromSeq field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteLog) GetFromSeq() int32 {
+func (o *ThoughtLog) GetFromSeq() int32 {
 	if o == nil || IsNil(o.FromSeq.Get()) {
 		var ret int32
 		return ret
@@ -252,7 +252,7 @@ func (o *NoteLog) GetFromSeq() int32 {
 // GetFromSeqOk returns a tuple with the FromSeq field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteLog) GetFromSeqOk() (*int32, bool) {
+func (o *ThoughtLog) GetFromSeqOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -260,7 +260,7 @@ func (o *NoteLog) GetFromSeqOk() (*int32, bool) {
 }
 
 // HasFromSeq returns a boolean if a field has been set.
-func (o *NoteLog) HasFromSeq() bool {
+func (o *ThoughtLog) HasFromSeq() bool {
 	if o != nil && o.FromSeq.IsSet() {
 		return true
 	}
@@ -269,21 +269,21 @@ func (o *NoteLog) HasFromSeq() bool {
 }
 
 // SetFromSeq gets a reference to the given NullableInt32 and assigns it to the FromSeq field.
-func (o *NoteLog) SetFromSeq(v int32) {
+func (o *ThoughtLog) SetFromSeq(v int32) {
 	o.FromSeq.Set(&v)
 }
 // SetFromSeqNil sets the value for FromSeq to be an explicit nil
-func (o *NoteLog) SetFromSeqNil() {
+func (o *ThoughtLog) SetFromSeqNil() {
 	o.FromSeq.Set(nil)
 }
 
 // UnsetFromSeq ensures that no value is present for FromSeq, not even an explicit nil
-func (o *NoteLog) UnsetFromSeq() {
+func (o *ThoughtLog) UnsetFromSeq() {
 	o.FromSeq.Unset()
 }
 
 // GetMemoryIds returns the MemoryIds field value
-func (o *NoteLog) GetMemoryIds() []string {
+func (o *ThoughtLog) GetMemoryIds() []string {
 	if o == nil {
 		var ret []string
 		return ret
@@ -294,7 +294,7 @@ func (o *NoteLog) GetMemoryIds() []string {
 
 // GetMemoryIdsOk returns a tuple with the MemoryIds field value
 // and a boolean to check if the value has been set.
-func (o *NoteLog) GetMemoryIdsOk() ([]string, bool) {
+func (o *ThoughtLog) GetMemoryIdsOk() ([]string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -302,14 +302,14 @@ func (o *NoteLog) GetMemoryIdsOk() ([]string, bool) {
 }
 
 // SetMemoryIds sets field value
-func (o *NoteLog) SetMemoryIds(v []string) {
+func (o *ThoughtLog) SetMemoryIds(v []string) {
 	o.MemoryIds = v
 }
 
 // GetSource returns the Source field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteLog) GetSource() SessionNoteSource {
+func (o *ThoughtLog) GetSource() SessionThoughtSource {
 	if o == nil || IsNil(o.Source.Get()) {
-		var ret SessionNoteSource
+		var ret SessionThoughtSource
 		return ret
 	}
 	return *o.Source.Get()
@@ -318,7 +318,7 @@ func (o *NoteLog) GetSource() SessionNoteSource {
 // GetSourceOk returns a tuple with the Source field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteLog) GetSourceOk() (*SessionNoteSource, bool) {
+func (o *ThoughtLog) GetSourceOk() (*SessionThoughtSource, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -326,7 +326,7 @@ func (o *NoteLog) GetSourceOk() (*SessionNoteSource, bool) {
 }
 
 // HasSource returns a boolean if a field has been set.
-func (o *NoteLog) HasSource() bool {
+func (o *ThoughtLog) HasSource() bool {
 	if o != nil && o.Source.IsSet() {
 		return true
 	}
@@ -334,24 +334,24 @@ func (o *NoteLog) HasSource() bool {
 	return false
 }
 
-// SetSource gets a reference to the given NullableSessionNoteSource and assigns it to the Source field.
-func (o *NoteLog) SetSource(v SessionNoteSource) {
+// SetSource gets a reference to the given NullableSessionThoughtSource and assigns it to the Source field.
+func (o *ThoughtLog) SetSource(v SessionThoughtSource) {
 	o.Source.Set(&v)
 }
 // SetSourceNil sets the value for Source to be an explicit nil
-func (o *NoteLog) SetSourceNil() {
+func (o *ThoughtLog) SetSourceNil() {
 	o.Source.Set(nil)
 }
 
 // UnsetSource ensures that no value is present for Source, not even an explicit nil
-func (o *NoteLog) UnsetSource() {
+func (o *ThoughtLog) UnsetSource() {
 	o.Source.Unset()
 }
 
 // GetTrace returns the Trace field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteLog) GetTrace() NoteTrace {
+func (o *ThoughtLog) GetTrace() ThoughtTrace {
 	if o == nil || IsNil(o.Trace.Get()) {
-		var ret NoteTrace
+		var ret ThoughtTrace
 		return ret
 	}
 	return *o.Trace.Get()
@@ -360,7 +360,7 @@ func (o *NoteLog) GetTrace() NoteTrace {
 // GetTraceOk returns a tuple with the Trace field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteLog) GetTraceOk() (*NoteTrace, bool) {
+func (o *ThoughtLog) GetTraceOk() (*ThoughtTrace, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -368,7 +368,7 @@ func (o *NoteLog) GetTraceOk() (*NoteTrace, bool) {
 }
 
 // HasTrace returns a boolean if a field has been set.
-func (o *NoteLog) HasTrace() bool {
+func (o *ThoughtLog) HasTrace() bool {
 	if o != nil && o.Trace.IsSet() {
 		return true
 	}
@@ -376,22 +376,22 @@ func (o *NoteLog) HasTrace() bool {
 	return false
 }
 
-// SetTrace gets a reference to the given NullableNoteTrace and assigns it to the Trace field.
-func (o *NoteLog) SetTrace(v NoteTrace) {
+// SetTrace gets a reference to the given NullableThoughtTrace and assigns it to the Trace field.
+func (o *ThoughtLog) SetTrace(v ThoughtTrace) {
 	o.Trace.Set(&v)
 }
 // SetTraceNil sets the value for Trace to be an explicit nil
-func (o *NoteLog) SetTraceNil() {
+func (o *ThoughtLog) SetTraceNil() {
 	o.Trace.Set(nil)
 }
 
 // UnsetTrace ensures that no value is present for Trace, not even an explicit nil
-func (o *NoteLog) UnsetTrace() {
+func (o *ThoughtLog) UnsetTrace() {
 	o.Trace.Unset()
 }
 
 // GetCreatedAt returns the CreatedAt field value
-func (o *NoteLog) GetCreatedAt() time.Time {
+func (o *ThoughtLog) GetCreatedAt() time.Time {
 	if o == nil {
 		var ret time.Time
 		return ret
@@ -402,7 +402,7 @@ func (o *NoteLog) GetCreatedAt() time.Time {
 
 // GetCreatedAtOk returns a tuple with the CreatedAt field value
 // and a boolean to check if the value has been set.
-func (o *NoteLog) GetCreatedAtOk() (*time.Time, bool) {
+func (o *ThoughtLog) GetCreatedAtOk() (*time.Time, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -410,12 +410,12 @@ func (o *NoteLog) GetCreatedAtOk() (*time.Time, bool) {
 }
 
 // SetCreatedAt sets field value
-func (o *NoteLog) SetCreatedAt(v time.Time) {
+func (o *ThoughtLog) SetCreatedAt(v time.Time) {
 	o.CreatedAt = v
 }
 
 // GetHandedAt returns the HandedAt field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteLog) GetHandedAt() time.Time {
+func (o *ThoughtLog) GetHandedAt() time.Time {
 	if o == nil || IsNil(o.HandedAt.Get()) {
 		var ret time.Time
 		return ret
@@ -426,7 +426,7 @@ func (o *NoteLog) GetHandedAt() time.Time {
 // GetHandedAtOk returns a tuple with the HandedAt field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteLog) GetHandedAtOk() (*time.Time, bool) {
+func (o *ThoughtLog) GetHandedAtOk() (*time.Time, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -434,7 +434,7 @@ func (o *NoteLog) GetHandedAtOk() (*time.Time, bool) {
 }
 
 // HasHandedAt returns a boolean if a field has been set.
-func (o *NoteLog) HasHandedAt() bool {
+func (o *ThoughtLog) HasHandedAt() bool {
 	if o != nil && o.HandedAt.IsSet() {
 		return true
 	}
@@ -443,23 +443,23 @@ func (o *NoteLog) HasHandedAt() bool {
 }
 
 // SetHandedAt gets a reference to the given NullableTime and assigns it to the HandedAt field.
-func (o *NoteLog) SetHandedAt(v time.Time) {
+func (o *ThoughtLog) SetHandedAt(v time.Time) {
 	o.HandedAt.Set(&v)
 }
 // SetHandedAtNil sets the value for HandedAt to be an explicit nil
-func (o *NoteLog) SetHandedAtNil() {
+func (o *ThoughtLog) SetHandedAtNil() {
 	o.HandedAt.Set(nil)
 }
 
 // UnsetHandedAt ensures that no value is present for HandedAt, not even an explicit nil
-func (o *NoteLog) UnsetHandedAt() {
+func (o *ThoughtLog) UnsetHandedAt() {
 	o.HandedAt.Unset()
 }
 
 // GetFeedback returns the Feedback field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteLog) GetFeedback() NoteFeedback {
+func (o *ThoughtLog) GetFeedback() ThoughtFeedback {
 	if o == nil || IsNil(o.Feedback.Get()) {
-		var ret NoteFeedback
+		var ret ThoughtFeedback
 		return ret
 	}
 	return *o.Feedback.Get()
@@ -468,7 +468,7 @@ func (o *NoteLog) GetFeedback() NoteFeedback {
 // GetFeedbackOk returns a tuple with the Feedback field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteLog) GetFeedbackOk() (*NoteFeedback, bool) {
+func (o *ThoughtLog) GetFeedbackOk() (*ThoughtFeedback, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -476,7 +476,7 @@ func (o *NoteLog) GetFeedbackOk() (*NoteFeedback, bool) {
 }
 
 // HasFeedback returns a boolean if a field has been set.
-func (o *NoteLog) HasFeedback() bool {
+func (o *ThoughtLog) HasFeedback() bool {
 	if o != nil && o.Feedback.IsSet() {
 		return true
 	}
@@ -484,21 +484,21 @@ func (o *NoteLog) HasFeedback() bool {
 	return false
 }
 
-// SetFeedback gets a reference to the given NullableNoteFeedback and assigns it to the Feedback field.
-func (o *NoteLog) SetFeedback(v NoteFeedback) {
+// SetFeedback gets a reference to the given NullableThoughtFeedback and assigns it to the Feedback field.
+func (o *ThoughtLog) SetFeedback(v ThoughtFeedback) {
 	o.Feedback.Set(&v)
 }
 // SetFeedbackNil sets the value for Feedback to be an explicit nil
-func (o *NoteLog) SetFeedbackNil() {
+func (o *ThoughtLog) SetFeedbackNil() {
 	o.Feedback.Set(nil)
 }
 
 // UnsetFeedback ensures that no value is present for Feedback, not even an explicit nil
-func (o *NoteLog) UnsetFeedback() {
+func (o *ThoughtLog) UnsetFeedback() {
 	o.Feedback.Unset()
 }
 
-func (o NoteLog) MarshalJSON() ([]byte, error) {
+func (o ThoughtLog) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -506,7 +506,7 @@ func (o NoteLog) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o NoteLog) ToMap() (map[string]interface{}, error) {
+func (o ThoughtLog) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["seq"] = o.Seq
 	toSerialize["number"] = o.Number
@@ -538,7 +538,7 @@ func (o NoteLog) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-func (o *NoteLog) UnmarshalJSON(data []byte) (err error) {
+func (o *ThoughtLog) UnmarshalJSON(data []byte) (err error) {
 	// This validates that all required properties are included in the JSON object
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
@@ -565,52 +565,52 @@ func (o *NoteLog) UnmarshalJSON(data []byte) (err error) {
 		}
 	}
 
-	varNoteLog := _NoteLog{}
+	varThoughtLog := _ThoughtLog{}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	err = decoder.Decode(&varNoteLog)
+	err = decoder.Decode(&varThoughtLog)
 
 	if err != nil {
 		return err
 	}
 
-	*o = NoteLog(varNoteLog)
+	*o = ThoughtLog(varThoughtLog)
 
 	return err
 }
 
-type NullableNoteLog struct {
-	value *NoteLog
+type NullableThoughtLog struct {
+	value *ThoughtLog
 	isSet bool
 }
 
-func (v NullableNoteLog) Get() *NoteLog {
+func (v NullableThoughtLog) Get() *ThoughtLog {
 	return v.value
 }
 
-func (v *NullableNoteLog) Set(val *NoteLog) {
+func (v *NullableThoughtLog) Set(val *ThoughtLog) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableNoteLog) IsSet() bool {
+func (v NullableThoughtLog) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableNoteLog) Unset() {
+func (v *NullableThoughtLog) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableNoteLog(val *NoteLog) *NullableNoteLog {
-	return &NullableNoteLog{value: val, isSet: true}
+func NewNullableThoughtLog(val *ThoughtLog) *NullableThoughtLog {
+	return &NullableThoughtLog{value: val, isSet: true}
 }
 
-func (v NullableNoteLog) MarshalJSON() ([]byte, error) {
+func (v NullableThoughtLog) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableNoteLog) UnmarshalJSON(src []byte) error {
+func (v *NullableThoughtLog) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

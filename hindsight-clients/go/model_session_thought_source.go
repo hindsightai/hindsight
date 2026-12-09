@@ -17,43 +17,43 @@ import (
 	"fmt"
 )
 
-// checks if the SessionNoteSource type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &SessionNoteSource{}
+// checks if the SessionThoughtSource type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &SessionThoughtSource{}
 
-// SessionNoteSource Where a note comes from, so the agent can check it before acting on it.
-type SessionNoteSource struct {
+// SessionThoughtSource Where a thought comes from, so the agent can check it before acting on it.
+type SessionThoughtSource struct {
 	DocumentId string `json:"document_id"`
-	// The source's own sentence closest to the note, verbatim.
+	// The source's own sentence closest to the thought, verbatim.
 	Quote *string `json:"quote,omitempty"`
 	MentionedAt NullableTime `json:"mentioned_at,omitempty"`
 }
 
-type _SessionNoteSource SessionNoteSource
+type _SessionThoughtSource SessionThoughtSource
 
-// NewSessionNoteSource instantiates a new SessionNoteSource object
+// NewSessionThoughtSource instantiates a new SessionThoughtSource object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSessionNoteSource(documentId string) *SessionNoteSource {
-	this := SessionNoteSource{}
+func NewSessionThoughtSource(documentId string) *SessionThoughtSource {
+	this := SessionThoughtSource{}
 	this.DocumentId = documentId
 	var quote string = ""
 	this.Quote = &quote
 	return &this
 }
 
-// NewSessionNoteSourceWithDefaults instantiates a new SessionNoteSource object
+// NewSessionThoughtSourceWithDefaults instantiates a new SessionThoughtSource object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewSessionNoteSourceWithDefaults() *SessionNoteSource {
-	this := SessionNoteSource{}
+func NewSessionThoughtSourceWithDefaults() *SessionThoughtSource {
+	this := SessionThoughtSource{}
 	var quote string = ""
 	this.Quote = &quote
 	return &this
 }
 
 // GetDocumentId returns the DocumentId field value
-func (o *SessionNoteSource) GetDocumentId() string {
+func (o *SessionThoughtSource) GetDocumentId() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -64,7 +64,7 @@ func (o *SessionNoteSource) GetDocumentId() string {
 
 // GetDocumentIdOk returns a tuple with the DocumentId field value
 // and a boolean to check if the value has been set.
-func (o *SessionNoteSource) GetDocumentIdOk() (*string, bool) {
+func (o *SessionThoughtSource) GetDocumentIdOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -72,12 +72,12 @@ func (o *SessionNoteSource) GetDocumentIdOk() (*string, bool) {
 }
 
 // SetDocumentId sets field value
-func (o *SessionNoteSource) SetDocumentId(v string) {
+func (o *SessionThoughtSource) SetDocumentId(v string) {
 	o.DocumentId = v
 }
 
 // GetQuote returns the Quote field value if set, zero value otherwise.
-func (o *SessionNoteSource) GetQuote() string {
+func (o *SessionThoughtSource) GetQuote() string {
 	if o == nil || IsNil(o.Quote) {
 		var ret string
 		return ret
@@ -87,7 +87,7 @@ func (o *SessionNoteSource) GetQuote() string {
 
 // GetQuoteOk returns a tuple with the Quote field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *SessionNoteSource) GetQuoteOk() (*string, bool) {
+func (o *SessionThoughtSource) GetQuoteOk() (*string, bool) {
 	if o == nil || IsNil(o.Quote) {
 		return nil, false
 	}
@@ -95,7 +95,7 @@ func (o *SessionNoteSource) GetQuoteOk() (*string, bool) {
 }
 
 // HasQuote returns a boolean if a field has been set.
-func (o *SessionNoteSource) HasQuote() bool {
+func (o *SessionThoughtSource) HasQuote() bool {
 	if o != nil && !IsNil(o.Quote) {
 		return true
 	}
@@ -104,12 +104,12 @@ func (o *SessionNoteSource) HasQuote() bool {
 }
 
 // SetQuote gets a reference to the given string and assigns it to the Quote field.
-func (o *SessionNoteSource) SetQuote(v string) {
+func (o *SessionThoughtSource) SetQuote(v string) {
 	o.Quote = &v
 }
 
 // GetMentionedAt returns the MentionedAt field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *SessionNoteSource) GetMentionedAt() time.Time {
+func (o *SessionThoughtSource) GetMentionedAt() time.Time {
 	if o == nil || IsNil(o.MentionedAt.Get()) {
 		var ret time.Time
 		return ret
@@ -120,7 +120,7 @@ func (o *SessionNoteSource) GetMentionedAt() time.Time {
 // GetMentionedAtOk returns a tuple with the MentionedAt field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *SessionNoteSource) GetMentionedAtOk() (*time.Time, bool) {
+func (o *SessionThoughtSource) GetMentionedAtOk() (*time.Time, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -128,7 +128,7 @@ func (o *SessionNoteSource) GetMentionedAtOk() (*time.Time, bool) {
 }
 
 // HasMentionedAt returns a boolean if a field has been set.
-func (o *SessionNoteSource) HasMentionedAt() bool {
+func (o *SessionThoughtSource) HasMentionedAt() bool {
 	if o != nil && o.MentionedAt.IsSet() {
 		return true
 	}
@@ -137,20 +137,20 @@ func (o *SessionNoteSource) HasMentionedAt() bool {
 }
 
 // SetMentionedAt gets a reference to the given NullableTime and assigns it to the MentionedAt field.
-func (o *SessionNoteSource) SetMentionedAt(v time.Time) {
+func (o *SessionThoughtSource) SetMentionedAt(v time.Time) {
 	o.MentionedAt.Set(&v)
 }
 // SetMentionedAtNil sets the value for MentionedAt to be an explicit nil
-func (o *SessionNoteSource) SetMentionedAtNil() {
+func (o *SessionThoughtSource) SetMentionedAtNil() {
 	o.MentionedAt.Set(nil)
 }
 
 // UnsetMentionedAt ensures that no value is present for MentionedAt, not even an explicit nil
-func (o *SessionNoteSource) UnsetMentionedAt() {
+func (o *SessionThoughtSource) UnsetMentionedAt() {
 	o.MentionedAt.Unset()
 }
 
-func (o SessionNoteSource) MarshalJSON() ([]byte, error) {
+func (o SessionThoughtSource) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -158,7 +158,7 @@ func (o SessionNoteSource) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o SessionNoteSource) ToMap() (map[string]interface{}, error) {
+func (o SessionThoughtSource) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["document_id"] = o.DocumentId
 	if !IsNil(o.Quote) {
@@ -170,7 +170,7 @@ func (o SessionNoteSource) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-func (o *SessionNoteSource) UnmarshalJSON(data []byte) (err error) {
+func (o *SessionThoughtSource) UnmarshalJSON(data []byte) (err error) {
 	// This validates that all required properties are included in the JSON object
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
@@ -192,52 +192,52 @@ func (o *SessionNoteSource) UnmarshalJSON(data []byte) (err error) {
 		}
 	}
 
-	varSessionNoteSource := _SessionNoteSource{}
+	varSessionThoughtSource := _SessionThoughtSource{}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	err = decoder.Decode(&varSessionNoteSource)
+	err = decoder.Decode(&varSessionThoughtSource)
 
 	if err != nil {
 		return err
 	}
 
-	*o = SessionNoteSource(varSessionNoteSource)
+	*o = SessionThoughtSource(varSessionThoughtSource)
 
 	return err
 }
 
-type NullableSessionNoteSource struct {
-	value *SessionNoteSource
+type NullableSessionThoughtSource struct {
+	value *SessionThoughtSource
 	isSet bool
 }
 
-func (v NullableSessionNoteSource) Get() *SessionNoteSource {
+func (v NullableSessionThoughtSource) Get() *SessionThoughtSource {
 	return v.value
 }
 
-func (v *NullableSessionNoteSource) Set(val *SessionNoteSource) {
+func (v *NullableSessionThoughtSource) Set(val *SessionThoughtSource) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableSessionNoteSource) IsSet() bool {
+func (v NullableSessionThoughtSource) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableSessionNoteSource) Unset() {
+func (v *NullableSessionThoughtSource) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableSessionNoteSource(val *SessionNoteSource) *NullableSessionNoteSource {
-	return &NullableSessionNoteSource{value: val, isSet: true}
+func NewNullableSessionThoughtSource(val *SessionThoughtSource) *NullableSessionThoughtSource {
+	return &NullableSessionThoughtSource{value: val, isSet: true}
 }
 
-func (v NullableSessionNoteSource) MarshalJSON() ([]byte, error) {
+func (v NullableSessionThoughtSource) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableSessionNoteSource) UnmarshalJSON(src []byte) error {
+func (v *NullableSessionThoughtSource) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

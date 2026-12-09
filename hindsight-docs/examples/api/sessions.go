@@ -49,12 +49,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("append: %v", err)
 	}
-	fmt.Println(appended.Notes, appended.Checking)
+	fmt.Println(appended.Thoughts, appended.Checking)
 	// [/docs:sessions-append]
 
-	// [docs:sessions-notes]
-	// Notes come back with every append. `ack` is the seq of the last note you delivered:
-	// the response carries the notes after it, so a note is handed over until you confirm it.
+	// [docs:sessions-thoughts]
+	// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+	// the response carries the thoughts after it, so a thought is handed over until you confirm it.
 	delivered := int32(0)
 	poll := hindsight.NewSessionAppendRequest()
 	poll.SetAck(delivered)
@@ -63,11 +63,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("poll: %v", err)
 	}
-	for _, note := range polled.Notes {
-		fmt.Printf("#%d %s\n", note.Seq, note.Text)
-		delivered = note.Seq
+	for _, thought := range polled.Thoughts {
+		fmt.Printf("#%d %s\n", thought.Number, thought.Text)
+		delivered = thought.Seq
 	}
-	// [/docs:sessions-notes]
+	// [/docs:sessions-thoughts]
 
 	// [docs:sessions-turn-end]
 	// The end of a turn saves the conversation into the session's document
@@ -85,19 +85,19 @@ func main() {
 	// [/docs:sessions-turn-end]
 
 	// [docs:sessions-get]
-	// One session: its counts, what the agent is working on, and every note with what the agent
-	// said it did with it (used, not needed, or wrong).
+	// One session: its counts, what the agent is working on, and every thought with what the agent
+	// said it did with it (used, already had it, not needed, or wrong).
 	s, _, err := client.SessionsAPI.GetSession(ctx, "my-bank", sessionID).Execute()
 	if err != nil {
 		log.Fatalf("get: %v", err)
 	}
-	fmt.Println(s.GetRequest(), s.GetFiles(), s.GetChecks())
-	for _, note := range s.Notes {
+	fmt.Println(s.GetRequest(), s.GetFiles(), s.GetOutcomes(), s.GetVerdicts())
+	for _, thought := range s.Thoughts {
 		verdict := "-"
-		if fb, ok := note.GetFeedbackOk(); ok && fb != nil {
+		if fb, ok := thought.GetFeedbackOk(); ok && fb != nil {
 			verdict = fb.Verdict
 		}
-		fmt.Printf("#%d [%s] %s %s\n", note.Number, note.Trigger, note.Text, verdict)
+		fmt.Printf("#%d [%s] %s %s\n", thought.Number, thought.Trigger, thought.Text, verdict)
 	}
 	// [/docs:sessions-get]
 
@@ -120,17 +120,17 @@ func main() {
 		}
 	}
 
-	// Why each moment did or did not get a note: the latest checks, and the steps behind each note.
+	// Why each moment did or did not get a thought: the latest moments, and the steps behind each thought.
 	detail, _, err := client.SessionsAPI.GetSession(ctx, "my-bank", sessionID).Execute()
 	if err != nil {
 		log.Fatalf("get: %v", err)
 	}
-	for _, check := range detail.RecentChecks {
-		fmt.Println(check.At, check.Trigger, check.Moment, check.Outcome, check.GetGate())
+	for _, moment := range detail.RecentMoments {
+		fmt.Println(moment.At, moment.Trigger, moment.Moment, moment.Outcome)
 	}
-	for _, note := range detail.Notes {
-		fmt.Printf("#%d at %q, gate %.2f\n", note.Number, note.GetMoment(), note.GetGate())
-		if trace, ok := note.GetTraceOk(); ok && trace != nil {
+	for _, thought := range detail.Thoughts {
+		fmt.Printf("#%d at %q\n", thought.Number, thought.GetMoment())
+		if trace, ok := thought.GetTraceOk(); ok && trace != nil {
 			for _, step := range trace.Steps {
 				fmt.Printf("  %s (%dms): %s\n", step.Kind, step.Ms, step.GetDetail())
 			}
@@ -160,7 +160,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("update: %v", err)
 	}
-	fmt.Println(updated.Document, updated.Thoughts, updated.DropSavedTurns, updated.IndexToolOutput)
+	fmt.Println(updated.Settings.GetDocument(), updated.Settings.GetThoughts(), updated.Settings.GetDropSavedTurns(), updated.Settings.GetIndexToolOutput())
 	// [/docs:sessions-update]
 
 	// [docs:sessions-list]
@@ -169,7 +169,7 @@ func main() {
 		log.Fatalf("list: %v", err)
 	}
 	for _, s := range sessions.Items {
-		fmt.Println(s.SessionId, s.GetLastEventAt(), s.NoteCount)
+		fmt.Println(s.SessionId, s.GetLastEventAt(), s.ThoughtCount)
 	}
 	// [/docs:sessions-list]
 

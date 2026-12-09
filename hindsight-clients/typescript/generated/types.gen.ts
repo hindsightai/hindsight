@@ -1351,95 +1351,6 @@ export type CancelOperationResponse = {
 };
 
 /**
- * CheckRecord
- *
- * One moment the watcher saw, as the session keeps its latest ones (``recent_checks``): checked or
- * not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
- */
-export type CheckRecord = {
-  /**
-   * At
-   *
-   * When it ended: the check's answer, or when the moment was set aside.
-   */
-  at: string;
-  /**
-   * Seen At
-   *
-   * When the watcher saw the moment.
-   */
-  seen_at?: string | null;
-  /**
-   * Started At
-   *
-   * When the check began (after the settle wait).
-   */
-  started_at?: string | null;
-  /**
-   * Trigger
-   */
-  trigger: string;
-  /**
-   * Moment
-   *
-   * The moment in short: the request or command, or the file an edit touched.
-   */
-  moment: string;
-  /**
-   * Turn Seq
-   *
-   * The `seq` of the turn that made the moment.
-   */
-  turn_seq?: number | null;
-  /**
-   * From Seq
-   *
-   * The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`.
-   */
-  from_seq?: number | null;
-  /**
-   * Outcome
-   *
-   * note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
-   */
-  outcome: string;
-  /**
-   * Ms
-   *
-   * How long the check took.
-   */
-  ms?: number | null;
-  /**
-   * Note Number
-   */
-  note_number?: number | null;
-  /**
-   * Repeat Reason
-   *
-   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a memory built only from this session's own turns.
-   */
-  repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
-  /**
-   * Repeat Of
-   *
-   * The number of the thought a `repeat` repeated.
-   */
-  repeat_of?: number | null;
-  /**
-   * Thought
-   *
-   * What a `repeat` would have said: it is not in `notes`.
-   */
-  thought?: string | null;
-  /**
-   * Steps
-   *
-   * How many steps the moment holds: 1 for a request.
-   */
-  steps?: number | null;
-};
-
-/**
  * ChildOperationStatus
  *
  * Status of a child operation (for batch operations).
@@ -6569,63 +6480,44 @@ export type ModelCall = {
 };
 
 /**
- * NoteFeedback
+ * MomentRecord
  *
- * What the agent said a note did for its work, read from the line it writes about the note.
+ * One moment the watcher saw, as the session keeps its latest ones (``recent_moments``): checked or
+ * not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
  */
-export type NoteFeedback = {
+export type MomentRecord = {
   /**
-   * Verdict
+   * At
    *
-   * used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated
+   * When it ended: the check's answer, or when the moment was set aside.
    */
-  verdict: "used" | "known" | "not_needed" | "wrong";
+  at: string;
   /**
-   * Reason
+   * Seen At
    *
-   * The agent's own words: what it did, or why not
+   * When the watcher saw the moment.
    */
-  reason?: string;
-};
-
-/**
- * NoteLog
- *
- * A note as the session keeps it (the ``notes`` column).
- */
-export type NoteLog = {
+  seen_at?: string | null;
   /**
-   * Seq
+   * Started At
    *
-   * Its position among the session's notes, from 1.
+   * When the check began (after the settle wait).
    */
-  seq: number;
-  /**
-   * Number
-   *
-   * Its number in the bank.
-   */
-  number: number;
-  /**
-   * Text
-   */
-  text: string;
+  started_at?: string | null;
   /**
    * Trigger
-   *
-   * What it answered: task (a request) or work (a batch of the agent's work).
    */
   trigger: string;
   /**
    * Moment
    *
-   * The moment the check judged, in short (never code).
+   * The moment in short: the request or command, or the file an edit touched.
    */
-  moment?: string;
+  moment: string;
   /**
    * Turn Seq
    *
-   * The `seq` of the turn that made the moment it judged.
+   * The `seq` of the turn that made the moment.
    */
   turn_seq?: number | null;
   /**
@@ -6635,70 +6527,45 @@ export type NoteLog = {
    */
   from_seq?: number | null;
   /**
-   * Memory Ids
-   */
-  memory_ids: Array<string>;
-  source?: SessionNoteSource | null;
-  trace?: NoteTrace | null;
-  /**
-   * Created At
-   */
-  created_at: string;
-  /**
-   * Handed At
+   * Outcome
    *
-   * When it first went back to the client.
+   * thought, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
    */
-  handed_at?: string | null;
-  feedback?: NoteFeedback | null;
-};
-
-/**
- * NoteTrace
- *
- * How the server made a note, step by step. Kept for notes only: they are few.
- */
-export type NoteTrace = {
+  outcome: string;
   /**
-   * Question
+   * Ms
    *
-   * The question reflect was asked.
+   * How long the check took.
    */
-  question: string;
+  ms?: number | null;
   /**
-   * Context
-   *
-   * What reflect was told about the work, as sent (cut at 4000 characters).
+   * Thought Number
    */
-  context: string;
+  thought_number?: number | null;
+  /**
+   * Repeat Reason
+   *
+   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a memory built only from this session's own turns.
+   */
+  repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
+  /**
+   * Repeat Of
+   *
+   * The number of the thought a `repeat` repeated.
+   */
+  repeat_of?: number | null;
+  /**
+   * Thought
+   *
+   * What a `repeat` would have said: it is not in `thoughts`.
+   */
+  thought?: string | null;
   /**
    * Steps
    *
-   * Reflect's searches and model calls, in order.
+   * How many steps the moment holds: 1 for a request.
    */
-  steps: Array<TraceStep>;
-  /**
-   * Memories
-   *
-   * The memories the note was written from.
-   */
-  memories: Array<TraceMemory>;
-  /**
-   * Answer
-   *
-   * What reflect wrote, before the note went out.
-   */
-  answer: string;
-  /**
-   * Quote Score
-   *
-   * How well the source sentence matches the note.
-   */
-  quote_score?: number | null;
-  /**
-   * Reflect Ms
-   */
-  reflect_ms: number;
+  steps?: number | null;
 };
 
 /**
@@ -8495,7 +8362,7 @@ export type SessionAppendRequest = {
   /**
    * Ack
    *
-   * The `seq` of the last note this client delivered. The response carries the notes after it. Omit it to get every note the session has not had acknowledged.
+   * The `seq` of the last thought this client delivered. The response carries the thoughts after it. Omit it to get every thought the session has not had acknowledged.
    */
   ack?: number | null;
   session?: SessionOptions | null;
@@ -8506,15 +8373,15 @@ export type SessionAppendRequest = {
  */
 export type SessionAppendResponse = {
   /**
-   * Notes
+   * Thoughts
    *
-   * Notes after `ack`, oldest first.
+   * Thoughts after `ack`, oldest first.
    */
-  notes: Array<SessionNote>;
+  thoughts: Array<SessionThought>;
   /**
    * Checking
    *
-   * A check is queued or running: another note may still come.
+   * A check is queued or running: another thought may still come.
    */
   checking: boolean;
 };
@@ -8522,7 +8389,7 @@ export type SessionAppendResponse = {
 /**
  * SessionDetail
  *
- * One session: its summary, what the agent is working on, and every note with the agent's verdict.
+ * One session: its summary, what the agent is working on, and every thought with the agent's verdict.
  */
 export type SessionDetail = {
   /**
@@ -8534,29 +8401,9 @@ export type SessionDetail = {
    */
   document_id: string;
   /**
-   * Document
-   *
-   * The conversation is saved into its document.
+   * Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_tool_output`, and how its saves are retained.
    */
-  document: boolean;
-  /**
-   * Thoughts
-   *
-   * Hindsight follows the session and may send thoughts back.
-   */
-  thoughts: boolean;
-  /**
-   * Drop Saved Turns
-   *
-   * Turns are deleted once saved into the document.
-   */
-  drop_saved_turns: boolean;
-  /**
-   * Index Tool Output
-   *
-   * Tool outputs are searchable.
-   */
-  index_tool_output: boolean;
+  settings: SessionSettings;
   /**
    * Message Count
    *
@@ -8564,27 +8411,25 @@ export type SessionDetail = {
    */
   message_count: number;
   /**
-   * Check Count
+   * Checked Count
    *
    * Moments the watcher checked against memory.
    */
-  check_count: number;
+  checked_count: number;
   /**
-   * Note Count
-   */
-  note_count: number;
-  /**
-   * Credit Count
+   * Thought Count
    *
-   * Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`.
+   * Thoughts Hindsight sent the agent.
    */
-  credit_count: number;
+  thought_count: number;
   /**
-   * Dismissed Count
+   * Verdicts
    *
-   * Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `🧠 Hindsight thought #<note number> — ...`.
+   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).
    */
-  dismissed_count: number;
+  verdicts?: {
+    [key: string]: number;
+  };
   /**
    * Turn Count
    *
@@ -8604,11 +8449,11 @@ export type SessionDetail = {
    */
   unsaved_turns: number;
   /**
-   * Acked Note
+   * Acked Thought
    *
-   * The `seq` of the last note the client delivered.
+   * The `seq` of the last thought the client delivered.
    */
-  acked_note: number;
+  acked_thought: number;
   /**
    * Checking
    */
@@ -8648,25 +8493,25 @@ export type SessionDetail = {
    */
   files?: Array<FileChange>;
   /**
-   * Checks
+   * Outcomes
    *
-   * How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`.
+   * How the moments ended, by outcome: `thought` (sent), `silent` (memory had nothing), `repeat` (held back), `error`, `skipped: <why>` and `not checked: <why>`.
    */
-  checks?: {
+  outcomes?: {
     [key: string]: number;
   };
   /**
-   * Notes
+   * Thoughts
    *
    * Oldest first.
    */
-  notes: Array<NoteLog>;
+  thoughts: Array<ThoughtLog>;
   /**
-   * Recent Checks
+   * Recent Moments
    *
-   * The latest checks, oldest first.
+   * The latest moments, oldest first.
    */
-  recent_checks: Array<CheckRecord>;
+  recent_moments: Array<MomentRecord>;
   /**
    * Turns Since Save
    *
@@ -8755,53 +8600,6 @@ export type SessionMessage = {
    * When it was said, by the client's clock. Without it the turn is stamped when the server received it: a client that sends a tool call and its output in one append would show the tool as taking no time. A time after the server's own is taken as the server's.
    */
   timestamp?: string | null;
-};
-
-/**
- * SessionNote
- *
- * A note for the agent.
- */
-export type SessionNote = {
-  /**
-   * Seq
-   *
-   * Its position among the session's notes: acknowledge it by sending it back as `ack`.
-   */
-  seq: number;
-  /**
-   * Number
-   *
-   * Its number in the bank: what the agent is shown and names in its reply, and what finds the session again.
-   */
-  number: number;
-  /**
-   * Text
-   */
-  text: string;
-  source?: SessionNoteSource | null;
-};
-
-/**
- * SessionNoteSource
- *
- * Where a note comes from, so the agent can check it before acting on it.
- */
-export type SessionNoteSource = {
-  /**
-   * Document Id
-   */
-  document_id: string;
-  /**
-   * Quote
-   *
-   * The source's own sentence closest to the note, verbatim.
-   */
-  quote?: string;
-  /**
-   * Mentioned At
-   */
-  mentioned_at?: string | null;
 };
 
 /**
@@ -8936,6 +8734,53 @@ export type SessionSearchResponse = {
 };
 
 /**
+ * SessionSettings
+ *
+ * What a session keeps of its options (the `settings` column): the bank's defaults when it was
+ * created, later appends' options and PATCHes merged over it.
+ */
+export type SessionSettings = {
+  /**
+   * Document
+   */
+  document?: boolean;
+  /**
+   * Thoughts
+   */
+  thoughts?: boolean;
+  /**
+   * Drop Saved Turns
+   */
+  drop_saved_turns?: boolean;
+  /**
+   * Index Tool Output
+   */
+  index_tool_output?: boolean;
+  /**
+   * Tags
+   */
+  tags?: Array<string> | null;
+  /**
+   * Context
+   */
+  context?: string | null;
+  /**
+   * Strategy
+   */
+  strategy?: string | null;
+  /**
+   * Observation Scopes
+   */
+  observation_scopes?:
+    | "per_tag"
+    | "combined"
+    | "all_combinations"
+    | "shared"
+    | Array<Array<string>>
+    | null;
+};
+
+/**
  * SessionState
  */
 export type SessionState = {
@@ -8960,29 +8805,9 @@ export type SessionSummary = {
    */
   document_id: string;
   /**
-   * Document
-   *
-   * The conversation is saved into its document.
+   * Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_tool_output`, and how its saves are retained.
    */
-  document: boolean;
-  /**
-   * Thoughts
-   *
-   * Hindsight follows the session and may send thoughts back.
-   */
-  thoughts: boolean;
-  /**
-   * Drop Saved Turns
-   *
-   * Turns are deleted once saved into the document.
-   */
-  drop_saved_turns: boolean;
-  /**
-   * Index Tool Output
-   *
-   * Tool outputs are searchable.
-   */
-  index_tool_output: boolean;
+  settings: SessionSettings;
   /**
    * Message Count
    *
@@ -8990,27 +8815,25 @@ export type SessionSummary = {
    */
   message_count: number;
   /**
-   * Check Count
+   * Checked Count
    *
    * Moments the watcher checked against memory.
    */
-  check_count: number;
+  checked_count: number;
   /**
-   * Note Count
-   */
-  note_count: number;
-  /**
-   * Credit Count
+   * Thought Count
    *
-   * Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`.
+   * Thoughts Hindsight sent the agent.
    */
-  credit_count: number;
+  thought_count: number;
   /**
-   * Dismissed Count
+   * Verdicts
    *
-   * Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `🧠 Hindsight thought #<note number> — ...`.
+   * The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).
    */
-  dismissed_count: number;
+  verdicts?: {
+    [key: string]: number;
+  };
   /**
    * Turn Count
    *
@@ -9030,11 +8853,11 @@ export type SessionSummary = {
    */
   unsaved_turns: number;
   /**
-   * Acked Note
+   * Acked Thought
    *
-   * The `seq` of the last note the client delivered.
+   * The `seq` of the last thought the client delivered.
    */
-  acked_note: number;
+  acked_thought: number;
   /**
    * Checking
    */
@@ -9055,6 +8878,53 @@ export type SessionSummary = {
   metadata?: {
     [key: string]: unknown;
   };
+};
+
+/**
+ * SessionThought
+ *
+ * A thought for the agent.
+ */
+export type SessionThought = {
+  /**
+   * Seq
+   *
+   * Its position among the session's thoughts: acknowledge it by sending it back as `ack`.
+   */
+  seq: number;
+  /**
+   * Number
+   *
+   * Its number in the bank: what the agent is shown and names in its reply, and what finds the session again.
+   */
+  number: number;
+  /**
+   * Text
+   */
+  text: string;
+  source?: SessionThoughtSource | null;
+};
+
+/**
+ * SessionThoughtSource
+ *
+ * Where a thought comes from, so the agent can check it before acting on it.
+ */
+export type SessionThoughtSource = {
+  /**
+   * Document Id
+   */
+  document_id: string;
+  /**
+   * Quote
+   *
+   * The source's own sentence closest to the thought, verbatim.
+   */
+  quote?: string;
+  /**
+   * Mentioned At
+   */
+  mentioned_at?: string | null;
 };
 
 /**
@@ -9479,6 +9349,139 @@ export type TextContentBlock = {
    * Text
    */
   text: string;
+};
+
+/**
+ * ThoughtFeedback
+ *
+ * What the agent said a thought did for its work, read from the line it writes about it.
+ */
+export type ThoughtFeedback = {
+  /**
+   * Verdict
+   *
+   * used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated
+   */
+  verdict: "used" | "known" | "not_needed" | "wrong";
+  /**
+   * Reason
+   *
+   * The agent's own words: what it did, or why not
+   */
+  reason?: string;
+};
+
+/**
+ * ThoughtLog
+ *
+ * A thought as the session keeps it (the ``thought`` column of its moment's row).
+ */
+export type ThoughtLog = {
+  /**
+   * Seq
+   *
+   * Its position among the session's thoughts, from 1.
+   */
+  seq: number;
+  /**
+   * Number
+   *
+   * Its number in the bank.
+   */
+  number: number;
+  /**
+   * Text
+   */
+  text: string;
+  /**
+   * Trigger
+   *
+   * What it answered: request (a user's request) or work (a batch of the agent's work).
+   */
+  trigger: string;
+  /**
+   * Moment
+   *
+   * The moment the check judged, in short (never code).
+   */
+  moment?: string;
+  /**
+   * Turn Seq
+   *
+   * The `seq` of the turn that made the moment it judged.
+   */
+  turn_seq?: number | null;
+  /**
+   * From Seq
+   *
+   * The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`.
+   */
+  from_seq?: number | null;
+  /**
+   * Memory Ids
+   */
+  memory_ids: Array<string>;
+  source?: SessionThoughtSource | null;
+  trace?: ThoughtTrace | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Handed At
+   *
+   * When it first went back to the client.
+   */
+  handed_at?: string | null;
+  feedback?: ThoughtFeedback | null;
+};
+
+/**
+ * ThoughtTrace
+ *
+ * How the server made a thought, step by step. Kept for thoughts only: they are few.
+ */
+export type ThoughtTrace = {
+  /**
+   * Question
+   *
+   * The question reflect was asked.
+   */
+  question: string;
+  /**
+   * Context
+   *
+   * What reflect was told about the work, as sent (cut at 4000 characters).
+   */
+  context: string;
+  /**
+   * Steps
+   *
+   * Reflect's searches and model calls, in order.
+   */
+  steps: Array<TraceStep>;
+  /**
+   * Memories
+   *
+   * The memories the thought was written from.
+   */
+  memories: Array<TraceMemory>;
+  /**
+   * Answer
+   *
+   * What reflect wrote, before the thought went out.
+   */
+  answer: string;
+  /**
+   * Quote Score
+   *
+   * How well the source sentence matches the thought.
+   */
+  quote_score?: number | null;
+  /**
+   * Reflect Ms
+   */
+  reflect_ms: number;
 };
 
 /**

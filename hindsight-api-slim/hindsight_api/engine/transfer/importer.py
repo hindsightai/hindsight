@@ -1522,6 +1522,12 @@ async def _restore_bank(
             _iter_data_rows(zf, "session_turns", bank_id),
             bank_rows_json_encoding=bank_rows_json_encoding,
         )
+        await _restore_rows(
+            backend,
+            "session_moments",
+            _iter_data_rows(zf, "session_moments", bank_id),
+            bank_rows_json_encoding=bank_rows_json_encoding,
+        )
         await index_restored_turns(backend, bank_id)
 
         # Synthesized knowledge rides with the memories: the evidence remapped

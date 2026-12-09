@@ -20,31 +20,28 @@ import json
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
-from hindsight_client_api.models.check_record import CheckRecord
 from hindsight_client_api.models.file_change import FileChange
-from hindsight_client_api.models.note_log import NoteLog
+from hindsight_client_api.models.moment_record import MomentRecord
+from hindsight_client_api.models.session_settings import SessionSettings
+from hindsight_client_api.models.thought_log import ThoughtLog
 from typing import Optional, Set
 from typing_extensions import Self
 
 class SessionDetail(BaseModel):
     """
-    One session: its summary, what the agent is working on, and every note with the agent's verdict.
+    One session: its summary, what the agent is working on, and every thought with the agent's verdict.
     """ # noqa: E501
     session_id: StrictStr
     document_id: StrictStr
-    document: StrictBool = Field(description="The conversation is saved into its document.")
-    thoughts: StrictBool = Field(description="Hindsight follows the session and may send thoughts back.")
-    drop_saved_turns: StrictBool = Field(description="Turns are deleted once saved into the document.")
-    index_tool_output: StrictBool = Field(description="Tool outputs are searchable.")
+    settings: SessionSettings = Field(description="Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_tool_output`, and how its saves are retained.")
     message_count: StrictInt = Field(description="Messages the client sent.")
-    check_count: StrictInt = Field(description="Moments the watcher checked against memory.")
-    note_count: StrictInt
-    credit_count: StrictInt = Field(description="Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`.")
-    dismissed_count: StrictInt = Field(description="Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `🧠 Hindsight thought #<note number> — ...`.")
+    checked_count: StrictInt = Field(description="Moments the watcher checked against memory.")
+    thought_count: StrictInt = Field(description="Thoughts Hindsight sent the agent.")
+    verdicts: Optional[Dict[str, StrictInt]] = Field(default=None, description="The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).")
     turn_count: StrictInt = Field(description="Turns the session has stored, by `seq`: the last turn's `seq`.")
     saved_turns: StrictInt = Field(description="Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).")
     unsaved_turns: StrictInt = Field(description="Turns after the last saved one, waiting for the next save.")
-    acked_note: StrictInt = Field(description="The `seq` of the last note the client delivered.")
+    acked_thought: StrictInt = Field(description="The `seq` of the last thought the client delivered.")
     checking: StrictBool
     created_at: datetime
     last_event_at: Optional[datetime] = None
@@ -52,12 +49,12 @@ class SessionDetail(BaseModel):
     request: Optional[StrictStr] = Field(default='', description="The user's latest request, as the watcher reads it.")
     turn_open: Optional[StrictBool] = Field(default=False, description="The agent is mid-turn: messages came after the last turn end. A client that stopped mid-turn (crashed) leaves it open; read it with `last_event_at`.")
     files: Optional[List[FileChange]] = Field(default=None, description="The files the work changed so far.")
-    checks: Optional[Dict[str, StrictInt]] = Field(default=None, description="How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`.")
-    notes: List[NoteLog] = Field(description="Oldest first.")
-    recent_checks: List[CheckRecord] = Field(description="The latest checks, oldest first.")
+    outcomes: Optional[Dict[str, StrictInt]] = Field(default=None, description="How the moments ended, by outcome: `thought` (sent), `silent` (memory had nothing), `repeat` (held back), `error`, `skipped: <why>` and `not checked: <why>`.")
+    thoughts: List[ThoughtLog] = Field(description="Oldest first.")
+    recent_moments: List[MomentRecord] = Field(description="The latest moments, oldest first.")
     turns_since_save: StrictInt = Field(description="Turns ended since the last save.")
     save_every_turns: StrictInt = Field(description="The save comes once this many turns have ended (with `document`).")
-    __properties: ClassVar[List[str]] = ["session_id", "document_id", "document", "thoughts", "drop_saved_turns", "index_tool_output", "message_count", "check_count", "note_count", "credit_count", "dismissed_count", "turn_count", "saved_turns", "unsaved_turns", "acked_note", "checking", "created_at", "last_event_at", "metadata", "request", "turn_open", "files", "checks", "notes", "recent_checks", "turns_since_save", "save_every_turns"]
+    __properties: ClassVar[List[str]] = ["session_id", "document_id", "settings", "message_count", "checked_count", "thought_count", "verdicts", "turn_count", "saved_turns", "unsaved_turns", "acked_thought", "checking", "created_at", "last_event_at", "metadata", "request", "turn_open", "files", "outcomes", "thoughts", "recent_moments", "turns_since_save", "save_every_turns"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -98,6 +95,9 @@ class SessionDetail(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of settings
+        if self.settings:
+            _dict['settings'] = self.settings.to_dict()
         # override the default output from pydantic by calling `to_dict()` of each item in files (list)
         _items = []
         if self.files:
@@ -105,20 +105,20 @@ class SessionDetail(BaseModel):
                 if _item_files:
                     _items.append(_item_files.to_dict())
             _dict['files'] = _items
-        # override the default output from pydantic by calling `to_dict()` of each item in notes (list)
+        # override the default output from pydantic by calling `to_dict()` of each item in thoughts (list)
         _items = []
-        if self.notes:
-            for _item_notes in self.notes:
-                if _item_notes:
-                    _items.append(_item_notes.to_dict())
-            _dict['notes'] = _items
-        # override the default output from pydantic by calling `to_dict()` of each item in recent_checks (list)
+        if self.thoughts:
+            for _item_thoughts in self.thoughts:
+                if _item_thoughts:
+                    _items.append(_item_thoughts.to_dict())
+            _dict['thoughts'] = _items
+        # override the default output from pydantic by calling `to_dict()` of each item in recent_moments (list)
         _items = []
-        if self.recent_checks:
-            for _item_recent_checks in self.recent_checks:
-                if _item_recent_checks:
-                    _items.append(_item_recent_checks.to_dict())
-            _dict['recent_checks'] = _items
+        if self.recent_moments:
+            for _item_recent_moments in self.recent_moments:
+                if _item_recent_moments:
+                    _items.append(_item_recent_moments.to_dict())
+            _dict['recent_moments'] = _items
         # set to None if last_event_at (nullable) is None
         # and model_fields_set contains the field
         if self.last_event_at is None and "last_event_at" in self.model_fields_set:
@@ -138,19 +138,15 @@ class SessionDetail(BaseModel):
         _obj = cls.model_validate({
             "session_id": obj.get("session_id"),
             "document_id": obj.get("document_id"),
-            "document": obj.get("document"),
-            "thoughts": obj.get("thoughts"),
-            "drop_saved_turns": obj.get("drop_saved_turns"),
-            "index_tool_output": obj.get("index_tool_output"),
+            "settings": SessionSettings.from_dict(obj["settings"]) if obj.get("settings") is not None else None,
             "message_count": obj.get("message_count"),
-            "check_count": obj.get("check_count"),
-            "note_count": obj.get("note_count"),
-            "credit_count": obj.get("credit_count"),
-            "dismissed_count": obj.get("dismissed_count"),
+            "checked_count": obj.get("checked_count"),
+            "thought_count": obj.get("thought_count"),
+            "verdicts": obj.get("verdicts"),
             "turn_count": obj.get("turn_count"),
             "saved_turns": obj.get("saved_turns"),
             "unsaved_turns": obj.get("unsaved_turns"),
-            "acked_note": obj.get("acked_note"),
+            "acked_thought": obj.get("acked_thought"),
             "checking": obj.get("checking"),
             "created_at": obj.get("created_at"),
             "last_event_at": obj.get("last_event_at"),
@@ -158,9 +154,9 @@ class SessionDetail(BaseModel):
             "request": obj.get("request") if obj.get("request") is not None else '',
             "turn_open": obj.get("turn_open") if obj.get("turn_open") is not None else False,
             "files": [FileChange.from_dict(_item) for _item in obj["files"]] if obj.get("files") is not None else None,
-            "checks": obj.get("checks"),
-            "notes": [NoteLog.from_dict(_item) for _item in obj["notes"]] if obj.get("notes") is not None else None,
-            "recent_checks": [CheckRecord.from_dict(_item) for _item in obj["recent_checks"]] if obj.get("recent_checks") is not None else None,
+            "outcomes": obj.get("outcomes"),
+            "thoughts": [ThoughtLog.from_dict(_item) for _item in obj["thoughts"]] if obj.get("thoughts") is not None else None,
+            "recent_moments": [MomentRecord.from_dict(_item) for _item in obj["recent_moments"]] if obj.get("recent_moments") is not None else None,
             "turns_since_save": obj.get("turns_since_save"),
             "save_every_turns": obj.get("save_every_turns")
         })

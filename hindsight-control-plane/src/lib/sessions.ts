@@ -1,8 +1,8 @@
 /** Small rules shared by the Sessions list and a session's page (tests/lib/sessions.test.ts). */
 import type {
-  SessionCheckRecord,
+  SessionMomentRecord,
   SessionDetail,
-  SessionNoteLog,
+  SessionThoughtLog,
   SessionSummary,
   SessionTurn,
 } from "@/lib/api";
@@ -97,33 +97,29 @@ export interface LoadedRange {
 export function pipelineCounts(session: SessionDetail) {
   const skipped: Array<{ reason: string; count: number }> = [];
   let notChecked = 0;
-  for (const [outcome, count] of Object.entries(session.checks)) {
+  for (const [outcome, count] of Object.entries(session.outcomes)) {
     if (outcome.startsWith("skipped")) {
       skipped.push({ reason: outcome.slice("skipped".length).replace(/^:\s*/, ""), count });
     } else if (outcome.startsWith("not checked")) {
       notChecked += count;
     }
   }
-  const verdicts = { known: 0, not_needed: 0, wrong: 0 };
-  for (const n of session.notes) {
-    const v = n.feedback?.verdict;
-    if (v === "known" || v === "not_needed" || v === "wrong") verdicts[v] += 1;
-  }
   return {
     messages: session.message_count,
-    checked: session.check_count,
-    silent: session.checks.silent ?? 0,
-    errors: session.checks.error ?? 0,
+    checked: session.checked_count,
+    silent: session.outcomes.silent ?? 0,
+    errors: session.outcomes.error ?? 0,
     skipped: skipped.sort((a, b) => b.count - a.count),
     skippedTotal: skipped.reduce((sum, s) => sum + s.count, 0),
-    // Moments set aside before any check: not in check_count, like the skipped ones.
+    // Moments set aside before any check: not in checked_count, like the skipped ones.
     notChecked,
-    repeat: session.checks.repeat ?? 0,
-    sent: session.checks.note ?? 0,
-    used: session.credit_count,
-    known: verdicts.known,
-    notNeeded: verdicts.not_needed,
-    wrong: verdicts.wrong,
+    repeat: session.outcomes.repeat ?? 0,
+    sent: session.outcomes.thought ?? 0,
+    // Counted by the server, once per thought: the thoughts list loses old ones to retention.
+    used: session.verdicts.used ?? 0,
+    known: session.verdicts.known ?? 0,
+    notNeeded: session.verdicts.not_needed ?? 0,
+    wrong: session.verdicts.wrong ?? 0,
   };
 }
 
@@ -172,7 +168,7 @@ const TONE: Record<FlowKey, FlowTone> = {
 /**
  * The session as a flow, for a Sankey chart: each link's width is a count. A live session's
  * counters can disagree (they mix in history from before some were kept, e.g. fewer notes
- * than checks that ended "note"), so every value is clamped at 0, the remainders ("not a
+ * than checks that ended "thought"), so every value is clamped at 0, the remainders ("not a
  * moment", "no answer yet") never go negative, and links and nodes with nothing are left out
  * (the chart cannot draw a zero-width band). The chart sizes a node by the larger of what
  * flows in and out, so a mismatch makes a node taller, never breaks it.
@@ -344,8 +340,8 @@ export function readableMoment(line: string): { tool: string | null; text: strin
   return { tool: null, text: line };
 }
 
-type MomentKind = "task" | "work" | "other";
-const MOMENT_KINDS = new Set(["task", "work"]);
+type MomentKind = "request" | "work" | "other";
+const MOMENT_KINDS = new Set(["request", "work"]);
 
 function clip(text: string, max: number): string | null {
   const one = text.replace(/\s+/g, " ").trim();
@@ -361,7 +357,7 @@ const stripEnd = (text: string) => text.trim().replace(/[.。!！]+$/, "");
  * what the agent made of the thought. The dialog turns them into words in the page's language.
  */
 export function thoughtSummary(
-  note: Pick<SessionNoteLog, "trigger" | "moment" | "feedback">,
+  note: Pick<SessionThoughtLog, "trigger" | "moment" | "feedback">,
   momentLine: string | null
 ) {
   return {
@@ -372,16 +368,16 @@ export function thoughtSummary(
   };
 }
 
-type CheckResult = "note" | "silent" | "repeat" | "error" | "skipped" | "notChecked";
+type CheckResult = "thought" | "silent" | "repeat" | "error" | "skipped" | "notChecked";
 
 /** The pieces of a check's one-sentence summary: the moment, and how the check ended (and why). */
-export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment" | "outcome">) {
+export function checkSummary(check: Pick<SessionMomentRecord, "trigger" | "moment" | "outcome">) {
   const colon = check.outcome.indexOf(":");
   const head = (colon === -1 ? check.outcome : check.outcome.slice(0, colon)).trim();
   const result: CheckResult =
     head === "not checked"
       ? "notChecked"
-      : ((["note", "silent", "repeat", "error", "skipped"] as const).find((r) => r === head) ??
+      : ((["thought", "silent", "repeat", "error", "skipped"] as const).find((r) => r === head) ??
         "silent");
   return {
     kind: (MOMENT_KINDS.has(check.trigger) ? check.trigger : "other") as MomentKind,
@@ -408,8 +404,8 @@ export type StopTone = "done" | "muted" | "warn" | "bad" | "good";
 /** How far one check went: the stage it stopped at, how it left there (null: it is past the stage
  *  and waits on the next, the agent's answer), and how that reads. */
 export function cycleOf(
-  check: Pick<SessionCheckRecord, "trigger" | "moment" | "outcome">,
-  note: Pick<SessionNoteLog, "feedback"> | undefined
+  check: Pick<SessionMomentRecord, "trigger" | "moment" | "outcome">,
+  note: Pick<SessionThoughtLog, "feedback"> | undefined
 ) {
   const head = checkSummary(check).result;
   const stop = (stage: CycleStage, exit: FlowKey | null, tone: StopTone) => ({ stage, exit, tone });

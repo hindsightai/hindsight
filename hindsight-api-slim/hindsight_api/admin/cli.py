@@ -95,6 +95,7 @@ BACKUP_TABLES = [
     "entity_maintenance_queue",
     "sessions",
     "session_turns",
+    "session_moments",
 ]
 
 MANIFEST_VERSION = "2"

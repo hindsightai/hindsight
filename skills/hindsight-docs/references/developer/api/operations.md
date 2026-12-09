@@ -88,7 +88,7 @@ Each run works in committed batches under a wall-clock budget. A backlog too lar
 A [live session](./sessions.md) queues one: at most one waits per session, and one runs at a time. It
 first checks the session's latest moments, once the session has settled (until then it goes back in
 the queue: a deferral, not a failure): one reflect each, and what it finds goes into the session's
-notes. Then it appends the conversation's new turns to the session's document through retain, when
+thoughts. Then it appends the conversation's new turns to the session's document through retain, when
 enough turns ended since the last save (`HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS`) or the session has
 been quiet for `HINDSIGHT_API_SESSION_IDLE_MS`. What is left (a moment still settling, an idle save)
 puts it back in the queue until the earliest of them. A failed check is recorded in the session and

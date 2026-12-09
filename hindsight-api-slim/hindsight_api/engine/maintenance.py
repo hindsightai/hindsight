@@ -108,7 +108,7 @@ _STOP_CANCEL_GRACE_SECONDS = 5.0
 # the deletes never monopolise disk I/O.
 _RETENTION_BATCH_SIZE = 2000
 # Retention tables keyed by (bank_id, session_id, seq) instead of an id.
-_SESSION_TABLES = ("session_checks", "session_turns")
+_SESSION_TABLES = ("session_moments", "session_turns")
 # Ceiling on chunks per table per schema per run: a backstop against looping
 # forever on a table that is filling faster than it drains. A full run therefore
 # removes at most 2M rows per schema, and the next sweep (whose cadence is
@@ -321,14 +321,14 @@ class MaintenanceLoop:
         if cfg.llm_trace_enabled and cfg.llm_trace_retention_days > 0:
             await self._purge_expired("llm_requests", "started_at", cfg.llm_trace_retention_days)
         if cfg.session_retention_days > 0:
-            await self._purge_expired("session_checks", "at", cfg.session_retention_days)
+            await self._purge_expired("session_moments", "at", cfg.session_retention_days)
             await self._purge_expired("session_turns", "created_at", cfg.session_retention_days)
 
     async def _purge_expired(self, table: str, ts_col: str, days: int) -> int:
         """Delete rows older than ``days`` from ``table`` across every tenant schema.
 
         For the retention tables: ``audit_log`` and ``llm_requests`` (chunked by
-        their ``id``), and the sessions' ``session_checks`` and ``session_turns``
+        their ``id``), and the sessions' ``session_moments`` and ``session_turns``
         (keyed by session and ``seq``; see ``_SESSION_TABLES``).
         Returns the number of rows deleted by *this* process.
         """

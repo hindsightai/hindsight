@@ -57,27 +57,27 @@ from ..schema import fq_table
 from . import watch as W
 from .models import (
     MAX_EVENT_TEXT,
-    CheckRecord,
     ContentPart,
     FileChange,
-    NoteFeedback,
-    NoteLog,
-    NoteTrace,
+    MomentRecord,
     SavedTurn,
     SessionAppendRequest,
     SessionAppendResponse,
     SessionDetail,
     SessionListResponse,
     SessionMessage,
-    SessionNote,
-    SessionNoteSource,
     SessionOptions,
     SessionSearchResponse,
     SessionSettings,
     SessionSummary,
+    SessionThought,
+    SessionThoughtSource,
     SessionTurn,
     SessionTurnsResponse,
     SessionUpdateRequest,
+    ThoughtFeedback,
+    ThoughtLog,
+    ThoughtTrace,
     TraceMemory,
     TraceStep,
 )
@@ -154,7 +154,7 @@ _KNOWN_RE = re.compile(r"[;.]\s*already had it:\s*", re.I)
 MAX_FEEDBACK_REASON = 500
 
 
-def note_feedback(text: str) -> dict[int, NoteFeedback]:
+def thought_feedback(text: str) -> dict[int, ThoughtFeedback]:
     """The verdict and reason an agent's message gives each note it names, by note number.
 
     Bound to the lines the agent is asked to write (coding-agents ``live.ts``): "**Thanks to
@@ -162,24 +162,24 @@ def note_feedback(text: str) -> dict[int, NoteFeedback]:
     change: <why>" is not needed, "...; already had it: <how>" is known, and "...; wrong: <why>" is
     wrong. Used wins within one message.
     """
-    out: dict[int, NoteFeedback] = {}
+    out: dict[int, ThoughtFeedback] = {}
     for line in text.splitlines():
         for m in CREDIT_RE.finditer(line):
             reason = line[m.end() :].strip(" ,—:*-")
             for n in NOTE_NUMBER_RE.findall(next(g for g in m.groups() if g)):
-                out[int(n)] = NoteFeedback(verdict="used", reason=reason[:MAX_FEEDBACK_REASON])
+                out[int(n)] = ThoughtFeedback(verdict="used", reason=reason[:MAX_FEEDBACK_REASON])
         for m in DISMISS_RE.finditer(line):
             rest = line[m.end() :]
             wrong = _WRONG_RE.search(rest)
             no_change = _NO_CHANGE_RE.search(rest)
             known = _KNOWN_RE.search(rest)
             if wrong:
-                fb = NoteFeedback(verdict="wrong", reason=rest[wrong.end() :].strip()[:MAX_FEEDBACK_REASON])
+                fb = ThoughtFeedback(verdict="wrong", reason=rest[wrong.end() :].strip()[:MAX_FEEDBACK_REASON])
             elif known:
-                fb = NoteFeedback(verdict="known", reason=rest[known.end() :].strip()[:MAX_FEEDBACK_REASON])
+                fb = ThoughtFeedback(verdict="known", reason=rest[known.end() :].strip()[:MAX_FEEDBACK_REASON])
             else:
                 why = rest[no_change.end() :] if no_change else rest
-                fb = NoteFeedback(verdict="not_needed", reason=why.strip(" ,—:*-")[:MAX_FEEDBACK_REASON])
+                fb = ThoughtFeedback(verdict="not_needed", reason=why.strip(" ,—:*-")[:MAX_FEEDBACK_REASON])
             for n in NOTE_NUMBER_RE.findall(next(g for g in m.groups() if g)):
                 if int(n) not in out:
                     out[int(n)] = fb
@@ -373,29 +373,29 @@ def _seen_at(m: W.Moment) -> datetime | None:
     return datetime.fromisoformat(m.seen_at) if m.seen_at else None
 
 
-def _notes_after(notes: list[NoteLog], after: int) -> list[SessionNote]:
-    return [SessionNote(seq=n.seq, number=n.number, text=n.text, source=n.source) for n in notes if n.seq > after]
+def _thoughts_after(notes: list[ThoughtLog], after: int) -> list[SessionThought]:
+    return [SessionThought(seq=n.seq, number=n.number, text=n.text, source=n.source) for n in notes if n.seq > after]
 
 
 def _json_of(item: BaseModel) -> str:
     return item.model_dump_json(exclude_none=True)
 
 
-# The session's moments and thoughts are rows of session_checks: one row per moment (checked or set
+# The session's moments and thoughts are rows of session_moments: one row per moment (checked or set
 # aside), the thought on the rows that wrote one. They were two arrays in the session row (notes,
-# recent_checks) that every check and every verdict rewrote whole: up to 151 KB per write on a long
+# recent_moments) that every check and every verdict rewrote whole: up to 151 KB per write on a long
 # session (2026-12-09). The rows are kept HINDSIGHT_API_SESSION_RETENTION_DAYS (the maintenance sweep).
 
 
-async def _add_checks(
-    conn: Any, bank_id: str, session_id: str, records: list[CheckRecord], note: NoteLog | None = None
+async def _add_moments(
+    conn: Any, bank_id: str, session_id: str, records: list[MomentRecord], note: ThoughtLog | None = None
 ) -> None:
     """Moments as rows, numbered on from the session's last one; ``note`` goes on the last of them.
     Needs the session row locked (it serializes the numbering)."""
     if not records:
         return
     last = await conn.fetchval(
-        f"SELECT MAX(seq) FROM {fq_table('session_checks')} WHERE bank_id = $1 AND session_id = $2",
+        f"SELECT MAX(seq) FROM {fq_table('session_moments')} WHERE bank_id = $1 AND session_id = $2",
         bank_id,
         session_id,
     )
@@ -403,8 +403,8 @@ async def _add_checks(
         n = note if i == len(records) - 1 else None
         await conn.execute(
             f"""
-            INSERT INTO {fq_table("session_checks")}
-                (bank_id, session_id, seq, at, note_seq, note_number, record, note)
+            INSERT INTO {fq_table("session_moments")}
+                (bank_id, session_id, seq, at, thought_seq, thought_number, record, thought)
             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
             """,
             bank_id,
@@ -418,40 +418,44 @@ async def _add_checks(
         )
 
 
-async def _notes(conn: Any, bank_id: str, session_id: str, *, after: int = 0, lock: bool = False) -> list[NoteLog]:
+async def _thoughts(
+    conn: Any, bank_id: str, session_id: str, *, after: int = 0, lock: bool = False
+) -> list[ThoughtLog]:
     """The session's thoughts after note ``after`` (by their seq in the session), oldest first."""
     rows = await conn.fetch(
         f"""
-        SELECT note FROM {fq_table("session_checks")}
-        WHERE bank_id = $1 AND session_id = $2 AND note_seq > $3 ORDER BY note_seq{" FOR UPDATE" if lock else ""}
+        SELECT thought FROM {fq_table("session_moments")}
+        WHERE bank_id = $1 AND session_id = $2 AND thought_seq > $3 ORDER BY thought_seq{" FOR UPDATE" if lock else ""}
         """,
         bank_id,
         session_id,
         after,
     )
-    return [NoteLog.model_validate(conn.parse_json(r["note"])) for r in rows]
+    return [ThoughtLog.model_validate(conn.parse_json(r["thought"])) for r in rows]
 
 
-async def _notes_numbered(conn: Any, bank_id: str, numbers: list[int], session_id: str | None = None) -> list[NoteLog]:
+async def _thoughts_numbered(
+    conn: Any, bank_id: str, numbers: list[int], session_id: str | None = None
+) -> list[ThoughtLog]:
     """Thoughts by their bank-wide number: one session's, or the bank's (what earlier runs set aside)."""
     if not numbers:
         return []
     marks = ", ".join(f"${i + 2}" for i in range(len(numbers)))
-    where = f"bank_id = $1 AND note_number IN ({marks})"
+    where = f"bank_id = $1 AND thought_number IN ({marks})"
     args: list[Any] = [bank_id, *numbers]
     if session_id is not None:
         args.append(session_id)
         where += f" AND session_id = ${len(args)}"
-    rows = await conn.fetch(f"SELECT note FROM {fq_table('session_checks')} WHERE {where}", *args)
-    return [NoteLog.model_validate(conn.parse_json(r["note"])) for r in rows]
+    rows = await conn.fetch(f"SELECT thought FROM {fq_table('session_moments')} WHERE {where}", *args)
+    return [ThoughtLog.model_validate(conn.parse_json(r["thought"])) for r in rows]
 
 
-async def _save_notes(conn: Any, bank_id: str, session_id: str, notes: list[NoteLog]) -> None:
+async def _save_thoughts(conn: Any, bank_id: str, session_id: str, notes: list[ThoughtLog]) -> None:
     for n in notes:
         await conn.execute(
             f"""
-            UPDATE {fq_table("session_checks")} SET note = $4::jsonb
-            WHERE bank_id = $1 AND session_id = $2 AND note_seq = $3
+            UPDATE {fq_table("session_moments")} SET thought = $4::jsonb
+            WHERE bank_id = $1 AND session_id = $2 AND thought_seq = $3
             """,
             bank_id,
             session_id,
@@ -460,28 +464,28 @@ async def _save_notes(conn: Any, bank_id: str, session_id: str, notes: list[Note
         )
 
 
-async def _recent_checks(conn: Any, bank_id: str, session_id: str) -> list[CheckRecord]:
+async def _recent_moments(conn: Any, bank_id: str, session_id: str) -> list[MomentRecord]:
     """The session's latest RECENT_CHECKS moments, oldest first."""
     rows = await conn.fetch(
         f"""
-        SELECT record FROM {fq_table("session_checks")}
+        SELECT record FROM {fq_table("session_moments")}
         WHERE bank_id = $1 AND session_id = $2 ORDER BY seq DESC LIMIT {RECENT_CHECKS}
         """,
         bank_id,
         session_id,
     )
-    return [CheckRecord.model_validate(conn.parse_json(r["record"])) for r in reversed(rows)]
+    return [MomentRecord.model_validate(conn.parse_json(r["record"])) for r in reversed(rows)]
 
 
-def _checked(checks: dict[str, int]) -> int:
+def _checked(outcomes: dict[str, int]) -> int:
     """How many moments were checked (the rest were skipped or set aside before a check)."""
-    return sum(v for k, v in checks.items() if not k.startswith(("skipped", "not checked")))
+    return sum(v for k, v in outcomes.items() if not k.startswith(("skipped", "not checked")))
 
 
 class SourcePick(BaseModel):
     """A note's source and how well its quote matches the note (None: no sentence matched)."""
 
-    source: SessionNoteSource
+    source: SessionThoughtSource
     score: float | None = None
 
 
@@ -495,13 +499,6 @@ def _trace_steps(result: Any) -> list[TraceStep]:
     for c in result.llm_trace:
         steps.append((c.started_at_ms, TraceStep(kind=c.scope, ms=c.duration_ms, detail=(c.detail or "")[:300])))
     return [step for _, step in sorted(steps, key=lambda x: x[0])]
-
-
-class FeedbackCounts(BaseModel):
-    """What the agent's verdicts in one append change in the session's counts."""
-
-    credits: int = 0
-    dismissed: int = 0
 
 
 class SavePlan(BaseModel):
@@ -595,7 +592,7 @@ class SessionService:
                 )
                 row = await conn.fetchrow(
                     f"""
-                    SELECT settings, metadata, watch_state, request_file, seen_ids, acked_note, checking_since,
+                    SELECT settings, metadata, watch_state, request_file, seen_ids, verdicts, acked_thought, checking_since,
                            last_turn_end, turns_since_save, last_seq, saved_seq
                     FROM {fq_table("sessions")}
                     WHERE bank_id = $1 AND session_id = $2
@@ -623,7 +620,7 @@ class SessionService:
                     if m.id not in seen:
                         seen.add(m.id)
                         fresh.append(m)
-                feedback: dict[int, NoteFeedback] = {}
+                feedback: dict[int, ThoughtFeedback] = {}
                 passed: list[W.Passed] = []
                 turns: list[SessionTurn] = []
                 for m in fresh:
@@ -636,7 +633,7 @@ class SessionService:
                         if settings.thoughts and (step := W.step_of(kind, payload["role"], payload)) is not None:
                             passed += W.read_step(state, step, seq=last_seq, at=at.isoformat())
                         if kind == "message" and payload["role"] == "assistant":
-                            for n, fb in note_feedback(payload["text"]).items():
+                            for n, fb in thought_feedback(payload["text"]).items():
                                 if n not in feedback or fb.verdict == "used":
                                     feedback[n] = fb
                 await self.turns.append(conn, bank_id, session_id, turns, index_tool_output=settings.index_tool_output)
@@ -653,32 +650,32 @@ class SessionService:
                         turns_since_save += 1
                         if settings.thoughts:
                             passed += W.read_step(state, W.Step(kind="end"), seq=last_seq, at=at.isoformat())
-                judged = await _notes_numbered(conn, bank_id, list(feedback), session_id)
-                counts = self._apply_feedback(state, judged, feedback)
-                await _save_notes(conn, bank_id, session_id, judged)
+                judged = await _thoughts_numbered(conn, bank_id, list(feedback), session_id)
+                verdicts: dict[str, int] = conn.parse_json(row["verdicts"]) or {}
+                self._apply_feedback(state, verdicts, judged, feedback)
+                await _save_thoughts(conn, bank_id, session_id, judged)
                 await self._inherit(conn, bank_id, session_id, settings, state)
-                acked = max(int(row["acked_note"]), request.ack or 0)
+                acked = max(int(row["acked_thought"]), request.ack or 0)
                 # After the highest ack ever sent, not the one in this request: a client whose state
                 # was wiped (a reboot clears the temp dir it lives in) sends 0 and was handed every
                 # note of the session again (live, 2026-11-18). A lost response loses nothing: its
                 # ack never reached the server, so the note is still after `acked`.
-                waiting = await _notes(conn, bank_id, session_id, after=acked)
-                out = _notes_after(waiting, acked)
+                waiting = await _thoughts(conn, bank_id, session_id, after=acked)
+                out = _thoughts_after(waiting, acked)
                 handed = [n for n in waiting if n.handed_at is None]
                 for n in handed:
                     n.handed_at = at
-                await _save_notes(conn, bank_id, session_id, handed)
+                await _save_thoughts(conn, bank_id, session_id, handed)
                 await conn.execute(
                     f"""
                     UPDATE {fq_table("sessions")}
                     SET watch_state = $3::jsonb, settings = $4::jsonb, metadata = $5::jsonb,
                         last_seq = $6, seen_ids = $7::jsonb,
-                        request_file = CASE WHEN $8 = 1 THEN $16 ELSE request_file END,
-                        message_count = message_count + $9, acked_note = $10,
-                        credit_count = credit_count + $11, dismissed_count = dismissed_count + $12,
-                        turns_since_save = $13, last_turn_end = $14,
+                        request_file = CASE WHEN $8 = 1 THEN $15 ELSE request_file END,
+                        message_count = message_count + $9, acked_thought = $10,
+                        verdicts = $11::jsonb, turns_since_save = $12, last_turn_end = $13,
                         last_event_at = CASE WHEN $9 > 0 THEN now() ELSE last_event_at END,
-                        pending_since = CASE WHEN $15 = 1 THEN COALESCE(pending_since, now()) ELSE NULL END,
+                        pending_since = CASE WHEN $14 = 1 THEN COALESCE(pending_since, now()) ELSE NULL END,
                         updated_at = now()
                     WHERE bank_id = $1 AND session_id = $2
                     """,
@@ -693,8 +690,7 @@ class SessionService:
                     1 if state.request_file != request_file else 0,
                     len(fresh),
                     acked,
-                    counts.credits,
-                    counts.dismissed,
+                    json.dumps(verdicts),
                     turns_since_save,
                     last_turn_end,
                     # An int compared to 1, not a bare bool bind: Oracle's CASE WHEN takes a condition.
@@ -707,7 +703,7 @@ class SessionService:
                         bank_id,
                         session_id,
                         [
-                            CheckRecord(
+                            MomentRecord(
                                 at=at,
                                 seen_at=datetime.fromisoformat(p.at) if p.at else at,
                                 trigger=p.trigger,
@@ -730,18 +726,20 @@ class SessionService:
         due = _save_due(turns_since_save, unsaved)
         if moment or (settings.document and unsaved and (turns or due)):
             await self._queue_sync(bank_id, session_id, request_context, now=moment or (settings.document and due))
-        return SessionAppendResponse(notes=out, checking=checking)
+        return SessionAppendResponse(thoughts=out, checking=checking)
 
     @staticmethod
-    def _apply_feedback(state: W.WatchState, notes: list[NoteLog], feedback: dict[int, NoteFeedback]) -> FeedbackCounts:
-        """The agent's verdicts onto its notes (by number), and the counts they change.
+    def _apply_feedback(
+        state: W.WatchState, verdicts: dict[str, int], notes: list[ThoughtLog], feedback: dict[int, ThoughtFeedback]
+    ) -> None:
+        """The agent's verdicts onto its thoughts (by number), and into the session's count per verdict.
 
-        The verdict and reason go onto the note itself, so the session shows each note with what the
-        agent made of it. Used wins: in beta an agent first called a note not needed, then worked by
-        it and credited it. A note once used is never counted as not needed.
+        The verdict and reason go onto the thought itself, so the session shows each thought with what
+        the agent made of it. A thought counts once, under its latest verdict. Used wins: in beta an
+        agent first called a note not needed, then worked by it and credited it. A thought once used
+        keeps that verdict.
         """
         by_number = {n.number: n for n in notes}
-        counts = FeedbackCounts()
         for number, fb in feedback.items():
             note = by_number.get(number)
             if note is None:  # another session's note, or one from before this session kept notes
@@ -750,19 +748,17 @@ class SessionService:
                 continue
             before = note.feedback
             note.feedback = fb
+            if before is not None:
+                verdicts[before.verdict] = max(0, verdicts.get(before.verdict, 0) - 1)
+            verdicts[fb.verdict] = verdicts.get(fb.verdict, 0) + 1
             if fb.verdict == "used":
-                counts.credits += 1
-                if before is not None:  # it was counted as not needed
-                    counts.dismissed -= 1
                 state.set_aside = [x for x in state.set_aside if x != note.number]
                 state.found_wrong = [x for x in state.found_wrong if x != note.number]
                 continue
             if before is None:
-                counts.dismissed += 1
                 state.set_aside = [*state.set_aside, note.number][-W.SET_ASIDE_KEPT :]
             if fb.verdict == "wrong" and note.number not in state.found_wrong:
                 state.found_wrong = [*state.found_wrong, note.number][-W.SET_ASIDE_KEPT :]
-        return counts
 
     async def _inherit(
         self, conn: Any, bank_id: str, session_id: str, settings: SessionSettings, state: W.WatchState
@@ -788,7 +784,8 @@ class SessionService:
         earlier = await conn.fetch(
             f"""
             SELECT {_json_part(conn, "watch_state", "set_aside")} AS set_aside,
-                   {_json_part(conn, "watch_state", "found_wrong")} AS found_wrong, credit_count
+                   {_json_part(conn, "watch_state", "found_wrong")} AS found_wrong,
+                   {_json_text(conn, "verdicts", "used")} AS used
             FROM {fq_table("sessions")}
             WHERE bank_id = $1 AND session_id <> $2
               AND regexp_replace({goal}, '[0-9]+', '#'{flags}) = regexp_replace($3, '[0-9]+', '#'{flags})
@@ -798,7 +795,7 @@ class SessionService:
             session_id,
             state.goal,
         )
-        taken = [t for r in earlier if not r["credit_count"] for t in (conn.parse_json(r["set_aside"]) or [])]
+        taken = [t for r in earlier if not int(r["used"] or 0) for t in (conn.parse_json(r["set_aside"]) or [])]
         state.set_aside = list(dict.fromkeys(state.set_aside + taken))[-W.SET_ASIDE_KEPT :]
         # What any earlier run called wrong is set aside too, used notes or not. It was carried into
         # found_wrong, which no check read (2026-12-09 audit): the check is told set_aside only.
@@ -813,7 +810,7 @@ class SessionService:
         async with acquire_with_retry(backend) as conn:
             row = await conn.fetchrow(
                 f"""
-                SELECT acked_note, settings, {_json_part(conn, "watch_state", "pending")} AS pending,
+                SELECT acked_thought, settings, {_json_part(conn, "watch_state", "pending")} AS pending,
                        checking_since
                 FROM {fq_table("sessions")} WHERE bank_id = $1 AND session_id = $2
                 """,
@@ -821,20 +818,20 @@ class SessionService:
                 session_id,
             )
             if row is None:
-                return SessionAppendResponse(notes=[], checking=False)
-            acked = max(int(row["acked_note"]), ack or 0)  # the highest ack: see append
-            notes = await _notes(conn, bank_id, session_id, after=acked)
-            if acked != int(row["acked_note"]) or any(n.handed_at is None for n in notes):
+                return SessionAppendResponse(thoughts=[], checking=False)
+            acked = max(int(row["acked_thought"]), ack or 0)  # the highest ack: see append
+            notes = await _thoughts(conn, bank_id, session_id, after=acked)
+            if acked != int(row["acked_thought"]) or any(n.handed_at is None for n in notes):
                 async with conn.transaction():
-                    notes = await _notes(conn, bank_id, session_id, after=acked, lock=True)
+                    notes = await _thoughts(conn, bank_id, session_id, after=acked, lock=True)
                     handed = [n for n in notes if n.handed_at is None]
                     at = _now()
                     for n in handed:
                         n.handed_at = at
-                    await _save_notes(conn, bank_id, session_id, handed)
+                    await _save_thoughts(conn, bank_id, session_id, handed)
                     await conn.execute(
                         f"""
-                        UPDATE {fq_table("sessions")} SET acked_note = GREATEST(acked_note, $3)
+                        UPDATE {fq_table("sessions")} SET acked_thought = GREATEST(acked_thought, $3)
                         WHERE bank_id = $1 AND session_id = $2
                         """,
                         bank_id,
@@ -844,7 +841,7 @@ class SessionService:
             settings = _settings_of(None, conn.parse_json(row["settings"]))
             pending = conn.parse_json(row["pending"]) is not None
             return SessionAppendResponse(
-                notes=_notes_after(notes, acked),
+                thoughts=_thoughts_after(notes, acked),
                 checking=settings.thoughts and _checking(pending, row["checking_since"]),
             )
 
@@ -975,7 +972,7 @@ class SessionService:
                             bank_id,
                             session_id,
                             [
-                                CheckRecord(
+                                MomentRecord(
                                     at=_now(),
                                     seen_at=_seen_at(moment),
                                     trigger=moment.trigger,
@@ -1010,27 +1007,27 @@ class SessionService:
 
     @staticmethod
     async def _record(
-        conn: Any, bank_id: str, session_id: str, records: list[CheckRecord], note: NoteLog | None = None
+        conn: Any, bank_id: str, session_id: str, records: list[MomentRecord], note: ThoughtLog | None = None
     ) -> None:
         """Moments into the session: each outcome's count in the session row, and one row each in
-        session_checks (``note`` on the last). Needs the session row locked."""
+        session_moments (``note`` on the last). Needs the session row locked."""
         # Read, change, write back on the locked row, in Python: it was one UPDATE merging the counts
         # with jsonb_each_text / jsonb_object_agg, which only Postgres has.
         raw = await conn.fetchval(
-            f"SELECT checks FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2",
+            f"SELECT outcomes FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2",
             bank_id,
             session_id,
         )
-        checks: dict[str, int] = conn.parse_json(raw) or {}
+        outcomes: dict[str, int] = conn.parse_json(raw) or {}
         for r in records:
-            checks[r.outcome] = checks.get(r.outcome, 0) + 1
+            outcomes[r.outcome] = outcomes.get(r.outcome, 0) + 1
         await conn.execute(
-            f"UPDATE {fq_table('sessions')} SET checks = $3::jsonb WHERE bank_id = $1 AND session_id = $2",
+            f"UPDATE {fq_table('sessions')} SET outcomes = $3::jsonb WHERE bank_id = $1 AND session_id = $2",
             bank_id,
             session_id,
-            json.dumps(checks),
+            json.dumps(outcomes),
         )
-        await _add_checks(conn, bank_id, session_id, records, note)
+        await _add_moments(conn, bank_id, session_id, records, note)
 
     async def _check(
         self,
@@ -1046,7 +1043,7 @@ class SessionService:
         # What the agent set aside is kept by thought number (bank-wide: an earlier run's too): the
         # words come from the thoughts' rows.
         async with acquire_with_retry(await self._engine._get_backend()) as conn:
-            aside = [n.text for n in await _notes_numbered(conn, bank_id, list(state.set_aside))]
+            aside = [n.text for n in await _thoughts_numbered(conn, bank_id, list(state.set_aside))]
         context = W.situation(goal, m, list(state.sent), aside, state.request_file, list(state.earlier_goals))
         text, error = "", None
         memories: list[TraceMemory] = []
@@ -1106,8 +1103,8 @@ class SessionService:
                 outcome = "repeat"
             else:
                 source = await self._source_of(bank_id, memory_ids, text, rc)
-                outcome = "note"
-        record = CheckRecord(
+                outcome = "thought"
+        record = MomentRecord(
             at=_now(),
             seen_at=_seen_at(m),
             started_at=started_at,
@@ -1128,7 +1125,7 @@ class SessionService:
             async with conn.transaction():
                 row = await conn.fetchrow(
                     f"""
-                    SELECT watch_state, note_count FROM {fq_table("sessions")}
+                    SELECT watch_state, thought_count FROM {fq_table("sessions")}
                     WHERE bank_id = $1 AND session_id = $2 FOR UPDATE
                     """,
                     bank_id,
@@ -1137,9 +1134,9 @@ class SessionService:
                 if row is None:
                     return
                 state = W.WatchState.model_validate(conn.parse_json(row["watch_state"]) or {})
-                notes = await _notes(conn, bank_id, session_id) if repeat in ("same_words", "same_memories") else []
+                notes = await _thoughts(conn, bank_id, session_id) if repeat in ("same_words", "same_memories") else []
                 number = 0
-                note: NoteLog | None = None
+                note: ThoughtLog | None = None
                 # Which thought this one repeated, so a reader can open it.
                 if repeat == "same_words":
                     record.repeat_of = next((n.number for n in reversed(notes) if n.text == text.strip()), None)
@@ -1147,7 +1144,7 @@ class SessionService:
                     record.repeat_of = next(
                         (n.number for n in reversed(notes) if set(n.memory_ids) & set(memory_ids)), None
                     )
-                if outcome == "note":
+                if outcome == "thought":
                     W.record_note(state, text, memory_ids)
                     # A note's number counts the bank's notes, so "#123" names one note in the bank.
                     # The bank row lock keeps two sessions from taking the same number at once.
@@ -1158,15 +1155,15 @@ class SessionService:
                     )
                     number = int(
                         await conn.fetchval(
-                            f"SELECT COALESCE(MAX(last_note_number), 0) + 1 FROM {fq_table('sessions')} WHERE bank_id = $1",
+                            f"SELECT COALESCE(MAX(last_thought_number), 0) + 1 FROM {fq_table('sessions')} WHERE bank_id = $1",
                             bank_id,
                         )
                     )
-                    record.note_number = number
+                    record.thought_number = number
                     # Numbered on from the session's count: rows past the retention period are gone,
                     # and a client acknowledges notes by this number.
-                    note = NoteLog(
-                        seq=int(row["note_count"]) + 1,
+                    note = ThoughtLog(
+                        seq=int(row["thought_count"]) + 1,
                         number=number,
                         text=text,
                         trigger=m.trigger,
@@ -1176,7 +1173,7 @@ class SessionService:
                         memory_ids=memory_ids,
                         source=source.source if source else None,
                         # Every step that made the note, so a reader can follow it (notes are few).
-                        trace=NoteTrace(
+                        trace=ThoughtTrace(
                             question=W.QUESTION,
                             context=context[:4000],
                             steps=steps,
@@ -1191,7 +1188,7 @@ class SessionService:
                     f"""
                     UPDATE {fq_table("sessions")}
                     SET watch_state = $3::jsonb, checking_since = NULL,
-                        note_count = note_count + $4, last_note_number = GREATEST(last_note_number, $5),
+                        thought_count = thought_count + $4, last_thought_number = GREATEST(last_thought_number, $5),
                         updated_at = now()
                     WHERE bank_id = $1 AND session_id = $2
                     """,
@@ -1283,7 +1280,7 @@ class SessionService:
                 score = W.quote_score(quote, note) if quote else None
                 if score is not None and (best is None or best.score is None or score > best.score):
                     best = SourcePick(
-                        source=SessionNoteSource(
+                        source=SessionThoughtSource(
                             document_id=unit["document_id"], quote=quote, mentioned_at=unit.get("mentioned_at")
                         ),
                         score=score,
@@ -1293,7 +1290,9 @@ class SessionService:
             first = next((u for u in units if u.get("document_id")), None)
             if first:
                 return SourcePick(
-                    source=SessionNoteSource(document_id=first["document_id"], mentioned_at=first.get("mentioned_at"))
+                    source=SessionThoughtSource(
+                        document_id=first["document_id"], mentioned_at=first.get("mentioned_at")
+                    )
                 )
         except Exception as e:  # the note stands without its source
             logger.warning(f"session note source lookup failed for {bank_id}: {e}")
@@ -1429,8 +1428,8 @@ class SessionService:
         return (
             "session_id, document_id, settings, metadata, "
             f"{_json_part(conn, 'watch_state', 'pending')} AS pending, message_count, "
-            "checks, note_count, credit_count, dismissed_count, last_seq, saved_seq, "
-            "acked_note, checking_since, created_at, last_event_at"
+            "outcomes, thought_count, verdicts, last_seq, saved_seq, "
+            "acked_thought, checking_since, created_at, last_event_at"
         )
 
     def _summary(self, conn: Any, r: Any) -> SessionSummary:
@@ -1438,19 +1437,15 @@ class SessionService:
         return SessionSummary(
             session_id=r["session_id"],
             document_id=r["document_id"],
-            document=settings.document,
-            thoughts=settings.thoughts,
-            drop_saved_turns=settings.drop_saved_turns,
-            index_tool_output=settings.index_tool_output,
+            settings=settings,
             message_count=int(r["message_count"]),
-            check_count=_checked(conn.parse_json(r["checks"]) or {}),
-            note_count=int(r["note_count"]),
-            credit_count=int(r["credit_count"]),
-            dismissed_count=int(r["dismissed_count"]),
+            checked_count=_checked(conn.parse_json(r["outcomes"]) or {}),
+            thought_count=int(r["thought_count"]),
+            verdicts=conn.parse_json(r["verdicts"]) or {},
             turn_count=int(r["last_seq"]),
             saved_turns=int(r["saved_seq"]),
             unsaved_turns=int(r["last_seq"]) - int(r["saved_seq"]),
-            acked_note=int(r["acked_note"]),
+            acked_thought=int(r["acked_thought"]),
             checking=settings.thoughts and _checking(conn.parse_json(r["pending"]) is not None, r["checking_since"]),
             created_at=r["created_at"],
             last_event_at=r["last_event_at"],
@@ -1479,9 +1474,9 @@ class SessionService:
                 **self._summary(conn, r).model_dump(),
                 request=r["goal"] or "",
                 files=[FileChange.model_validate(f) for f in (conn.parse_json(r["files"]) or [])],
-                checks=conn.parse_json(r["checks"]) or {},
-                notes=await _notes(conn, bank_id, session_id),
-                recent_checks=await _recent_checks(conn, bank_id, session_id),
+                outcomes=conn.parse_json(r["outcomes"]) or {},
+                thoughts=await _thoughts(conn, bank_id, session_id),
+                recent_moments=await _recent_moments(conn, bank_id, session_id),
                 turns_since_save=int(r["turns_since_save"]),
                 save_every_turns=get_config().session_save_every_turns,
                 # A turn end is named after the last message it ends: a newer last message is a turn
@@ -1588,8 +1583,8 @@ class SessionService:
             if number := NOTE_SEARCH_RE.fullmatch(q.strip()):
                 args.append(int(number.group(1)))
                 where += (
-                    f" OR EXISTS (SELECT 1 FROM {fq_table('session_checks')} c WHERE c.bank_id = $1"
-                    f" AND c.session_id = {fq_table('sessions')}.session_id AND c.note_number = ${len(args)})"
+                    f" OR EXISTS (SELECT 1 FROM {fq_table('session_moments')} c WHERE c.bank_id = $1"
+                    f" AND c.session_id = {fq_table('sessions')}.session_id AND c.thought_number = ${len(args)})"
                 )
             where += ")"
         if start is not None:
@@ -1625,7 +1620,7 @@ class SessionService:
                 f"DELETE FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
             )
             await conn.execute(
-                f"DELETE FROM {fq_table('session_checks')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
+                f"DELETE FROM {fq_table('session_moments')} WHERE bank_id = $1 AND session_id = $2", bank_id, session_id
             )
         if status.endswith(" 0"):
             raise SessionNotFoundError(session_id)

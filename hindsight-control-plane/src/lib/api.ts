@@ -92,9 +92,8 @@ export interface StatsSummary {
 }
 
 /** One live conversation a client streams into a bank (see components/sessions-view.tsx). */
-export interface SessionSummary {
-  session_id: string;
-  document_id: string;
+/** A session's flags and how its saves are retained (`settings` on its summary). */
+export interface SessionSettings {
   /** The conversation is saved into its document (memories are extracted from it). */
   document: boolean;
   /** Hindsight follows the session live and may send thoughts back to the agent. */
@@ -103,21 +102,32 @@ export interface SessionSummary {
   drop_saved_turns: boolean;
   /** Tool outputs are searchable. */
   index_tool_output: boolean;
+  tags?: string[] | null;
+  context?: string | null;
+  strategy?: string | null;
+}
+
+export type SessionVerdict = "used" | "known" | "not_needed" | "wrong";
+
+export interface SessionSummary {
+  session_id: string;
+  document_id: string;
+  settings: SessionSettings;
   /** Turns the session has stored: the last turn's `seq`. */
   turn_count: number;
   message_count: number;
-  check_count: number;
-  note_count: number;
-  /** Notes the agent told the user it used. */
-  credit_count: number;
-  /** Notes the agent told the user it did not need or found wrong. */
-  dismissed_count: number;
+  /** Moments checked against memory. */
+  checked_count: number;
+  /** Thoughts sent to the agent. */
+  thought_count: number;
+  /** The agent's answer about each thought, counted once per thought, by verdict. */
+  verdicts: Partial<Record<SessionVerdict, number>>;
   /** Turns saved into its document so far. */
   saved_turns: number;
   /** Turns waiting for the next save. */
   unsaved_turns: number;
-  /** The `seq` of the last note the client delivered to the agent. */
-  acked_note: number;
+  /** The `seq` of the last thought the client delivered to the agent. */
+  acked_thought: number;
   /** A live-session check is queued or running right now. */
   checking: boolean;
   created_at: string;
@@ -125,15 +135,15 @@ export interface SessionSummary {
   metadata: Record<string, unknown>;
 }
 
-export interface SessionNoteLog {
+export interface SessionThoughtLog {
   seq: number;
   /** Bank-wide number, shown as "#N" and searchable from the list. */
   number: number;
   text: string;
   trigger: string;
-  /** The moment the check judged, in short. Empty on notes from before it was kept. */
+  /** The moment the check judged, in short. */
   moment?: string;
-  /** The `seq` of the turn that made the moment. Missing on notes from before it was kept. */
+  /** The `seq` of the turn that made the moment. */
   turn_seq?: number | null;
   /** The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`. */
   from_seq?: number | null;
@@ -142,12 +152,12 @@ export interface SessionNoteLog {
   created_at: string;
   /** When the agent received it; null until then. */
   handed_at: string | null;
-  feedback: { verdict: "used" | "known" | "not_needed" | "wrong"; reason: string } | null;
-  /** How the server made the note, step by step. Missing on older notes. */
-  trace?: SessionNoteTrace | null;
+  feedback: { verdict: SessionVerdict; reason: string } | null;
+  /** How the server made the thought, step by step. */
+  trace?: SessionThoughtTrace | null;
 }
 
-interface SessionNoteTrace {
+interface SessionThoughtTrace {
   /** The question reflect was asked. */
   question: string;
   /** Exactly what reflect was told about the work. */
@@ -155,26 +165,27 @@ interface SessionNoteTrace {
   /** Reflect's searches and model calls, in order. */
   steps: Array<{ kind: string; ms: number; detail: string }>;
   memories: Array<{ id: string; text: string }>;
-  /** What reflect wrote, before the note went out. */
+  /** What reflect wrote, before the thought went out. */
   answer: string;
   quote_score?: number | null;
   reflect_ms: number;
 }
 
-/** One moment the watcher saw, checked or not (the session keeps its latest 200). */
-export interface SessionCheckRecord {
+/** One moment the watcher saw, checked or not. */
+export interface SessionMomentRecord {
   /** When it ended: the check's answer, or when the moment was set aside. */
   at: string;
-  /** When the watcher saw the moment. Missing on records from older servers. */
+  /** When the watcher saw the moment. */
   seen_at?: string | null;
   /** When its check began; null when it was never checked. */
   started_at?: string | null;
+  /** request or work. */
   trigger: string;
   moment: string;
-  /** note, silent, repeat, error, "skipped: <why>" or "not checked: <why>". */
+  /** thought, silent, repeat, error, "skipped: <why>" or "not checked: <why>". */
   outcome: string;
   ms?: number | null;
-  note_number?: number | null;
+  thought_number?: number | null;
   /** The `seq` of the turn that made the moment. */
   turn_seq?: number | null;
   /** The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`. */
@@ -183,7 +194,7 @@ export interface SessionCheckRecord {
   repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
   /** The number of the thought a `repeat` repeated. */
   repeat_of?: number | null;
-  /** What a `repeat` would have said (it is not among the notes). */
+  /** What a `repeat` would have said (it is not among the thoughts). */
   thought?: string | null;
   /** How many steps the moment holds: 1 for a request. */
   steps?: number | null;
@@ -253,15 +264,15 @@ export interface SessionFlags {
 export interface SessionDetail extends SessionSummary {
   /** The user's latest request. */
   request: string;
-  /** The agent is mid-turn (messages after the last turn end). Missing on older servers. */
+  /** The agent is mid-turn (messages after the last turn end). */
   turn_open?: boolean;
   files: Array<{ path: string; added: number; removed: number }>;
-  /** Check outcome -> count (note, silent, repeat, error, "skipped: host busy", ...). */
-  checks: Record<string, number>;
+  /** Moment outcome -> count (thought, silent, repeat, error, "skipped: host busy", ...). */
+  outcomes: Record<string, number>;
   /** Oldest first. */
-  notes: SessionNoteLog[];
-  /** The latest checks, oldest first. Missing on servers from before it was kept. */
-  recent_checks?: SessionCheckRecord[];
+  thoughts: SessionThoughtLog[];
+  /** The latest moments, oldest first. */
+  recent_moments: SessionMomentRecord[];
   /** Turns ended since the last save. */
   turns_since_save?: number;
   /** A save comes once this many turns have ended (with `document` on). */

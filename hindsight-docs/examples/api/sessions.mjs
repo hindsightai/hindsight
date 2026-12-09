@@ -38,23 +38,23 @@ const { data: appended } = await sdk.appendSessionEvents({
         ],
     },
 });
-console.log(appended.notes, appended.checking);
+console.log(appended.thoughts, appended.checking);
 // [/docs:sessions-append]
 
-// [docs:sessions-notes]
-// Notes come back with every append. `ack` is the seq of the last note you delivered:
-// the response carries the notes after it, so a note is handed over until you confirm it.
+// [docs:sessions-thoughts]
+// Thoughts come back with every append. `ack` is the seq of the last thought you delivered:
+// the response carries the thoughts after it, so a thought is handed over until you confirm it.
 let delivered = 0;
 const { data: polled } = await sdk.appendSessionEvents({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: { ack: delivered },
 });
-for (const note of polled.notes) {
-    console.log(`#${note.seq} ${note.text} (source: ${note.source?.document_id ?? 'memory'})`);
-    delivered = note.seq;
+for (const thought of polled.thoughts) {
+    console.log(`#${thought.number} ${thought.text} (source: ${thought.source?.document_id ?? 'memory'})`);
+    delivered = thought.seq;
 }
-// [/docs:sessions-notes]
+// [/docs:sessions-thoughts]
 
 // [docs:sessions-turn-end]
 // The end of a turn saves the conversation into the session's document
@@ -71,15 +71,15 @@ await sdk.appendSessionEvents({
 // [/docs:sessions-turn-end]
 
 // [docs:sessions-get]
-// One session: its counts, what the agent is working on, and every note with what the agent
-// said it did with it (used, not needed, or wrong).
+// One session: its counts, what the agent is working on, and every thought with what the agent
+// said it did with it (used, already had it, not needed, or wrong).
 const { data: s } = await sdk.getSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
 });
-console.log(s.request, s.files.map((f) => `${f.path} +${f.added} -${f.removed}`), s.checks);
-for (const note of s.notes) {
-    console.log(`#${note.number} [${note.trigger}] ${note.text}`, note.feedback?.verdict ?? '-');
+console.log(s.request, s.files.map((f) => `${f.path} +${f.added} -${f.removed}`), s.outcomes, s.verdicts);
+for (const thought of s.thoughts) {
+    console.log(`#${thought.number} [${thought.trigger}] ${thought.text}`, thought.feedback?.verdict ?? '-');
 }
 // [/docs:sessions-get]
 
@@ -96,17 +96,17 @@ for (const turn of page.items) {
     console.log(turn.seq, turn.role, turn.content, calls);
 }
 
-// Why each moment did or did not get a note: the latest checks, and the steps behind each note.
+// Why each moment did or did not get a thought: the latest moments, and the steps behind each thought.
 const { data: detail } = await sdk.getSession({
     client: apiClient,
     path: { bank_id: 'my-bank', session_id: sessionId },
 });
-for (const check of detail.recent_checks) {
-    console.log(check.at, check.trigger, check.moment, check.outcome, check.gate);
+for (const moment of detail.recent_moments) {
+    console.log(moment.at, moment.trigger, moment.moment, moment.outcome);
 }
-for (const note of detail.notes) {
-    console.log(`#${note.number} at ${note.moment}, gate ${note.gate}`);
-    for (const step of note.trace?.steps ?? []) {
+for (const thought of detail.thoughts) {
+    console.log(`#${thought.number} at ${thought.moment}`);
+    for (const step of thought.trace?.steps ?? []) {
         console.log(`  ${step.kind} (${step.ms}ms): ${step.detail}`);
     }
 }
@@ -132,7 +132,7 @@ const { data: updated } = await sdk.updateSession({
     path: { bank_id: 'my-bank', session_id: sessionId },
     body: { thoughts: false },
 });
-console.log(updated.document, updated.thoughts, updated.drop_saved_turns, updated.index_tool_output);
+console.log(updated.settings.document, updated.settings.thoughts, updated.settings.drop_saved_turns, updated.settings.index_tool_output);
 // [/docs:sessions-update]
 
 // [docs:sessions-list]
@@ -142,7 +142,7 @@ const { data: sessions } = await sdk.listSessions({
     query: { limit: 20 },
 });
 for (const s of sessions.items) {
-    console.log(s.session_id, s.last_event_at, s.note_count);
+    console.log(s.session_id, s.last_event_at, s.thought_count);
 }
 // [/docs:sessions-list]
 

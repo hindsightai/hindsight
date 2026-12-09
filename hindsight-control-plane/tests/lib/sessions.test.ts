@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SessionDetail, SessionNoteLog, SessionTurn } from "@/lib/api";
+import type { SessionDetail, SessionThoughtLog, SessionTurn } from "@/lib/api";
 import {
   buildTrace,
   busiestColumn,
@@ -42,7 +42,7 @@ const agent = (
   })),
 });
 
-const note = (minute: number, verdict?: "used" | "wrong"): SessionNoteLog => ({
+const note = (minute: number, verdict?: "used" | "wrong"): SessionThoughtLog => ({
   seq: minute,
   number: 100 + minute,
   text: "note",
@@ -97,22 +97,23 @@ describe("sessions", () => {
   it("counts each stage of the pipeline from the detail", () => {
     const counts = pipelineCounts({
       message_count: 40,
-      check_count: 12,
-      note_count: 2,
-      credit_count: 1,
-      checks: {
-        note: 2,
+      checked_count: 12,
+      thought_count: 2,
+      verdicts: { used: 1, wrong: 1 },
+      outcomes: {
+        thought: 2,
         repeat: 1,
         silent: 8,
         "skipped: host busy": 3,
         "skipped: note limit reached": 5,
         "not checked: replaced by a newer edit": 4,
       },
-      notes: [note(1, "used"), note(2, "wrong")],
+      thoughts: [note(1, "used")],
     } as unknown as SessionDetail);
     expect(counts.skippedTotal).toBe(8);
     expect(counts.notChecked).toBe(4);
     expect(counts.skipped[0]).toEqual({ reason: "note limit reached", count: 5 });
+    // Verdicts come from the server's counts, not the thoughts list (retention drops old ones).
     expect(counts).toMatchObject({ sent: 2, used: 1, wrong: 1, notNeeded: 0 });
   });
 
@@ -270,14 +271,14 @@ describe("summary sentences", () => {
     expect(
       thoughtSummary(
         {
-          trigger: "task",
+          trigger: "request",
           moment: "",
           feedback: { verdict: "not_needed", reason: "  already done " },
         },
         "Don't care if you break my codex"
       )
     ).toEqual({
-      kind: "task",
+      kind: "request",
       text: "Don't care if you break my codex",
       verdict: "not_needed",
       reason: "already done",
@@ -395,7 +396,7 @@ describe("one check on the workflow", () => {
     expect(cycleOf(at("repeat"), undefined)).toMatchObject({ stage: "sent", exit: "repeat" });
   });
   it("follows a sent thought to the agent's answer", () => {
-    const sent = at("note");
+    const sent = at("thought");
     expect(cycleOf(sent, { feedback: { verdict: "used", reason: "" } })).toEqual({
       stage: "verdict",
       exit: "used",

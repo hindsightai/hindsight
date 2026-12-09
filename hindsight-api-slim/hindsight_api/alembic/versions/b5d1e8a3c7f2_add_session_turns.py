@@ -5,10 +5,10 @@ call) in its own row, and dropped them once saved: the conversation could be rea
 document. Now every message the client sends is a row of ``session_turns``, numbered by ``seq`` in
 the session, with tool outputs kept. A save reads the turns after ``sessions.saved_seq``.
 
-``session_checks`` holds one row per moment the watcher saw (checked or set aside): its short record
-in ``record``, and on the rows that wrote a thought the thought itself in ``note``, with its number in
-the session (``note_seq``, what a client acknowledges) and in the bank (``note_number``, what the agent
-names). A check inserts one row and a verdict updates one, where the session row's arrays were
+``session_moments`` holds one row per moment the watcher saw (checked or set aside): its short record
+in ``record``, and on the rows that wrote a thought the thought itself in ``thought``, with its number in
+the session (``thought_seq``, what a client acknowledges) and in the bank (``thought_number``, what the
+agent names). A check inserts one row and a verdict updates one, where the session row's arrays were
 rewritten whole on each (2026-12-09).
 
 Both tables are kept ``HINDSIGHT_API_SESSION_RETENTION_DAYS`` (by ``created_at`` / ``at``, indexed for
@@ -70,32 +70,32 @@ def _pg_upgrade() -> None:
     op.execute(f"CREATE INDEX IF NOT EXISTS idx_session_turns_created ON {schema}session_turns (created_at)")
     op.execute(
         f"""
-        CREATE TABLE IF NOT EXISTS {schema}session_checks (
+        CREATE TABLE IF NOT EXISTS {schema}session_moments (
             bank_id     TEXT NOT NULL,
             session_id  TEXT NOT NULL,
             seq         BIGINT NOT NULL,
             at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-            note_seq    INTEGER,
-            note_number INTEGER,
+            thought_seq    INTEGER,
+            thought_number INTEGER,
             record      JSONB NOT NULL,
-            note        JSONB,
+            thought     JSONB,
             PRIMARY KEY (bank_id, session_id, seq),
             FOREIGN KEY (bank_id) REFERENCES {schema}banks(bank_id) ON DELETE CASCADE
         )
         """
     )
-    op.execute(f"CREATE INDEX IF NOT EXISTS idx_session_checks_at ON {schema}session_checks (at)")
+    op.execute(f"CREATE INDEX IF NOT EXISTS idx_session_moments_at ON {schema}session_moments (at)")
     # A thought by its number in the bank: the session list's "#123" search, and the notes an earlier
     # run of a job set aside.
     op.execute(
-        f"CREATE INDEX IF NOT EXISTS idx_session_checks_note_number ON {schema}session_checks (bank_id, note_number) "
-        "WHERE note_number IS NOT NULL"
+        f"CREATE INDEX IF NOT EXISTS idx_session_moments_thought_number ON {schema}session_moments (bank_id, thought_number) "
+        "WHERE thought_number IS NOT NULL"
     )
 
 
 def _pg_downgrade() -> None:
     schema = _pg_schema_prefix()
-    op.execute(f"DROP TABLE IF EXISTS {schema}session_checks")
+    op.execute(f"DROP TABLE IF EXISTS {schema}session_moments")
     op.execute(f"DROP TABLE IF EXISTS {schema}session_turns")
 
 
@@ -133,30 +133,30 @@ def _oracle_upgrade() -> None:
     _oracle_execute_ignoring("CREATE INDEX idx_session_turns_created ON session_turns (created_at)", -955)
     _oracle_execute_ignoring(
         """
-        CREATE TABLE session_checks (
+        CREATE TABLE session_moments (
             bank_id     VARCHAR2(256) NOT NULL,
             session_id  VARCHAR2(256) NOT NULL,
             seq         NUMBER(19) NOT NULL,
             at          TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
-            note_seq    NUMBER(10),
-            note_number NUMBER(10),
-            record      CLOB NOT NULL CONSTRAINT session_checks_record_json CHECK (record IS JSON),
-            note        CLOB CONSTRAINT session_checks_note_json CHECK (note IS JSON),
-            CONSTRAINT pk_session_checks PRIMARY KEY (bank_id, session_id, seq),
-            CONSTRAINT fk_session_checks_bank FOREIGN KEY (bank_id) REFERENCES banks(bank_id) ON DELETE CASCADE
+            thought_seq    NUMBER(10),
+            thought_number NUMBER(10),
+            record      CLOB NOT NULL CONSTRAINT session_moments_record_json CHECK (record IS JSON),
+            thought     CLOB CONSTRAINT session_moments_thought_json CHECK (thought IS JSON),
+            CONSTRAINT pk_session_moments PRIMARY KEY (bank_id, session_id, seq),
+            CONSTRAINT fk_session_moments_bank FOREIGN KEY (bank_id) REFERENCES banks(bank_id) ON DELETE CASCADE
         )
         """,
         -955,
     )
-    _oracle_execute_ignoring("CREATE INDEX idx_session_checks_at ON session_checks (at)", -955)
+    _oracle_execute_ignoring("CREATE INDEX idx_session_moments_at ON session_moments (at)", -955)
     # No partial index on Oracle: a row whose key is all NULL is not stored in a B-tree anyway.
     _oracle_execute_ignoring(
-        "CREATE INDEX idx_session_checks_note_number ON session_checks (bank_id, note_number)", -955
+        "CREATE INDEX idx_session_moments_thought_number ON session_moments (bank_id, thought_number)", -955
     )
 
 
 def _oracle_downgrade() -> None:
-    _oracle_execute_ignoring("DROP TABLE session_checks", -942)
+    _oracle_execute_ignoring("DROP TABLE session_moments", -942)
     _oracle_execute_ignoring("DROP TABLE session_turns", -942)
 
 

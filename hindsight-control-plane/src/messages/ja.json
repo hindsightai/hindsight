@@ -2956,11 +2956,11 @@
     "writtenAt": "{when} に作成",
     "handedAt": "{when} にエージェントへ渡しました",
     "trigger": {
-      "task": "リクエスト",
+      "request": "リクエスト",
       "work": "エージェントの作業"
     },
     "outcome": {
-      "note": "ソート送信",
+      "thought": "ソート送信",
       "silent": "追加なし",
       "repeat": "既出",
       "skipped": "スキップ",
@@ -3077,7 +3077,7 @@
     "timingChecked": "{time} でチェック",
     "timingEnded": "{time} に終了",
     "sumMoment": {
-      "task": "{text, select, none {あなたが新しい依頼をしました。} other {あなたの依頼：「{text}」。}}",
+      "request": "{text, select, none {あなたが新しい依頼をしました。} other {あなたの依頼：「{text}」。}}",
       "other": "{text, select, none {何かが起きました。} other {「{text}」。}}",
       "work": "{text, select, none {エージェントが作業しました。} other {エージェント：「{text}」。}}"
     },
@@ -3089,7 +3089,7 @@
       "none": "エージェントはまだ回答していません。"
     },
     "sumCheck": {
-      "note": "Hindsight は記憶を確認し、エージェント向けに考えを書きました。",
+      "thought": "Hindsight は記憶を確認し、エージェント向けに考えを書きました。",
       "silent": "Hindsight は記憶を確認しましたが、伝えることはありませんでした。",
       "repeat": "Hindsight は同じことをすでに伝えていたので黙っていました。",
       "error": "チェックが失敗しました。",
@@ -3143,11 +3143,11 @@
     "traceRawCount": "読み込んだ {count} ターン（保存されたまま）",
     "pillNote": "思考 #{number}",
     "cycleWhat": {
-      "task": "このリクエスト",
+      "request": "このリクエスト",
       "work": "エージェントの作業"
     },
     "cycleSays": {
-      "note": "Hindsight は{what}をメモリと照合し、思考 #{number} を送りました。",
+      "thought": "Hindsight は{what}をメモリと照合し、思考 #{number} を送りました。",
       "silent": "Hindsight は{what}をメモリと照合しましたが、追加することはありませんでした。",
       "repeat": "Hindsight は{what}について見つけましたが、すでに伝えていました。",
       "skipped": "Hindsight は{what}をスキップしました：{reason}。",

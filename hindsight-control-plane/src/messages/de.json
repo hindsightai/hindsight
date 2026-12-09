@@ -2956,11 +2956,11 @@
     "writtenAt": "geschrieben {when}",
     "handedAt": "an den Agenten übergeben {when}",
     "trigger": {
-      "task": "Anfrage",
+      "request": "Anfrage",
       "work": "Arbeit des Agenten"
     },
     "outcome": {
-      "note": "Gedanke gesendet",
+      "thought": "Gedanke gesendet",
       "silent": "nichts hinzuzufügen",
       "repeat": "schon gesagt",
       "skipped": "übersprungen",
@@ -3077,7 +3077,7 @@
     "timingChecked": "in {time} geprüft",
     "timingEnded": "beendet um {time}",
     "sumMoment": {
-      "task": "{text, select, none {Du hast etwas Neues angefragt.} other {Du hast gefragt: „{text}“.}}",
+      "request": "{text, select, none {Du hast etwas Neues angefragt.} other {Du hast gefragt: „{text}“.}}",
       "other": "{text, select, none {Etwas ist passiert.} other {„{text}“.}}",
       "work": "{text, select, none {Der Agent hat gearbeitet.} other {Der Agent: „{text}“.}}"
     },
@@ -3089,7 +3089,7 @@
       "none": "Der Agent hat noch nicht geantwortet."
     },
     "sumCheck": {
-      "note": "Hindsight prüfte das Gedächtnis und schrieb einen Gedanken für den Agenten.",
+      "thought": "Hindsight prüfte das Gedächtnis und schrieb einen Gedanken für den Agenten.",
       "silent": "Hindsight prüfte das Gedächtnis und hatte nichts zu sagen.",
       "repeat": "Hindsight hatte dasselbe schon gesagt und blieb still.",
       "error": "Die Prüfung schlug fehl.",
@@ -3143,11 +3143,11 @@
     "traceRawCount": "{count, plural, one {# Eintrag geladen, wie gespeichert} other {# Einträge geladen, wie gespeichert}}",
     "pillNote": "Gedanke #{number}",
     "cycleWhat": {
-      "task": "diese Anfrage",
+      "request": "diese Anfrage",
       "work": "die Arbeit des Agenten"
     },
     "cycleSays": {
-      "note": "Hindsight hat {what} mit dem Gedächtnis abgeglichen und Gedanke #{number} gesendet.",
+      "thought": "Hindsight hat {what} mit dem Gedächtnis abgeglichen und Gedanke #{number} gesendet.",
       "silent": "Hindsight hat {what} mit dem Gedächtnis abgeglichen und hatte nichts hinzuzufügen.",
       "repeat": "Hindsight fand etwas zu {what}, hatte es aber schon gesagt.",
       "skipped": "Hindsight hat {what} übersprungen: {reason}.",

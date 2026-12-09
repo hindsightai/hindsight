@@ -7,7 +7,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gitWithTimeout } from "./git";
-import type { FileChange, SessionNote } from "./session-events";
+import type { FileChange, SessionThought } from "./session-events";
 
 /**
  * How the agent hears a note. Notes read as Hindsight's thoughts — memory as a stream of
@@ -90,7 +90,7 @@ const git = (cwd: string, ...args: string[]): string => {
  * rebuilt each attempt) agents ran `git cat-file` on it, called the note "a fabricated citation" and
  * set aside correct rules with it (2 nudges in 5 tasks).
  */
-function whereFor(source: SessionNote["source"], cwd?: string): string {
+function whereFor(source: SessionThought["source"], cwd?: string): string {
   const id = source?.document_id ?? "";
   if (id.startsWith("git:")) {
     const sha = id.slice(4, 16);
@@ -107,7 +107,7 @@ function whereFor(source: SessionNote["source"], cwd?: string): string {
  * What the agent reads for a note: the note, where its source is and the source's own words, then
  * a reminder to credit it (a note can land long after the session-start declaration).
  */
-export function renderNote(n: SessionNote, cwd?: string): string {
+export function renderNote(n: SessionThought, cwd?: string): string {
   const quote = n.source?.quote ?? "";
   // The bank-wide number: the server reads the agent's line by it, and the user can search it.
   const num = n.number ?? n.seq;

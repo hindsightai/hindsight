@@ -474,8 +474,8 @@ async def _iter_bank_row_pages(conn_or_backend: Any, table: str, bank_id: str) -
         yield [{k: v for k, v in dict(row).items() if k not in _DERIVED_COLUMNS} for row in rows]
 
 
-async def _iter_session_turn_pages(conn_or_backend: Any, bank_id: str) -> AsyncIterator[list[dict]]:
-    """The bank's session turns, ``_ROW_PAGE`` at a time in (session, seq) order. Their key is two
+async def _iter_session_seq_pages(conn_or_backend: Any, bank_id: str, table: str) -> AsyncIterator[list[dict]]:
+    """The bank's session turns or moments, ``_ROW_PAGE`` at a time in (session, seq) order. Their key is two
     columns, which ``iter_keyset_pages`` does not page by; written out rather than with a row-value
     comparison, which Oracle lacks. ``search_vector`` is stripped: the target writes its own."""
     after: tuple[str, int] | None = None
@@ -488,7 +488,7 @@ async def _iter_session_turn_pages(conn_or_backend: Any, bank_id: str) -> AsyncI
         args.append(_ROW_PAGE)
         async with as_connection(conn_or_backend) as conn:
             rows = await conn.fetch(
-                f"SELECT * FROM {fq_table('session_turns')} WHERE bank_id = $1{bound} "
+                f"SELECT * FROM {fq_table(table)} WHERE bank_id = $1{bound} "
                 f"ORDER BY session_id, seq LIMIT ${len(args)}",
                 *args,
             )
@@ -674,7 +674,8 @@ async def stream_export_bank(
             ),
             "data/invalidated_memory_units.json": _iter_invalidated_units(conn_or_backend, bank_id, memories),
             "data/sessions.json": _iter_bank_row_pages(conn_or_backend, "sessions", bank_id),
-            "data/session_turns.json": _iter_session_turn_pages(conn_or_backend, bank_id),
+            "data/session_turns.json": _iter_session_seq_pages(conn_or_backend, bank_id, "session_turns"),
+            "data/session_moments.json": _iter_session_seq_pages(conn_or_backend, bank_id, "session_moments"),
         }
         for entry, row_pages in data_sections.items():
             async for chunk in write_row_pages(entry, row_pages):

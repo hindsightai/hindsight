@@ -2956,11 +2956,11 @@
     "writtenAt": "{when}寫低",
     "handedAt": "{when}交俾代理",
     "trigger": {
-      "task": "請求",
+      "request": "請求",
       "work": "代理嘅工作"
     },
     "outcome": {
-      "note": "已傳送諗法",
+      "thought": "已傳送諗法",
       "silent": "冇嘢補充",
       "repeat": "講過喇",
       "skipped": "已略過",
@@ -3077,7 +3077,7 @@
     "timingChecked": "用 {time} 檢查",
     "timingEnded": "{time} 完咗",
     "sumMoment": {
-      "task": "{text, select, none {你提出咗新請求。} other {你嘅請求：「{text}」。}}",
+      "request": "{text, select, none {你提出咗新請求。} other {你嘅請求：「{text}」。}}",
       "other": "{text, select, none {發生咗啲嘢。} other {「{text}」。}}",
       "work": "{text, select, none {代理做咗啲嘢。} other {代理：「{text}」。}}"
     },
@@ -3089,7 +3089,7 @@
       "none": "代理仲未回應。"
     },
     "sumCheck": {
-      "note": "Hindsight 查咗記憶，幫代理寫咗個諗法。",
+      "thought": "Hindsight 查咗記憶，幫代理寫咗個諗法。",
       "silent": "Hindsight 查咗記憶，冇嘢要講。",
       "repeat": "Hindsight 已經講過同樣嘅嘢，所以冇出聲。",
       "error": "檢查失敗。",
@@ -3143,11 +3143,11 @@
     "traceRawCount": "已載入 {count} 個回合（原樣）",
     "pillNote": "想法 #{number}",
     "cycleWhat": {
-      "task": "呢個請求",
+      "request": "呢個請求",
       "work": "代理嘅工作"
     },
     "cycleSays": {
-      "note": "Hindsight 將{what}同記憶核對，送出咗想法 #{number}。",
+      "thought": "Hindsight 將{what}同記憶核對，送出咗想法 #{number}。",
       "silent": "Hindsight 將{what}同記憶核對，冇嘢補充。",
       "repeat": "Hindsight 為{what}搵到啲嘢，但之前已經講過。",
       "skipped": "Hindsight 跳過咗{what}：{reason}。",

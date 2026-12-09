@@ -22,7 +22,7 @@ def _call(call_id: str, tool: str = "anything", **args: object) -> tuple[str, st
 def test_a_request_is_a_task_moment_and_becomes_the_goal():
     s = W.WatchState()
     _feed(s, ("message", "user", {"text": "Fix the rounding in pay/rounding.py"}))
-    assert s.pending is not None and s.pending.trigger == "task" and s.pending.seq == 1
+    assert s.pending is not None and s.pending.trigger == "request" and s.pending.seq == 1
     assert s.goal == "Fix the rounding in pay/rounding.py"
 
 
@@ -43,7 +43,7 @@ def test_work_after_a_waiting_request_is_held_until_its_heads_up_is_taken():
         ("message", "user", {"text": "Fix the bug"}),
         ("message", "assistant", {"text": "I'll look at the rounding module first and then change the mode used."}),
     )
-    assert s.pending is not None and s.pending.trigger == "task"
+    assert s.pending is not None and s.pending.trigger == "request"
     assert s.batch == ["agent said: I'll look at the rounding module first and then change the mode used."]
     assert s.batch_ready
     W.take_moment(s)
@@ -120,7 +120,7 @@ def test_take_moment_carries_the_steps_and_files_it_is_judged_against():
     _feed(s, ("message", "user", {"text": "Fix the bug"}))
     W.read_files(s, [W.FileChange(path="pay/rounding.py", added=2, removed=1)])
     m = W.take_moment(s)
-    assert m is not None and m.trigger == "task" and s.pending is None
+    assert m is not None and m.trigger == "request" and s.pending is None
     assert m.recent == ["the user asked: Fix the bug"] and [f.path for f in m.files] == ["pay/rounding.py"]
     assert W.take_moment(s) is None
 
@@ -170,13 +170,13 @@ def test_the_end_of_a_turn_drops_the_work_not_checked_yet_but_not_a_request():
     assert ended.reason == "the turn ended before it was checked" and ended.trigger == "work"
     assert s.pending is None and s.batch == [] and s.batch_actions == 0
     _feed(s, ("message", "user", {"text": "Now fix the footer links please"}), ("turn_end", "assistant", {}))
-    assert s.pending is not None and s.pending.trigger == "task"
+    assert s.pending is not None and s.pending.trigger == "request"
 
 
 def test_the_same_request_is_judged_once_and_a_note_never_repeats_in_words_or_memories():
     s = W.WatchState()
-    a = W.Moment(trigger="task", text="Fix the rounding of half cents.", recent=[])
-    b = W.Moment(trigger="task", text="Fix the rounding of half cents.\n", recent=[])
+    a = W.Moment(trigger="request", text="Fix the rounding of half cents.", recent=[])
+    b = W.Moment(trigger="request", text="Fix the rounding of half cents.\n", recent=[])
     assert W.skip_reason(s, a) is None and W.skip_reason(s, b) == "already judged"
     W.record_note(s, "Before you change round_cents: half cents round down.", ["m1", "m2"])
     assert W.is_repeat(s, "Before you change round_cents: half cents round down.\n", ["m9"]) == "same_words"
@@ -193,7 +193,7 @@ def test_a_request_that_names_no_work_gets_no_heads_up():
     """'/ship-it' searched memory by its own words and got a note about whatever shared them."""
 
     def reason(text: str) -> str | None:
-        return W.skip_reason(W.WatchState(), W.Moment(trigger="task", text=text, recent=[]))
+        return W.skip_reason(W.WatchState(), W.Moment(trigger="request", text=text, recent=[]))
 
     assert reason("/ship-it") == "request names no work"
     assert reason("obs cleanup? https://github.com/acme/app/issues/12") == "request names no work"
@@ -262,7 +262,7 @@ def test_a_follow_up_keeps_the_earlier_requests_for_conflict_checks():
     ctx = W.situation(s.goal, work, [], [], "", s.earlier_goals)
     assert ctx.startswith("EARLIER IN THIS SESSION I ASKED (still part of my request):\nMake the gateway")
     assert "EARLIER" not in W.situation(
-        s.goal, W.Moment(trigger="task", text=s.goal, recent=[]), [], [], "", s.earlier_goals
+        s.goal, W.Moment(trigger="request", text=s.goal, recent=[]), [], [], "", s.earlier_goals
     )
 
 
@@ -287,7 +287,7 @@ def test_every_moment_the_watcher_sees_is_either_pending_or_passed_with_a_reason
     assert W.read_step(state, W.Step(kind="ask", text="Fix the rounding in pay/rounding.py please"), at="t1") == []
     # A newer request replaces one still waiting.
     (old,) = W.read_step(state, W.Step(kind="ask", text="Actually fix the footer links first please"), at="t2")
-    assert (old.trigger, old.at, old.reason) == ("task", "t1", "replaced by a newer request")
+    assert (old.trigger, old.at, old.reason) == ("request", "t1", "replaced by a newer request")
     W.take_moment(state)
     W.read_step(
         state, W.Step(kind="say", text="I will look at rounding.py and change the half-cent rule now."), at="t3"
@@ -295,7 +295,7 @@ def test_every_moment_the_watcher_sees_is_either_pending_or_passed_with_a_reason
     # A new request comes before the work still waiting from the last one.
     (work,) = W.read_step(state, W.Step(kind="ask", text="Stop and update the changelog for the release"), at="t4")
     assert (work.trigger, work.at, work.reason) == ("work", "t3", "a new request came first")
-    assert state.pending is not None and state.pending.trigger == "task"
+    assert state.pending is not None and state.pending.trigger == "request"
 
 
 def test_a_note_that_says_nothing_is_wrong_is_not_sent():
@@ -314,9 +314,9 @@ def test_the_latest_step_comes_first_in_a_work_check():
     m = W.Moment(trigger="work", text="agent called Bash: {}\nagent said: the dev key isn't on this machine", recent=[])
     ctx = W.situation("run the evals on dev Gemma", m, [])
     assert ctx.startswith("MY LATEST STEP:\nagent said: the dev key isn't on this machine")
-    assert not W.situation("run the evals", W.Moment(trigger="task", text="run the evals", recent=[]), []).startswith(
-        "MY LATEST"
-    )
+    assert not W.situation(
+        "run the evals", W.Moment(trigger="request", text="run the evals", recent=[]), []
+    ).startswith("MY LATEST")
 
 
 def test_a_batch_is_labelled_by_what_the_agent_said_and_counts_its_steps():

@@ -17,11 +17,11 @@ import (
 	"fmt"
 )
 
-// checks if the CheckRecord type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &CheckRecord{}
+// checks if the MomentRecord type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &MomentRecord{}
 
-// CheckRecord One moment the watcher saw, as the session keeps its latest ones (``recent_checks``): checked or not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
-type CheckRecord struct {
+// MomentRecord One moment the watcher saw, as the session keeps its latest ones (``recent_moments``): checked or not, and how it ended. Enough to see why a moment got a thought or not, never what memory said.
+type MomentRecord struct {
 	// When it ended: the check's answer, or when the moment was set aside.
 	At time.Time `json:"at"`
 	SeenAt NullableTime `json:"seen_at,omitempty"`
@@ -31,24 +31,24 @@ type CheckRecord struct {
 	Moment string `json:"moment"`
 	TurnSeq NullableInt32 `json:"turn_seq,omitempty"`
 	FromSeq NullableInt32 `json:"from_seq,omitempty"`
-	// note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
+	// thought, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
 	Outcome string `json:"outcome"`
 	Ms NullableInt32 `json:"ms,omitempty"`
-	NoteNumber NullableInt32 `json:"note_number,omitempty"`
+	ThoughtNumber NullableInt32 `json:"thought_number,omitempty"`
 	RepeatReason NullableString `json:"repeat_reason,omitempty"`
 	RepeatOf NullableInt32 `json:"repeat_of,omitempty"`
 	Thought NullableString `json:"thought,omitempty"`
 	Steps NullableInt32 `json:"steps,omitempty"`
 }
 
-type _CheckRecord CheckRecord
+type _MomentRecord MomentRecord
 
-// NewCheckRecord instantiates a new CheckRecord object
+// NewMomentRecord instantiates a new MomentRecord object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewCheckRecord(at time.Time, trigger string, moment string, outcome string) *CheckRecord {
-	this := CheckRecord{}
+func NewMomentRecord(at time.Time, trigger string, moment string, outcome string) *MomentRecord {
+	this := MomentRecord{}
 	this.At = at
 	this.Trigger = trigger
 	this.Moment = moment
@@ -56,16 +56,16 @@ func NewCheckRecord(at time.Time, trigger string, moment string, outcome string)
 	return &this
 }
 
-// NewCheckRecordWithDefaults instantiates a new CheckRecord object
+// NewMomentRecordWithDefaults instantiates a new MomentRecord object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewCheckRecordWithDefaults() *CheckRecord {
-	this := CheckRecord{}
+func NewMomentRecordWithDefaults() *MomentRecord {
+	this := MomentRecord{}
 	return &this
 }
 
 // GetAt returns the At field value
-func (o *CheckRecord) GetAt() time.Time {
+func (o *MomentRecord) GetAt() time.Time {
 	if o == nil {
 		var ret time.Time
 		return ret
@@ -76,7 +76,7 @@ func (o *CheckRecord) GetAt() time.Time {
 
 // GetAtOk returns a tuple with the At field value
 // and a boolean to check if the value has been set.
-func (o *CheckRecord) GetAtOk() (*time.Time, bool) {
+func (o *MomentRecord) GetAtOk() (*time.Time, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -84,12 +84,12 @@ func (o *CheckRecord) GetAtOk() (*time.Time, bool) {
 }
 
 // SetAt sets field value
-func (o *CheckRecord) SetAt(v time.Time) {
+func (o *MomentRecord) SetAt(v time.Time) {
 	o.At = v
 }
 
 // GetSeenAt returns the SeenAt field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetSeenAt() time.Time {
+func (o *MomentRecord) GetSeenAt() time.Time {
 	if o == nil || IsNil(o.SeenAt.Get()) {
 		var ret time.Time
 		return ret
@@ -100,7 +100,7 @@ func (o *CheckRecord) GetSeenAt() time.Time {
 // GetSeenAtOk returns a tuple with the SeenAt field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetSeenAtOk() (*time.Time, bool) {
+func (o *MomentRecord) GetSeenAtOk() (*time.Time, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -108,7 +108,7 @@ func (o *CheckRecord) GetSeenAtOk() (*time.Time, bool) {
 }
 
 // HasSeenAt returns a boolean if a field has been set.
-func (o *CheckRecord) HasSeenAt() bool {
+func (o *MomentRecord) HasSeenAt() bool {
 	if o != nil && o.SeenAt.IsSet() {
 		return true
 	}
@@ -117,21 +117,21 @@ func (o *CheckRecord) HasSeenAt() bool {
 }
 
 // SetSeenAt gets a reference to the given NullableTime and assigns it to the SeenAt field.
-func (o *CheckRecord) SetSeenAt(v time.Time) {
+func (o *MomentRecord) SetSeenAt(v time.Time) {
 	o.SeenAt.Set(&v)
 }
 // SetSeenAtNil sets the value for SeenAt to be an explicit nil
-func (o *CheckRecord) SetSeenAtNil() {
+func (o *MomentRecord) SetSeenAtNil() {
 	o.SeenAt.Set(nil)
 }
 
 // UnsetSeenAt ensures that no value is present for SeenAt, not even an explicit nil
-func (o *CheckRecord) UnsetSeenAt() {
+func (o *MomentRecord) UnsetSeenAt() {
 	o.SeenAt.Unset()
 }
 
 // GetStartedAt returns the StartedAt field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetStartedAt() time.Time {
+func (o *MomentRecord) GetStartedAt() time.Time {
 	if o == nil || IsNil(o.StartedAt.Get()) {
 		var ret time.Time
 		return ret
@@ -142,7 +142,7 @@ func (o *CheckRecord) GetStartedAt() time.Time {
 // GetStartedAtOk returns a tuple with the StartedAt field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetStartedAtOk() (*time.Time, bool) {
+func (o *MomentRecord) GetStartedAtOk() (*time.Time, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -150,7 +150,7 @@ func (o *CheckRecord) GetStartedAtOk() (*time.Time, bool) {
 }
 
 // HasStartedAt returns a boolean if a field has been set.
-func (o *CheckRecord) HasStartedAt() bool {
+func (o *MomentRecord) HasStartedAt() bool {
 	if o != nil && o.StartedAt.IsSet() {
 		return true
 	}
@@ -159,21 +159,21 @@ func (o *CheckRecord) HasStartedAt() bool {
 }
 
 // SetStartedAt gets a reference to the given NullableTime and assigns it to the StartedAt field.
-func (o *CheckRecord) SetStartedAt(v time.Time) {
+func (o *MomentRecord) SetStartedAt(v time.Time) {
 	o.StartedAt.Set(&v)
 }
 // SetStartedAtNil sets the value for StartedAt to be an explicit nil
-func (o *CheckRecord) SetStartedAtNil() {
+func (o *MomentRecord) SetStartedAtNil() {
 	o.StartedAt.Set(nil)
 }
 
 // UnsetStartedAt ensures that no value is present for StartedAt, not even an explicit nil
-func (o *CheckRecord) UnsetStartedAt() {
+func (o *MomentRecord) UnsetStartedAt() {
 	o.StartedAt.Unset()
 }
 
 // GetTrigger returns the Trigger field value
-func (o *CheckRecord) GetTrigger() string {
+func (o *MomentRecord) GetTrigger() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -184,7 +184,7 @@ func (o *CheckRecord) GetTrigger() string {
 
 // GetTriggerOk returns a tuple with the Trigger field value
 // and a boolean to check if the value has been set.
-func (o *CheckRecord) GetTriggerOk() (*string, bool) {
+func (o *MomentRecord) GetTriggerOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -192,12 +192,12 @@ func (o *CheckRecord) GetTriggerOk() (*string, bool) {
 }
 
 // SetTrigger sets field value
-func (o *CheckRecord) SetTrigger(v string) {
+func (o *MomentRecord) SetTrigger(v string) {
 	o.Trigger = v
 }
 
 // GetMoment returns the Moment field value
-func (o *CheckRecord) GetMoment() string {
+func (o *MomentRecord) GetMoment() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -208,7 +208,7 @@ func (o *CheckRecord) GetMoment() string {
 
 // GetMomentOk returns a tuple with the Moment field value
 // and a boolean to check if the value has been set.
-func (o *CheckRecord) GetMomentOk() (*string, bool) {
+func (o *MomentRecord) GetMomentOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -216,12 +216,12 @@ func (o *CheckRecord) GetMomentOk() (*string, bool) {
 }
 
 // SetMoment sets field value
-func (o *CheckRecord) SetMoment(v string) {
+func (o *MomentRecord) SetMoment(v string) {
 	o.Moment = v
 }
 
 // GetTurnSeq returns the TurnSeq field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetTurnSeq() int32 {
+func (o *MomentRecord) GetTurnSeq() int32 {
 	if o == nil || IsNil(o.TurnSeq.Get()) {
 		var ret int32
 		return ret
@@ -232,7 +232,7 @@ func (o *CheckRecord) GetTurnSeq() int32 {
 // GetTurnSeqOk returns a tuple with the TurnSeq field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetTurnSeqOk() (*int32, bool) {
+func (o *MomentRecord) GetTurnSeqOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -240,7 +240,7 @@ func (o *CheckRecord) GetTurnSeqOk() (*int32, bool) {
 }
 
 // HasTurnSeq returns a boolean if a field has been set.
-func (o *CheckRecord) HasTurnSeq() bool {
+func (o *MomentRecord) HasTurnSeq() bool {
 	if o != nil && o.TurnSeq.IsSet() {
 		return true
 	}
@@ -249,21 +249,21 @@ func (o *CheckRecord) HasTurnSeq() bool {
 }
 
 // SetTurnSeq gets a reference to the given NullableInt32 and assigns it to the TurnSeq field.
-func (o *CheckRecord) SetTurnSeq(v int32) {
+func (o *MomentRecord) SetTurnSeq(v int32) {
 	o.TurnSeq.Set(&v)
 }
 // SetTurnSeqNil sets the value for TurnSeq to be an explicit nil
-func (o *CheckRecord) SetTurnSeqNil() {
+func (o *MomentRecord) SetTurnSeqNil() {
 	o.TurnSeq.Set(nil)
 }
 
 // UnsetTurnSeq ensures that no value is present for TurnSeq, not even an explicit nil
-func (o *CheckRecord) UnsetTurnSeq() {
+func (o *MomentRecord) UnsetTurnSeq() {
 	o.TurnSeq.Unset()
 }
 
 // GetFromSeq returns the FromSeq field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetFromSeq() int32 {
+func (o *MomentRecord) GetFromSeq() int32 {
 	if o == nil || IsNil(o.FromSeq.Get()) {
 		var ret int32
 		return ret
@@ -274,7 +274,7 @@ func (o *CheckRecord) GetFromSeq() int32 {
 // GetFromSeqOk returns a tuple with the FromSeq field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetFromSeqOk() (*int32, bool) {
+func (o *MomentRecord) GetFromSeqOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -282,7 +282,7 @@ func (o *CheckRecord) GetFromSeqOk() (*int32, bool) {
 }
 
 // HasFromSeq returns a boolean if a field has been set.
-func (o *CheckRecord) HasFromSeq() bool {
+func (o *MomentRecord) HasFromSeq() bool {
 	if o != nil && o.FromSeq.IsSet() {
 		return true
 	}
@@ -291,21 +291,21 @@ func (o *CheckRecord) HasFromSeq() bool {
 }
 
 // SetFromSeq gets a reference to the given NullableInt32 and assigns it to the FromSeq field.
-func (o *CheckRecord) SetFromSeq(v int32) {
+func (o *MomentRecord) SetFromSeq(v int32) {
 	o.FromSeq.Set(&v)
 }
 // SetFromSeqNil sets the value for FromSeq to be an explicit nil
-func (o *CheckRecord) SetFromSeqNil() {
+func (o *MomentRecord) SetFromSeqNil() {
 	o.FromSeq.Set(nil)
 }
 
 // UnsetFromSeq ensures that no value is present for FromSeq, not even an explicit nil
-func (o *CheckRecord) UnsetFromSeq() {
+func (o *MomentRecord) UnsetFromSeq() {
 	o.FromSeq.Unset()
 }
 
 // GetOutcome returns the Outcome field value
-func (o *CheckRecord) GetOutcome() string {
+func (o *MomentRecord) GetOutcome() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -316,7 +316,7 @@ func (o *CheckRecord) GetOutcome() string {
 
 // GetOutcomeOk returns a tuple with the Outcome field value
 // and a boolean to check if the value has been set.
-func (o *CheckRecord) GetOutcomeOk() (*string, bool) {
+func (o *MomentRecord) GetOutcomeOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -324,12 +324,12 @@ func (o *CheckRecord) GetOutcomeOk() (*string, bool) {
 }
 
 // SetOutcome sets field value
-func (o *CheckRecord) SetOutcome(v string) {
+func (o *MomentRecord) SetOutcome(v string) {
 	o.Outcome = v
 }
 
 // GetMs returns the Ms field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetMs() int32 {
+func (o *MomentRecord) GetMs() int32 {
 	if o == nil || IsNil(o.Ms.Get()) {
 		var ret int32
 		return ret
@@ -340,7 +340,7 @@ func (o *CheckRecord) GetMs() int32 {
 // GetMsOk returns a tuple with the Ms field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetMsOk() (*int32, bool) {
+func (o *MomentRecord) GetMsOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -348,7 +348,7 @@ func (o *CheckRecord) GetMsOk() (*int32, bool) {
 }
 
 // HasMs returns a boolean if a field has been set.
-func (o *CheckRecord) HasMs() bool {
+func (o *MomentRecord) HasMs() bool {
 	if o != nil && o.Ms.IsSet() {
 		return true
 	}
@@ -357,63 +357,63 @@ func (o *CheckRecord) HasMs() bool {
 }
 
 // SetMs gets a reference to the given NullableInt32 and assigns it to the Ms field.
-func (o *CheckRecord) SetMs(v int32) {
+func (o *MomentRecord) SetMs(v int32) {
 	o.Ms.Set(&v)
 }
 // SetMsNil sets the value for Ms to be an explicit nil
-func (o *CheckRecord) SetMsNil() {
+func (o *MomentRecord) SetMsNil() {
 	o.Ms.Set(nil)
 }
 
 // UnsetMs ensures that no value is present for Ms, not even an explicit nil
-func (o *CheckRecord) UnsetMs() {
+func (o *MomentRecord) UnsetMs() {
 	o.Ms.Unset()
 }
 
-// GetNoteNumber returns the NoteNumber field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetNoteNumber() int32 {
-	if o == nil || IsNil(o.NoteNumber.Get()) {
+// GetThoughtNumber returns the ThoughtNumber field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *MomentRecord) GetThoughtNumber() int32 {
+	if o == nil || IsNil(o.ThoughtNumber.Get()) {
 		var ret int32
 		return ret
 	}
-	return *o.NoteNumber.Get()
+	return *o.ThoughtNumber.Get()
 }
 
-// GetNoteNumberOk returns a tuple with the NoteNumber field value if set, nil otherwise
+// GetThoughtNumberOk returns a tuple with the ThoughtNumber field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetNoteNumberOk() (*int32, bool) {
+func (o *MomentRecord) GetThoughtNumberOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.NoteNumber.Get(), o.NoteNumber.IsSet()
+	return o.ThoughtNumber.Get(), o.ThoughtNumber.IsSet()
 }
 
-// HasNoteNumber returns a boolean if a field has been set.
-func (o *CheckRecord) HasNoteNumber() bool {
-	if o != nil && o.NoteNumber.IsSet() {
+// HasThoughtNumber returns a boolean if a field has been set.
+func (o *MomentRecord) HasThoughtNumber() bool {
+	if o != nil && o.ThoughtNumber.IsSet() {
 		return true
 	}
 
 	return false
 }
 
-// SetNoteNumber gets a reference to the given NullableInt32 and assigns it to the NoteNumber field.
-func (o *CheckRecord) SetNoteNumber(v int32) {
-	o.NoteNumber.Set(&v)
+// SetThoughtNumber gets a reference to the given NullableInt32 and assigns it to the ThoughtNumber field.
+func (o *MomentRecord) SetThoughtNumber(v int32) {
+	o.ThoughtNumber.Set(&v)
 }
-// SetNoteNumberNil sets the value for NoteNumber to be an explicit nil
-func (o *CheckRecord) SetNoteNumberNil() {
-	o.NoteNumber.Set(nil)
+// SetThoughtNumberNil sets the value for ThoughtNumber to be an explicit nil
+func (o *MomentRecord) SetThoughtNumberNil() {
+	o.ThoughtNumber.Set(nil)
 }
 
-// UnsetNoteNumber ensures that no value is present for NoteNumber, not even an explicit nil
-func (o *CheckRecord) UnsetNoteNumber() {
-	o.NoteNumber.Unset()
+// UnsetThoughtNumber ensures that no value is present for ThoughtNumber, not even an explicit nil
+func (o *MomentRecord) UnsetThoughtNumber() {
+	o.ThoughtNumber.Unset()
 }
 
 // GetRepeatReason returns the RepeatReason field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetRepeatReason() string {
+func (o *MomentRecord) GetRepeatReason() string {
 	if o == nil || IsNil(o.RepeatReason.Get()) {
 		var ret string
 		return ret
@@ -424,7 +424,7 @@ func (o *CheckRecord) GetRepeatReason() string {
 // GetRepeatReasonOk returns a tuple with the RepeatReason field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetRepeatReasonOk() (*string, bool) {
+func (o *MomentRecord) GetRepeatReasonOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -432,7 +432,7 @@ func (o *CheckRecord) GetRepeatReasonOk() (*string, bool) {
 }
 
 // HasRepeatReason returns a boolean if a field has been set.
-func (o *CheckRecord) HasRepeatReason() bool {
+func (o *MomentRecord) HasRepeatReason() bool {
 	if o != nil && o.RepeatReason.IsSet() {
 		return true
 	}
@@ -441,21 +441,21 @@ func (o *CheckRecord) HasRepeatReason() bool {
 }
 
 // SetRepeatReason gets a reference to the given NullableString and assigns it to the RepeatReason field.
-func (o *CheckRecord) SetRepeatReason(v string) {
+func (o *MomentRecord) SetRepeatReason(v string) {
 	o.RepeatReason.Set(&v)
 }
 // SetRepeatReasonNil sets the value for RepeatReason to be an explicit nil
-func (o *CheckRecord) SetRepeatReasonNil() {
+func (o *MomentRecord) SetRepeatReasonNil() {
 	o.RepeatReason.Set(nil)
 }
 
 // UnsetRepeatReason ensures that no value is present for RepeatReason, not even an explicit nil
-func (o *CheckRecord) UnsetRepeatReason() {
+func (o *MomentRecord) UnsetRepeatReason() {
 	o.RepeatReason.Unset()
 }
 
 // GetRepeatOf returns the RepeatOf field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetRepeatOf() int32 {
+func (o *MomentRecord) GetRepeatOf() int32 {
 	if o == nil || IsNil(o.RepeatOf.Get()) {
 		var ret int32
 		return ret
@@ -466,7 +466,7 @@ func (o *CheckRecord) GetRepeatOf() int32 {
 // GetRepeatOfOk returns a tuple with the RepeatOf field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetRepeatOfOk() (*int32, bool) {
+func (o *MomentRecord) GetRepeatOfOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -474,7 +474,7 @@ func (o *CheckRecord) GetRepeatOfOk() (*int32, bool) {
 }
 
 // HasRepeatOf returns a boolean if a field has been set.
-func (o *CheckRecord) HasRepeatOf() bool {
+func (o *MomentRecord) HasRepeatOf() bool {
 	if o != nil && o.RepeatOf.IsSet() {
 		return true
 	}
@@ -483,21 +483,21 @@ func (o *CheckRecord) HasRepeatOf() bool {
 }
 
 // SetRepeatOf gets a reference to the given NullableInt32 and assigns it to the RepeatOf field.
-func (o *CheckRecord) SetRepeatOf(v int32) {
+func (o *MomentRecord) SetRepeatOf(v int32) {
 	o.RepeatOf.Set(&v)
 }
 // SetRepeatOfNil sets the value for RepeatOf to be an explicit nil
-func (o *CheckRecord) SetRepeatOfNil() {
+func (o *MomentRecord) SetRepeatOfNil() {
 	o.RepeatOf.Set(nil)
 }
 
 // UnsetRepeatOf ensures that no value is present for RepeatOf, not even an explicit nil
-func (o *CheckRecord) UnsetRepeatOf() {
+func (o *MomentRecord) UnsetRepeatOf() {
 	o.RepeatOf.Unset()
 }
 
 // GetThought returns the Thought field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetThought() string {
+func (o *MomentRecord) GetThought() string {
 	if o == nil || IsNil(o.Thought.Get()) {
 		var ret string
 		return ret
@@ -508,7 +508,7 @@ func (o *CheckRecord) GetThought() string {
 // GetThoughtOk returns a tuple with the Thought field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetThoughtOk() (*string, bool) {
+func (o *MomentRecord) GetThoughtOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -516,7 +516,7 @@ func (o *CheckRecord) GetThoughtOk() (*string, bool) {
 }
 
 // HasThought returns a boolean if a field has been set.
-func (o *CheckRecord) HasThought() bool {
+func (o *MomentRecord) HasThought() bool {
 	if o != nil && o.Thought.IsSet() {
 		return true
 	}
@@ -525,21 +525,21 @@ func (o *CheckRecord) HasThought() bool {
 }
 
 // SetThought gets a reference to the given NullableString and assigns it to the Thought field.
-func (o *CheckRecord) SetThought(v string) {
+func (o *MomentRecord) SetThought(v string) {
 	o.Thought.Set(&v)
 }
 // SetThoughtNil sets the value for Thought to be an explicit nil
-func (o *CheckRecord) SetThoughtNil() {
+func (o *MomentRecord) SetThoughtNil() {
 	o.Thought.Set(nil)
 }
 
 // UnsetThought ensures that no value is present for Thought, not even an explicit nil
-func (o *CheckRecord) UnsetThought() {
+func (o *MomentRecord) UnsetThought() {
 	o.Thought.Unset()
 }
 
 // GetSteps returns the Steps field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetSteps() int32 {
+func (o *MomentRecord) GetSteps() int32 {
 	if o == nil || IsNil(o.Steps.Get()) {
 		var ret int32
 		return ret
@@ -550,7 +550,7 @@ func (o *CheckRecord) GetSteps() int32 {
 // GetStepsOk returns a tuple with the Steps field value if set, nil otherwise
 // and a boolean to check if the value has been set.
 // NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetStepsOk() (*int32, bool) {
+func (o *MomentRecord) GetStepsOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -558,7 +558,7 @@ func (o *CheckRecord) GetStepsOk() (*int32, bool) {
 }
 
 // HasSteps returns a boolean if a field has been set.
-func (o *CheckRecord) HasSteps() bool {
+func (o *MomentRecord) HasSteps() bool {
 	if o != nil && o.Steps.IsSet() {
 		return true
 	}
@@ -567,20 +567,20 @@ func (o *CheckRecord) HasSteps() bool {
 }
 
 // SetSteps gets a reference to the given NullableInt32 and assigns it to the Steps field.
-func (o *CheckRecord) SetSteps(v int32) {
+func (o *MomentRecord) SetSteps(v int32) {
 	o.Steps.Set(&v)
 }
 // SetStepsNil sets the value for Steps to be an explicit nil
-func (o *CheckRecord) SetStepsNil() {
+func (o *MomentRecord) SetStepsNil() {
 	o.Steps.Set(nil)
 }
 
 // UnsetSteps ensures that no value is present for Steps, not even an explicit nil
-func (o *CheckRecord) UnsetSteps() {
+func (o *MomentRecord) UnsetSteps() {
 	o.Steps.Unset()
 }
 
-func (o CheckRecord) MarshalJSON() ([]byte, error) {
+func (o MomentRecord) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -588,7 +588,7 @@ func (o CheckRecord) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o CheckRecord) ToMap() (map[string]interface{}, error) {
+func (o MomentRecord) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["at"] = o.At
 	if o.SeenAt.IsSet() {
@@ -609,8 +609,8 @@ func (o CheckRecord) ToMap() (map[string]interface{}, error) {
 	if o.Ms.IsSet() {
 		toSerialize["ms"] = o.Ms.Get()
 	}
-	if o.NoteNumber.IsSet() {
-		toSerialize["note_number"] = o.NoteNumber.Get()
+	if o.ThoughtNumber.IsSet() {
+		toSerialize["thought_number"] = o.ThoughtNumber.Get()
 	}
 	if o.RepeatReason.IsSet() {
 		toSerialize["repeat_reason"] = o.RepeatReason.Get()
@@ -627,7 +627,7 @@ func (o CheckRecord) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-func (o *CheckRecord) UnmarshalJSON(data []byte) (err error) {
+func (o *MomentRecord) UnmarshalJSON(data []byte) (err error) {
 	// This validates that all required properties are included in the JSON object
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
@@ -652,52 +652,52 @@ func (o *CheckRecord) UnmarshalJSON(data []byte) (err error) {
 		}
 	}
 
-	varCheckRecord := _CheckRecord{}
+	varMomentRecord := _MomentRecord{}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	err = decoder.Decode(&varCheckRecord)
+	err = decoder.Decode(&varMomentRecord)
 
 	if err != nil {
 		return err
 	}
 
-	*o = CheckRecord(varCheckRecord)
+	*o = MomentRecord(varMomentRecord)
 
 	return err
 }
 
-type NullableCheckRecord struct {
-	value *CheckRecord
+type NullableMomentRecord struct {
+	value *MomentRecord
 	isSet bool
 }
 
-func (v NullableCheckRecord) Get() *CheckRecord {
+func (v NullableMomentRecord) Get() *MomentRecord {
 	return v.value
 }
 
-func (v *NullableCheckRecord) Set(val *CheckRecord) {
+func (v *NullableMomentRecord) Set(val *MomentRecord) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableCheckRecord) IsSet() bool {
+func (v NullableMomentRecord) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableCheckRecord) Unset() {
+func (v *NullableMomentRecord) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableCheckRecord(val *CheckRecord) *NullableCheckRecord {
-	return &NullableCheckRecord{value: val, isSet: true}
+func NewNullableMomentRecord(val *MomentRecord) *NullableMomentRecord {
+	return &NullableMomentRecord{value: val, isSet: true}
 }
 
-func (v NullableCheckRecord) MarshalJSON() ([]byte, error) {
+func (v NullableMomentRecord) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableCheckRecord) UnmarshalJSON(src []byte) error {
+func (v *NullableMomentRecord) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

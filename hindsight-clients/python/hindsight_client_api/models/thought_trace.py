@@ -24,15 +24,15 @@ from hindsight_client_api.models.trace_step import TraceStep
 from typing import Optional, Set
 from typing_extensions import Self
 
-class NoteTrace(BaseModel):
+class ThoughtTrace(BaseModel):
     """
-    How the server made a note, step by step. Kept for notes only: they are few.
+    How the server made a thought, step by step. Kept for thoughts only: they are few.
     """ # noqa: E501
     question: StrictStr = Field(description="The question reflect was asked.")
     context: StrictStr = Field(description="What reflect was told about the work, as sent (cut at 4000 characters).")
     steps: List[TraceStep] = Field(description="Reflect's searches and model calls, in order.")
-    memories: List[TraceMemory] = Field(description="The memories the note was written from.")
-    answer: StrictStr = Field(description="What reflect wrote, before the note went out.")
+    memories: List[TraceMemory] = Field(description="The memories the thought was written from.")
+    answer: StrictStr = Field(description="What reflect wrote, before the thought went out.")
     quote_score: Optional[Union[StrictFloat, StrictInt]] = None
     reflect_ms: StrictInt
     __properties: ClassVar[List[str]] = ["question", "context", "steps", "memories", "answer", "quote_score", "reflect_ms"]
@@ -55,7 +55,7 @@ class NoteTrace(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-        """Create an instance of NoteTrace from a JSON string"""
+        """Create an instance of ThoughtTrace from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -99,7 +99,7 @@ class NoteTrace(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-        """Create an instance of NoteTrace from a dict"""
+        """Create an instance of ThoughtTrace from a dict"""
         if obj is None:
             return None
 

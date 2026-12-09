@@ -82,7 +82,7 @@ export interface SessionAppend {
   session?: SessionOptions;
 }
 
-export interface SessionNote {
+export interface SessionThought {
   seq: number;
   /** Its number in the bank: what the agent is shown and names back (servers before numbering send none). */
   number?: number;
@@ -92,7 +92,7 @@ export interface SessionNote {
 
 /** `checking`: the server is still judging the latest moment, so a note may follow. */
 export type AppendResult =
-  | { supported: true; notes: SessionNote[]; checking?: boolean }
+  | { supported: true; thoughts: SessionThought[]; checking?: boolean }
   | { supported: false };
 
 /** One transcript line, and where it starts in the file (the id when the line has none). */

@@ -189,7 +189,7 @@ async def test_append_takes_each_message_once_and_a_retry_stores_nothing_twice(m
         _req({"id": "a", "role": "user", "text": "hi"}, {"id": "b", "role": "assistant", "text": "hello"}),
         request_context=request_context,
     )
-    assert r.notes == [] and not r.checking
+    assert r.thoughts == [] and not r.checking
     # The response was lost: the client sends the same messages again, plus a new one (twice).
     await s.append(
         bank,
@@ -211,7 +211,7 @@ async def test_append_takes_each_message_once_and_a_retry_stores_nothing_twice(m
     summary = await s.get(bank, "s1", request_context=request_context)
     assert summary.message_count == 3 and summary.unsaved_turns == 3 and summary.saved_turns == 0
     assert summary.turn_count == 3
-    assert summary.document_id == "session:s1" and not summary.thoughts and summary.document
+    assert summary.document_id == "session:s1" and not summary.settings.thoughts and summary.settings.document
 
 
 async def test_openai_style_messages_are_stored_as_typed_turns_and_a_turn_end_counts_once(memory, api_client):
@@ -335,7 +335,7 @@ async def test_the_agent_telling_the_user_about_notes_is_counted_once(memory, re
     ask = {"id": "u", "role": "user", "text": "Fix the unit sizes in units.py"}
     await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
     await s.append(bank, "s1", _req(*_edit("1", "mask(email)")), request_context=request_context)
-    used, unneeded = [n.number for n in (await s.get(bank, "s1", request_context=request_context)).notes]
+    used, unneeded = [n.number for n in (await s.get(bank, "s1", request_context=request_context)).thoughts]
     reply = (
         f"> 🧠 **From Hindsight memory (live session #{used})** — K is 1024, so I kept it.\n"
         f"> 🧠 **Hindsight note (live session #{unneeded})** — email masking; not needed here.\n"
@@ -349,7 +349,7 @@ async def test_the_agent_telling_the_user_about_notes_is_counted_once(memory, re
     await s.append(bank, "s1", _req(*steps), request_context=request_context)
     await s.append(bank, "s1", _req(*steps), request_context=request_context)
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert (summary.credit_count, summary.dismissed_count) == (1, 1)
+    assert summary.verdicts == {"used": 1, "not_needed": 1}
 
     # One line naming two notes credits both; a note first called not needed, then used, counts as used.
     later = {
@@ -359,8 +359,8 @@ async def test_the_agent_telling_the_user_about_notes_is_counted_once(memory, re
     }
     await s.append(bank, "s1", _req(later), request_context=request_context)
     summary = await s.get(bank, "s1", request_context=request_context)
-    assert (summary.credit_count, summary.dismissed_count) == (2, 0)
-    assert [n.feedback.verdict for n in summary.notes if n.feedback] == ["used", "used"]
+    assert summary.verdicts == {"used": 2, "not_needed": 0}
+    assert [n.feedback.verdict for n in summary.thoughts if n.feedback] == ["used", "used"]
 
 
 async def test_thought_lines_give_each_note_its_verdict_and_set_aside_what_was_not_needed(
@@ -383,20 +383,20 @@ async def test_thought_lines_give_each_note_its_verdict_and_set_aside_what_was_n
         request_context=request_context,
     )
     await s.append(bank, "s1", _req(*_edit("1", "mask(email)")), request_context=request_context)
-    used, unneeded = [n.number for n in (await s.get(bank, "s1", request_context=request_context)).notes]
+    used, unneeded = [n.number for n in (await s.get(bank, "s1", request_context=request_context)).thoughts]
     reply = (
         f"> 🧠 **Thanks to Hindsight thought #{used}**, I kept K at 1024.\n"
         f"> 🧠 Hindsight thought #{unneeded} — email masking; no change: no email here."
     )
     await s.append(bank, "s1", _req({"id": "a", "role": "assistant", "text": reply}), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert (detail.credit_count, detail.dismissed_count) == (1, 1)
+    assert detail.verdicts == {"used": 1, "not_needed": 1}
     # The note it set aside is kept so later checks are told not to raise it again.
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
     assert state.set_aside == [unneeded]  # by number: the words are on the thought's row
     assert state.found_wrong == []  # "no change" is not "wrong": a later conflict may still speak
     # Each note carries what the agent made of it, in the agent's own words.
-    feedback = {n.number: n.feedback for n in detail.notes}
+    feedback = {n.number: n.feedback for n in detail.thoughts}
     assert (feedback[used].verdict, feedback[used].reason) == ("used", "I kept K at 1024.")
     assert (feedback[unneeded].verdict, feedback[unneeded].reason) == ("not_needed", "no email here.")
     # The turn keeps the reply as sent; the lines a save writes leave out the lines about notes.
@@ -425,7 +425,7 @@ async def test_a_check_that_runs_too_long_gives_up_and_the_session_goes_on(memor
         request_context=request_context,
     )
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {"error": 1} and detail.notes == [] and detail.check_count == 1
+    assert detail.outcomes == {"error": 1} and detail.thoughts == [] and detail.checked_count == 1
 
 
 async def test_without_live_no_check_runs(memory, request_context, monkeypatch):
@@ -438,7 +438,7 @@ async def test_without_live_no_check_runs(memory, request_context, monkeypatch):
         _req({"id": "a", "role": "user", "text": "Fix the rounding bug in it"}),
         request_context=request_context,
     )
-    assert calls == [] and r.notes == [] and not r.checking
+    assert calls == [] and r.thoughts == [] and not r.checking
 
 
 async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, request_context, monkeypatch):
@@ -461,21 +461,21 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     assert calls and calls[0]["abstain"] is True and calls[0]["query"] == QUESTION
     assert calls[0]["fact_types"] == ["observation"] and calls[0]["exclude_mental_models"] is True
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {"note": 1} and [(n.seq, n.trigger) for n in detail.notes] == [(1, "task")]
-    assert detail.notes[0].memory_ids == [m1] and detail.notes[0].handed_at is None
+    assert detail.outcomes == {"thought": 1} and [(n.seq, n.trigger) for n in detail.thoughts] == [(1, "request")]
+    assert detail.thoughts[0].memory_ids == [m1] and detail.thoughts[0].handed_at is None
 
     r = await s.append(bank, "s1", _req(), request_context=request_context)
-    assert [n.seq for n in r.notes] == [1] and r.notes[0].text.startswith("Before you change")
-    handed = (await s.get(bank, "s1", request_context=request_context)).notes[0].handed_at
+    assert [n.seq for n in r.thoughts] == [1] and r.thoughts[0].text.startswith("Before you change")
+    handed = (await s.get(bank, "s1", request_context=request_context)).thoughts[0].handed_at
     assert handed is not None
     # Not acked yet: it comes back, as a lost response needs, and keeps its first hand-off time.
-    assert [n.seq for n in (await s.append(bank, "s1", _req(), request_context=request_context)).notes] == [1]
-    assert (await s.get(bank, "s1", request_context=request_context)).notes[0].handed_at == handed
-    assert (await s.append(bank, "s1", _req(ack=1), request_context=request_context)).notes == []
+    assert [n.seq for n in (await s.append(bank, "s1", _req(), request_context=request_context)).thoughts] == [1]
+    assert (await s.get(bank, "s1", request_context=request_context)).thoughts[0].handed_at == handed
+    assert (await s.append(bank, "s1", _req(ack=1), request_context=request_context)).thoughts == []
 
     await s.append(bank, "s1", _req(*_edit("1", "HALF_UP"), ack=1), request_context=request_context)
     r = await s.append(bank, "s1", _req(ack=1), request_context=request_context)
-    assert [n.text for n in r.notes] == ["You used HALF_UP; the rule is HALF_DOWN."]
+    assert [n.text for n in r.thoughts] == ["You used HALF_UP; the rule is HALF_DOWN."]
     assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[1]["context"]
     assert '"new_string": "HALF_UP"' in calls[1]["context"]
 
@@ -484,14 +484,14 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[2]["context"]
     assert "You used HALF_UP; the rule is HALF_DOWN." in calls[2]["context"]
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {"note": 2, "repeat": 1}
-    assert (detail.check_count, detail.note_count) == (3, 2) and not detail.checking
+    assert detail.outcomes == {"thought": 2, "repeat": 1}
+    assert (detail.checked_count, detail.thought_count) == (3, 2) and not detail.checking
     # The repeat says why and which thought it repeated; a batch of work names its first turn.
-    repeat = detail.recent_checks[-1]
-    assert (repeat.repeat_reason, repeat.repeat_of) == ("same_memories", detail.notes[1].number)
+    repeat = detail.recent_moments[-1]
+    assert (repeat.repeat_reason, repeat.repeat_of) == ("same_memories", detail.thoughts[1].number)
     assert repeat.from_seq is not None and repeat.from_seq <= repeat.turn_seq
     assert repeat.thought == "HALF_UP again: half cents round down here." and repeat.steps
-    assert detail.acked_note == 1  # the client acknowledged the heads-up only
+    assert detail.acked_thought == 1  # the client acknowledged the heads-up only
 
 
 async def test_a_client_that_lost_its_ack_is_not_handed_old_notes_again(memory, request_context, monkeypatch):
@@ -500,12 +500,12 @@ async def test_a_client_that_lost_its_ack_is_not_handed_old_notes_again(memory, 
     bank, s = _bank(), memory.sessions
     ask = {"id": "1", "role": "user", "text": "Fix the half cent rounding in pay/rounding.py"}
     await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
-    assert [n.seq for n in (await s.append(bank, "s1", _req(), request_context=request_context)).notes] == [1]
+    assert [n.seq for n in (await s.append(bank, "s1", _req(), request_context=request_context)).thoughts] == [1]
     await s.append(bank, "s1", _req(ack=1), request_context=request_context)
     # Now the client forgets: ack 0, on an append and on a poll.
-    assert (await s.append(bank, "s1", _req(ack=0), request_context=request_context)).notes == []
+    assert (await s.append(bank, "s1", _req(ack=0), request_context=request_context)).thoughts == []
     more = _req({"id": "3", "role": "assistant", "text": "Done."}, ack=0)
-    assert (await s.append(bank, "s1", more, request_context=request_context)).notes == []
+    assert (await s.append(bank, "s1", more, request_context=request_context)).thoughts == []
 
 
 async def test_an_abstained_check_is_counted_silent(memory, request_context, monkeypatch):
@@ -518,7 +518,7 @@ async def test_an_abstained_check_is_counted_silent(memory, request_context, mon
         request_context=request_context,
     )
     detail = await memory.sessions.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {"silent": 1} and detail.check_count == 1 and r.notes == []
+    assert detail.outcomes == {"silent": 1} and detail.checked_count == 1 and r.thoughts == []
 
 
 async def test_a_failed_check_is_counted_and_the_session_goes_on(memory, request_context, monkeypatch):
@@ -534,7 +534,7 @@ async def test_a_failed_check_is_counted_and_the_session_goes_on(memory, request
         request_context=request_context,
     )
     detail = await memory.sessions.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {"error": 1} and r.notes == [] and detail.message_count == 1
+    assert detail.outcomes == {"error": 1} and r.thoughts == [] and detail.message_count == 1
 
 
 async def test_a_note_already_sent_word_for_word_is_a_repeat(memory, request_context, monkeypatch):
@@ -551,7 +551,7 @@ async def test_a_note_already_sent_word_for_word_is_a_repeat(memory, request_con
     )
     await s.append(bank, "s1", _req(*_edit("1", "K = 1000")), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.checks == {"note": 1, "repeat": 1} and [n.text for n in detail.notes] == [rule]
+    assert detail.outcomes == {"thought": 1, "repeat": 1} and [n.text for n in detail.thoughts] == [rule]
 
 
 @pytest.mark.parametrize(
@@ -586,7 +586,7 @@ async def test_a_note_resting_on_this_sessions_own_turns_is_not_sent(
         request_context=request_context,
     )
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert detail.checks == ({"note": 1} if noted else {"repeat": 1})
+    assert detail.outcomes == ({"thought": 1} if noted else {"repeat": 1})
 
 
 async def test_a_turn_end_saves_the_unsaved_turns_into_the_document(memory, request_context, monkeypatch):
@@ -812,7 +812,7 @@ async def test_http_routes(api_client):
         f"/v1/default/banks/{bank}/sessions/s1/events",
         json={"messages": [{"id": "1", "role": "user", "content": "hi"}], "session": {"metadata": {"harness": "cli"}}},
     )
-    assert r.status_code == 200 and r.json() == {"notes": [], "checking": False}
+    assert r.status_code == 200 and r.json() == {"thoughts": [], "checking": False}
     assert (await api_client.get(f"/v1/default/banks/{bank}/sessions")).json()["total"] == 1
     # Kept by when they were last active, like the documents list's window.
     sessions = f"/v1/default/banks/{bank}/sessions"
@@ -821,7 +821,7 @@ async def test_http_routes(api_client):
     assert (await api_client.get(sessions, params={"start_date": "not a date"})).status_code == 400
     detail = (await api_client.get(f"/v1/default/banks/{bank}/sessions/s1")).json()
     assert detail["metadata"] == {"harness": "cli"} and detail["message_count"] == 1
-    assert (detail["notes"], detail["checks"], detail["files"], detail["unsaved_turns"]) == ([], {}, [], 1)
+    assert (detail["thoughts"], detail["outcomes"], detail["files"], detail["unsaved_turns"]) == ([], {}, [], 1)
     assert (await api_client.get(f"/v1/default/banks/{bank}/sessions/nope")).status_code == 404
     bad = await api_client.post(f"/v1/default/banks/{bank}/sessions/s1/events", json={"messages": [{"role": "user"}]})
     assert bad.status_code == 422
@@ -1069,7 +1069,7 @@ async def test_a_sent_note_carries_its_quoted_source(memory, request_context, mo
     bank, s = _bank(), memory.sessions
     ask = {"id": "1", "role": "user", "text": "Fix the half cent rounding in pay/rounding.py"}
     await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
-    [delivered] = (await s.append(bank, "s1", _req(), request_context=request_context)).notes
+    [delivered] = (await s.append(bank, "s1", _req(), request_context=request_context)).thoughts
     assert delivered.source is not None
     assert (delivered.source.document_id, delivered.source.quote) == (
         "chat:pay",
@@ -1107,7 +1107,7 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
     # Runs that used a note set the other aside as already done: the next attempt still hears it.
     async with backend.acquire() as conn:
         await conn.execute(
-            "UPDATE sessions SET credit_count = 1 WHERE bank_id = $1 AND session_id IN ('run1', 'run2')",
+            """UPDATE sessions SET verdicts = '{"used": 1}' WHERE bank_id = $1 AND session_id IN ('run1', 'run2')""",
             bank,
         )
     await s.append(
@@ -1166,17 +1166,17 @@ async def test_a_rerun_of_the_same_request_inherits_what_earlier_runs_set_aside(
     ],
 )
 def test_the_line_an_agent_writes_about_a_note_gives_its_verdict(line, verdict, reason):
-    from hindsight_api.engine.sessions.service import note_feedback
+    from hindsight_api.engine.sessions.service import thought_feedback
 
-    fb = note_feedback(line)[7]
+    fb = thought_feedback(line)[7]
     assert (fb.verdict, fb.reason) == (verdict, reason)
 
 
 def test_used_wins_when_a_message_names_a_note_twice():
-    from hindsight_api.engine.sessions.service import note_feedback
+    from hindsight_api.engine.sessions.service import thought_feedback
 
     text = "> 🧠 Hindsight thought #3 — x; no change: done\n> 🧠 **Thanks to Hindsight thought #3**, fixed y."
-    assert note_feedback(text)[3].verdict == "used"
+    assert thought_feedback(text)[3].verdict == "used"
 
 
 async def test_a_wrong_verdict_mutes_the_note_and_a_later_credit_wins(memory, request_context, monkeypatch):
@@ -1187,7 +1187,7 @@ async def test_a_wrong_verdict_mutes_the_note_and_a_later_credit_wins(memory, re
     bank, s = _bank(), memory.sessions
     ask = {"id": "u", "role": "user", "text": "Fix the unit sizes in units.py"}
     await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
-    [n] = (await s.get(bank, "s1", request_context=request_context)).notes
+    [n] = (await s.get(bank, "s1", request_context=request_context)).thoughts
     wrong = f"🧠 Hindsight thought #{n.number} said K is 1000. Wrong: the commit sets 1024."
     await s.append(bank, "s1", _req({"id": "a", "role": "assistant", "text": wrong}), request_context=request_context)
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
@@ -1195,7 +1195,7 @@ async def test_a_wrong_verdict_mutes_the_note_and_a_later_credit_wins(memory, re
     credit = f"> 🧠 **Thanks to Hindsight thought #{n.number}**, I kept K after all."
     await s.append(bank, "s1", _req({"id": "b", "role": "assistant", "text": credit}), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert (detail.credit_count, detail.dismissed_count) == (1, 0) and detail.notes[0].feedback.verdict == "used"
+    assert detail.verdicts == {"used": 1, "wrong": 0} and detail.thoughts[0].feedback.verdict == "used"
     state = WatchState.model_validate(await _column(memory, bank, "s1", "watch_state"))
     assert (state.found_wrong, state.set_aside) == ([], [])
 
@@ -1217,7 +1217,8 @@ async def test_notes_are_numbered_across_the_bank_and_found_by_number(memory, re
             request_context=request_context,
         )
     numbers = {
-        sid: [n.number for n in (await s.get(bank, sid, request_context=request_context)).notes] for sid in ("s1", "s2")
+        sid: [n.number for n in (await s.get(bank, sid, request_context=request_context)).thoughts]
+        for sid in ("s1", "s2")
     }
     # Each session's notes count from seq 1; the numbers are unique in the bank.
     first, second = sorted(numbers["s1"] + numbers["s2"])
@@ -1243,7 +1244,7 @@ async def test_a_note_keeps_every_step_that_made_it_and_each_check_leaves_a_shor
     await s.append(bank, "s1", _req(*_edit("2", "def round_half(x): ...")), request_context=request_context)
 
     detail = await s.get(bank, "s1", request_context=request_context)
-    (sent,) = detail.notes
+    (sent,) = detail.thoughts
     assert sent.moment == "Fix the half cent rounding in pay/rounding.py"
     trace = sent.trace
     assert trace is not None and trace.question == QUESTION and trace.answer == note
@@ -1252,11 +1253,11 @@ async def test_a_note_keeps_every_step_that_made_it_and_each_check_leaves_a_shor
     assert [m.id for m in trace.memories] == [memory_id]
     assert [(st.kind, st.detail) for st in trace.steps] == [("decision_pick", "none=0.90")]
     # The work's check stayed silent; its record names the newest step of the batch.
-    assert [(c.trigger, c.outcome, c.note_number) for c in detail.recent_checks] == [
-        ("task", "note", sent.number),
+    assert [(c.trigger, c.outcome, c.thought_number) for c in detail.recent_moments] == [
+        ("request", "thought", sent.number),
         ("work", "silent", None),
     ]
-    assert detail.recent_checks[1].moment.startswith("agent said: I changed p (2)")
+    assert detail.recent_moments[1].moment.startswith("agent said: I changed p (2)")
 
 
 async def test_turns_are_read_by_seq_in_pages(memory, request_context, api_client):
@@ -1416,11 +1417,11 @@ async def test_thoughts_work_without_a_document(memory, request_context, monkeyp
         bank, "s1", _req(ask, {"kind": "turn_end"}, thoughts=True, document=False), request_context=request_context
     )
     detail = await s.get(bank, "s1", request_context=request_context)
-    assert [n.text for n in detail.notes] == ["K is 1024 here."] and detail.notes[0].turn_seq == 1
+    assert [n.text for n in detail.thoughts] == ["K is 1024 here."] and detail.thoughts[0].turn_seq == 1
     _env(monkeypatch, "HINDSIGHT_API_SESSION_IDLE_MS", "0")
     await s.run_sync({"bank_id": bank, "session_id": "s1"})
-    assert submitted == [] and r.notes == []
-    assert (await s.append(bank, "s1", _req(), request_context=request_context)).notes[0].text == "K is 1024 here."
+    assert submitted == [] and r.thoughts == []
+    assert (await s.append(bank, "s1", _req(), request_context=request_context)).thoughts[0].text == "K is 1024 here."
 
 
 async def test_flags_come_from_the_bank_and_change_with_patch(memory, request_context, monkeypatch, api_client):
@@ -1437,16 +1438,16 @@ async def test_flags_come_from_the_bank_and_change_with_patch(memory, request_co
     await s.append(bank, "s1", _req({"id": "1", "role": "user", "text": "hello"}), request_context=request_context)
     summary = (await api_client.get(f"/v1/default/banks/{bank}/sessions/s1")).json()
     flags = ("document", "thoughts", "drop_saved_turns", "index_tool_output")
-    assert [summary[f] for f in flags] == [False, True, False, True]
+    assert [summary["settings"][f] for f in flags] == [False, True, False, True]
     # An existing session keeps the flags it was created with.
-    assert (await s.get(bank, "first", request_context=request_context)).document
+    assert (await s.get(bank, "first", request_context=request_context)).settings.document
     # PATCH changes only what it names; turning `document` on saves the turns kept so far.
     r = await api_client.patch(f"/v1/default/banks/{bank}/sessions/s1", json={"document": True, "thoughts": False})
-    assert r.status_code == 200 and [r.json()[f] for f in flags] == [True, False, False, True]
+    assert r.status_code == 200 and [r.json()["settings"][f] for f in flags] == [True, False, False, True]
     assert len(submitted) == 1 and _lines(submitted[0]["contents"][0])[1:] == [("user", "hello")]
     # The options an append carries change the flags too.
     await s.append(bank, "s1", _req(index_tool_output=False), request_context=request_context)
-    assert not (await s.get(bank, "s1", request_context=request_context)).index_tool_output
+    assert not (await s.get(bank, "s1", request_context=request_context)).settings.index_tool_output
     assert (
         await api_client.patch(f"/v1/default/banks/{bank}/sessions/nope", json={"thoughts": True})
     ).status_code == 404
@@ -1461,14 +1462,14 @@ async def test_a_moment_set_aside_before_any_check_is_kept_with_why(memory, requ
     ask = {"id": "2", "role": "user", "text": "Stop, update the changelog for the release first"}
     await s.append(bank, "s1", _req(said, ask, thoughts=True, document=False), request_context=request_context)
     detail = await s.get(bank, "s1", request_context=request_context)
-    passed, checked = detail.recent_checks
+    passed, checked = detail.recent_moments
     assert (passed.trigger, passed.outcome) == ("work", "not checked: a new request came first")
     assert (passed.turn_seq, checked.turn_seq) == (1, 2)  # the turns that made the moments
     assert passed.seen_at is not None and passed.started_at is None
     # The request that came first was checked: seen, then started, then ended.
-    assert (checked.trigger, checked.outcome) == ("task", "silent")
+    assert (checked.trigger, checked.outcome) == ("request", "silent")
     assert checked.seen_at <= checked.started_at <= checked.at
-    assert detail.checks == {"not checked: a new request came first": 1, "silent": 1} and detail.check_count == 1
+    assert detail.outcomes == {"not checked: a new request came first": 1, "silent": 1} and detail.checked_count == 1
 
 
 @pytest.mark.parametrize("multi_bank", [True, False])
@@ -1694,19 +1695,21 @@ async def test_retention_removes_old_moments_and_saved_turns_never_an_unsaved_on
         bank, "s1", _req({"id": "2", "role": "user", "text": "and the footer"}), request_context=request_context
     )
     before = await s.get(bank, "s1", request_context=request_context)
-    assert (before.saved_turns, before.unsaved_turns) == (1, 1) and before.recent_checks
+    assert (before.saved_turns, before.unsaved_turns) == (1, 1) and before.recent_moments
     backend = await memory._get_backend()
     async with backend.acquire() as conn:
         await conn.execute("UPDATE session_turns SET created_at = now() - interval '30 days' WHERE bank_id = $1", bank)
-        await conn.execute("UPDATE session_checks SET at = now() - interval '30 days' WHERE bank_id = $1", bank)
+        await conn.execute("UPDATE session_moments SET at = now() - interval '30 days' WHERE bank_id = $1", bank)
 
     loop = MaintenanceLoop(memory)
-    await loop._purge_expired("session_checks", "at", 7)
+    await loop._purge_expired("session_moments", "at", 7)
     await loop._purge_expired("session_turns", "created_at", 7)
 
     after = await s.get(bank, "s1", request_context=request_context)
     assert [seq for seq, _ in await _turn_seqs(memory, bank, "s1")] == [2]  # the unsaved turn stays
-    assert after.recent_checks == [] and after.checks == before.checks and after.check_count == before.check_count
+    assert (
+        after.recent_moments == [] and after.outcomes == before.outcomes and after.checked_count == before.checked_count
+    )
 
 
 async def _turn_seqs(memory, bank: str, session: str) -> list[tuple[int, str]]:
@@ -1751,7 +1754,7 @@ async def test_thought_numbers_in_the_session_keep_counting_after_old_rows_are_g
     await s.append(bank, "s1", _req(ask, thoughts=True, document=False), request_context=request_context)
     backend = await memory._get_backend()
     async with backend.acquire() as conn:
-        await conn.execute("DELETE FROM session_checks WHERE bank_id = $1", bank)
+        await conn.execute("DELETE FROM session_moments WHERE bank_id = $1", bank)
     more = {"id": "2", "role": "user", "text": "Now fix the unit sizes in units.py too"}
     await s.append(bank, "s1", _req(more), request_context=request_context)
-    assert [n.seq for n in (await s.get(bank, "s1", request_context=request_context)).notes] == [2]
+    assert [n.seq for n in (await s.get(bank, "s1", request_context=request_context)).thoughts] == [2]

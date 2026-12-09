@@ -21,9 +21,9 @@ var _ MappedNullable = &SessionAppendResponse{}
 
 // SessionAppendResponse struct for SessionAppendResponse
 type SessionAppendResponse struct {
-	// Notes after `ack`, oldest first.
-	Notes []SessionNote `json:"notes"`
-	// A check is queued or running: another note may still come.
+	// Thoughts after `ack`, oldest first.
+	Thoughts []SessionThought `json:"thoughts"`
+	// A check is queued or running: another thought may still come.
 	Checking bool `json:"checking"`
 }
 
@@ -33,9 +33,9 @@ type _SessionAppendResponse SessionAppendResponse
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSessionAppendResponse(notes []SessionNote, checking bool) *SessionAppendResponse {
+func NewSessionAppendResponse(thoughts []SessionThought, checking bool) *SessionAppendResponse {
 	this := SessionAppendResponse{}
-	this.Notes = notes
+	this.Thoughts = thoughts
 	this.Checking = checking
 	return &this
 }
@@ -48,28 +48,28 @@ func NewSessionAppendResponseWithDefaults() *SessionAppendResponse {
 	return &this
 }
 
-// GetNotes returns the Notes field value
-func (o *SessionAppendResponse) GetNotes() []SessionNote {
+// GetThoughts returns the Thoughts field value
+func (o *SessionAppendResponse) GetThoughts() []SessionThought {
 	if o == nil {
-		var ret []SessionNote
+		var ret []SessionThought
 		return ret
 	}
 
-	return o.Notes
+	return o.Thoughts
 }
 
-// GetNotesOk returns a tuple with the Notes field value
+// GetThoughtsOk returns a tuple with the Thoughts field value
 // and a boolean to check if the value has been set.
-func (o *SessionAppendResponse) GetNotesOk() ([]SessionNote, bool) {
+func (o *SessionAppendResponse) GetThoughtsOk() ([]SessionThought, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return o.Notes, true
+	return o.Thoughts, true
 }
 
-// SetNotes sets field value
-func (o *SessionAppendResponse) SetNotes(v []SessionNote) {
-	o.Notes = v
+// SetThoughts sets field value
+func (o *SessionAppendResponse) SetThoughts(v []SessionThought) {
+	o.Thoughts = v
 }
 
 // GetChecking returns the Checking field value
@@ -106,7 +106,7 @@ func (o SessionAppendResponse) MarshalJSON() ([]byte, error) {
 
 func (o SessionAppendResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
-	toSerialize["notes"] = o.Notes
+	toSerialize["thoughts"] = o.Thoughts
 	toSerialize["checking"] = o.Checking
 	return toSerialize, nil
 }
@@ -116,7 +116,7 @@ func (o *SessionAppendResponse) UnmarshalJSON(data []byte) (err error) {
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
 	requiredProperties := []string{
-		"notes",
+		"thoughts",
 		"checking",
 	}
 

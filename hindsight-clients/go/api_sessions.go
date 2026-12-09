@@ -51,11 +51,11 @@ func (r ApiAppendSessionEventsRequest) Execute() (*SessionAppendResponse, *http.
 /*
 AppendSessionEvents Append to a live session
 
-Send the messages of a live session since the last append, and get back Hindsight's notes. The session is created on its first append.
+Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.
 
 Safe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.
 
-Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment worth a check (a request, a plan, a command that changes things, an edit, a failure) queues one reflect in the background. The append never waits for it: its note comes back with a later append (one with no messages only fetches notes). `ack` is the `seq` of the last note this client delivered; the response carries the notes after it.
+Each message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
  @param bankId
@@ -192,7 +192,7 @@ func (r ApiDeleteSessionRequest) Execute() (*DeleteResponse, *http.Response, err
 /*
 DeleteSession Delete a session
 
-Delete the session, with its notes and its turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.
+Delete the session, with its moments, thoughts and turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
  @param bankId
@@ -318,7 +318,7 @@ func (r ApiGetSessionRequest) Execute() (*SessionDetail, *http.Response, error) 
 /*
 GetSession Get a session
 
-The session's summary, the request the agent is working on, and its notes with what the agent made of each.
+The session's summary, the request the agent is working on, its latest moments, and its thoughts with what the agent made of each.
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
  @param bankId

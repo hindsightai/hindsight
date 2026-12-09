@@ -2956,11 +2956,11 @@
     "writtenAt": "escrita {when}",
     "handedAt": "entregada al agente {when}",
     "trigger": {
-      "task": "petición",
+      "request": "petición",
       "work": "trabajo del agente"
     },
     "outcome": {
-      "note": "pensamiento enviado",
+      "thought": "pensamiento enviado",
       "silent": "nada que añadir",
       "repeat": "ya dicho",
       "skipped": "omitido",
@@ -3077,7 +3077,7 @@
     "timingChecked": "comprobado en {time}",
     "timingEnded": "terminó a las {time}",
     "sumMoment": {
-      "task": "{text, select, none {Pediste algo nuevo.} other {Pediste: «{text}».}}",
+      "request": "{text, select, none {Pediste algo nuevo.} other {Pediste: «{text}».}}",
       "other": "{text, select, none {Pasó algo.} other {«{text}».}}",
       "work": "{text, select, none {El agente trabajó.} other {El agente: «{text}».}}"
     },
@@ -3089,7 +3089,7 @@
       "none": "El agente aún no ha respondido."
     },
     "sumCheck": {
-      "note": "Hindsight revisó la memoria y escribió un pensamiento para el agente.",
+      "thought": "Hindsight revisó la memoria y escribió un pensamiento para el agente.",
       "silent": "Hindsight revisó la memoria y no tenía nada que decir.",
       "repeat": "Hindsight ya había dicho lo mismo, así que no dijo nada.",
       "error": "La comprobación falló.",
@@ -3143,11 +3143,11 @@
     "traceRawCount": "{count, plural, one {# turno cargado, tal como se guarda} other {# turnos cargados, tal como se guardan}}",
     "pillNote": "Pensamiento #{number}",
     "cycleWhat": {
-      "task": "esta petición",
+      "request": "esta petición",
       "work": "el trabajo del agente"
     },
     "cycleSays": {
-      "note": "Hindsight comprobó {what} con la memoria y envió el pensamiento #{number}.",
+      "thought": "Hindsight comprobó {what} con la memoria y envió el pensamiento #{number}.",
       "silent": "Hindsight comprobó {what} con la memoria y no tenía nada que añadir.",
       "repeat": "Hindsight encontró algo para {what}, pero ya lo había dicho.",
       "skipped": "Hindsight omitió {what}: {reason}.",

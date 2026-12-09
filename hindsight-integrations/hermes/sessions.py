@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass
-class SessionNote:
+class SessionThought:
     seq: int
     text: str
     # The bank-wide number the server matches the agent's verdict line by (seq only counts within the
@@ -41,7 +41,7 @@ class SessionNote:
 @dataclass
 class AppendResult:
     supported: bool
-    notes: list[SessionNote] = field(default_factory=list)
+    notes: list[SessionThought] = field(default_factory=list)
     checking: bool = False
 
 
@@ -66,20 +66,20 @@ class _AppendBody(BaseModel):
     session: SessionOptions | None = None
 
 
-class _NoteSource(BaseModel):
+class _ThoughtSource(BaseModel):
     quote: str = ""
     document_id: str = ""
 
 
-class _Note(BaseModel):
+class _Thought(BaseModel):
     seq: int
     number: int = 0  # absent on a server before bank-wide note numbers
     text: str = ""
-    source: _NoteSource | None = None
+    source: _ThoughtSource | None = None
 
 
 class _AppendReply(BaseModel):
-    notes: list[_Note] = []
+    thoughts: list[_Thought] = []
     checking: bool = False
 
 
@@ -102,7 +102,7 @@ class SessionLink:
         self._options: SessionOptions | None = options  # sent until the first append succeeds
         self._timeout = timeout
         self._acked = 0
-        self._pending: list[SessionNote] = []
+        self._pending: list[SessionThought] = []
         self._lock = threading.Lock()
         self.supported = True
 
@@ -123,21 +123,21 @@ class SessionLink:
             raise
         self._options = None
         notes = [
-            SessionNote(
+            SessionThought(
                 seq=n.seq,
                 text=n.text,
                 number=n.number,
                 quote=n.source.quote if n.source else "",
                 document_id=n.source.document_id if n.source else "",
             )
-            for n in reply.notes
+            for n in reply.thoughts
         ]
         with self._lock:
             known = {n.seq for n in self._pending}
             self._pending += [n for n in notes if n.seq not in known]
         return AppendResult(supported=True, notes=notes, checking=reply.checking)
 
-    def take_notes(self, wait_s: float = 0.0) -> list[SessionNote]:
+    def take_notes(self, wait_s: float = 0.0) -> list[SessionThought]:
         """The notes not handed over yet. With ``wait_s``, asks the session for up to that long while a
         check is still running (the check of the prompt that was just sent): a note found in time
         reaches the agent in this turn, not the next."""
@@ -149,7 +149,7 @@ class SessionLink:
             time.sleep(0.5)
         return self.pop_notes()
 
-    def pop_notes(self) -> list[SessionNote]:
+    def pop_notes(self) -> list[SessionThought]:
         """The notes earlier requests brought back and not handed over yet, without asking again."""
         with self._lock:
             notes, self._pending = self._pending, []
@@ -160,11 +160,11 @@ class SessionLink:
 
 NOTE_CREDIT = "> 🧠 **From Hindsight memory (live session #<note number>)** —"
 # Every note is mentioned, so the user sees Hindsight at work even when it had nothing to add; the
-# server counts both lines (the session's credit_count and dismissed_count).
+# server counts both lines (the session's verdicts).
 NOTE_DISMISS = "> 🧠 **Hindsight note (live session #<note number>)** —"
 
 
-def notes_block(notes: list[SessionNote]) -> str:
+def notes_block(notes: list[SessionThought]) -> str:
     """The notes as the context block the agent reads before its turn."""
     lines = [
         "# Hindsight live session",

@@ -1,8 +1,9 @@
 """Add sessions: a live conversation a client streams in, and the watcher's side of it.
 
 A session is one conversation (a coding agent's run, a support chat) that a client sends piece by
-piece while it happens, and that may get notes back from Hindsight's memory watcher. One row per
-conversation, holding:
+piece while it happens, and that may get thoughts back from Hindsight's memory watcher. Its words: a
+*moment* is what the watcher looks at (a user's request, or a batch of the agent's work), and a
+*thought* is what it sends the agent. One row per conversation, holding:
 
 - the document the conversation is saved into; the turns themselves are rows of ``session_turns``,
   numbered by ``seq``: ``last_seq`` is the last one stored, ``saved_seq`` the last one saved into the
@@ -13,19 +14,20 @@ conversation, holding:
   and ``request_file``: the file the request points to ("Read JOB.md and do what it says"), in its own
   column because it is the largest part of that state and rarely changes, so an append need not
   rewrite it.
-- ``checks``: how many moments ended each way. The moments themselves, and the thoughts, are rows of
-  ``session_checks``: they were two arrays in this row (``notes``, ``recent_checks``) that every check
-  and every verdict rewrote whole, up to 151 KB per write on a long session (2026-12-09).
-- counters for the list, and the cursors that make the protocol safe to retry: ``acked_note`` (the
-  last note the client delivered) and ``save_plan`` (a save in flight: the last turn it covers and its
-  retain operation id, written before the retain is submitted so a retried save resubmits the same
-  operation and the document never gets a turn twice). ``note_count`` numbers the session's notes;
-  how many moments were checked is read from ``checks``.
+- ``outcomes``: how many moments ended each way, and ``verdicts``: how many thoughts the agent answered
+  each way (used, known, not_needed, wrong). The moments and the thoughts themselves are rows of
+  ``session_moments``: they were two arrays in this row that every check and every verdict rewrote
+  whole, up to 151 KB per write on a long session (2026-12-09).
+- the cursors that make the protocol safe to retry: ``acked_thought`` (the last thought the client
+  delivered) and ``save_plan`` (a save in flight: the last turn it covers and its retain operation id,
+  written before the retain is submitted so a retried save resubmits the same operation and the
+  document never gets a turn twice). ``thought_count`` numbers the session's thoughts; how many
+  moments were checked is read from ``outcomes``.
 
 ``pending_since`` and ``last_event_at`` are database times, so the watcher can wait for a session to
 settle before checking it whichever server took the append and whichever worker runs the check.
-``last_note_number`` is the highest bank-wide note number this session gave out: a note is named
-"#N" in the bank, and the next number is the bank's highest plus one.
+``last_thought_number`` is the highest bank-wide thought number this session gave out: a thought is
+named "#N" in the bank, and the next number is the bank's highest plus one.
 
 Revision ID: f3a9c2d7e4b1
 Revises: d4f8b2e6a1c9
@@ -63,17 +65,16 @@ def _pg_upgrade() -> None:
             watch_state      JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             request_file     TEXT,
             seen_ids         JSONB NOT NULL DEFAULT '[]'::jsonb,
-            checks           JSONB NOT NULL DEFAULT '{{}}'::jsonb,
+            outcomes         JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             message_count    INTEGER NOT NULL DEFAULT 0,
             last_seq         BIGINT NOT NULL DEFAULT 0,
             saved_seq        BIGINT NOT NULL DEFAULT 0,
             turns_since_save INTEGER NOT NULL DEFAULT 0,
             last_turn_end    TEXT,
-            acked_note       INTEGER NOT NULL DEFAULT 0,
-            last_note_number INTEGER NOT NULL DEFAULT 0,
-            note_count       INTEGER NOT NULL DEFAULT 0,
-            credit_count     INTEGER NOT NULL DEFAULT 0,
-            dismissed_count  INTEGER NOT NULL DEFAULT 0,
+            acked_thought       INTEGER NOT NULL DEFAULT 0,
+            last_thought_number INTEGER NOT NULL DEFAULT 0,
+            thought_count    INTEGER NOT NULL DEFAULT 0,
+            verdicts         JSONB NOT NULL DEFAULT '{{}}'::jsonb,
             checking_since   TIMESTAMPTZ,
             pending_since    TIMESTAMPTZ,
             last_event_at    TIMESTAMPTZ,
@@ -120,17 +121,16 @@ def _oracle_upgrade() -> None:
             watch_state      CLOB DEFAULT '{}' NOT NULL CONSTRAINT sessions_watch_state_json CHECK (watch_state IS JSON),
             request_file     CLOB,
             seen_ids         CLOB DEFAULT '[]' NOT NULL CONSTRAINT sessions_seen_ids_json CHECK (seen_ids IS JSON),
-            checks           CLOB DEFAULT '{}' NOT NULL CONSTRAINT sessions_checks_json CHECK (checks IS JSON),
+            outcomes         CLOB DEFAULT '{}' NOT NULL CONSTRAINT sessions_outcomes_json CHECK (outcomes IS JSON),
             message_count    NUMBER(10) DEFAULT 0 NOT NULL,
             last_seq         NUMBER(19) DEFAULT 0 NOT NULL,
             saved_seq        NUMBER(19) DEFAULT 0 NOT NULL,
             turns_since_save NUMBER(10) DEFAULT 0 NOT NULL,
             last_turn_end    VARCHAR2(512),
-            acked_note       NUMBER(10) DEFAULT 0 NOT NULL,
-            last_note_number NUMBER(10) DEFAULT 0 NOT NULL,
-            note_count       NUMBER(10) DEFAULT 0 NOT NULL,
-            credit_count     NUMBER(10) DEFAULT 0 NOT NULL,
-            dismissed_count  NUMBER(10) DEFAULT 0 NOT NULL,
+            acked_thought       NUMBER(10) DEFAULT 0 NOT NULL,
+            last_thought_number NUMBER(10) DEFAULT 0 NOT NULL,
+            thought_count    NUMBER(10) DEFAULT 0 NOT NULL,
+            verdicts         CLOB DEFAULT '{}' NOT NULL CONSTRAINT sessions_verdicts_json CHECK (verdicts IS JSON),
             checking_since   TIMESTAMP WITH TIME ZONE,
             pending_since    TIMESTAMP WITH TIME ZONE,
             last_event_at    TIMESTAMP WITH TIME ZONE,

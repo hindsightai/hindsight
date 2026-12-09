@@ -17,18 +17,20 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 
-class NoteFeedback(BaseModel):
+class SessionThoughtSource(BaseModel):
     """
-    What the agent said a note did for its work, read from the line it writes about the note.
+    Where a thought comes from, so the agent can check it before acting on it.
     """ # noqa: E501
-    verdict: StrictStr = Field(description="used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated")
-    reason: Optional[StrictStr] = Field(default='', description="The agent's own words: what it did, or why not")
-    __properties: ClassVar[List[str]] = ["verdict", "reason"]
+    document_id: StrictStr
+    quote: Optional[StrictStr] = Field(default='', description="The source's own sentence closest to the thought, verbatim.")
+    mentioned_at: Optional[datetime] = None
+    __properties: ClassVar[List[str]] = ["document_id", "quote", "mentioned_at"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -48,7 +50,7 @@ class NoteFeedback(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-        """Create an instance of NoteFeedback from a JSON string"""
+        """Create an instance of SessionThoughtSource from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -69,11 +71,16 @@ class NoteFeedback(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # set to None if mentioned_at (nullable) is None
+        # and model_fields_set contains the field
+        if self.mentioned_at is None and "mentioned_at" in self.model_fields_set:
+            _dict['mentioned_at'] = None
+
         return _dict
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-        """Create an instance of NoteFeedback from a dict"""
+        """Create an instance of SessionThoughtSource from a dict"""
         if obj is None:
             return None
 
@@ -81,8 +88,9 @@ class NoteFeedback(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
-            "verdict": obj.get("verdict"),
-            "reason": obj.get("reason") if obj.get("reason") is not None else ''
+            "document_id": obj.get("document_id"),
+            "quote": obj.get("quote") if obj.get("quote") is not None else '',
+            "mentioned_at": obj.get("mentioned_at")
         })
         return _obj
 

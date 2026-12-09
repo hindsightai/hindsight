@@ -16,43 +16,43 @@ import (
 	"fmt"
 )
 
-// checks if the NoteFeedback type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &NoteFeedback{}
+// checks if the ThoughtFeedback type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &ThoughtFeedback{}
 
-// NoteFeedback What the agent said a note did for its work, read from the line it writes about the note.
-type NoteFeedback struct {
+// ThoughtFeedback What the agent said a thought did for its work, read from the line it writes about it.
+type ThoughtFeedback struct {
 	// used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated
 	Verdict string `json:"verdict"`
 	// The agent's own words: what it did, or why not
 	Reason *string `json:"reason,omitempty"`
 }
 
-type _NoteFeedback NoteFeedback
+type _ThoughtFeedback ThoughtFeedback
 
-// NewNoteFeedback instantiates a new NoteFeedback object
+// NewThoughtFeedback instantiates a new ThoughtFeedback object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewNoteFeedback(verdict string) *NoteFeedback {
-	this := NoteFeedback{}
+func NewThoughtFeedback(verdict string) *ThoughtFeedback {
+	this := ThoughtFeedback{}
 	this.Verdict = verdict
 	var reason string = ""
 	this.Reason = &reason
 	return &this
 }
 
-// NewNoteFeedbackWithDefaults instantiates a new NoteFeedback object
+// NewThoughtFeedbackWithDefaults instantiates a new ThoughtFeedback object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewNoteFeedbackWithDefaults() *NoteFeedback {
-	this := NoteFeedback{}
+func NewThoughtFeedbackWithDefaults() *ThoughtFeedback {
+	this := ThoughtFeedback{}
 	var reason string = ""
 	this.Reason = &reason
 	return &this
 }
 
 // GetVerdict returns the Verdict field value
-func (o *NoteFeedback) GetVerdict() string {
+func (o *ThoughtFeedback) GetVerdict() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -63,7 +63,7 @@ func (o *NoteFeedback) GetVerdict() string {
 
 // GetVerdictOk returns a tuple with the Verdict field value
 // and a boolean to check if the value has been set.
-func (o *NoteFeedback) GetVerdictOk() (*string, bool) {
+func (o *ThoughtFeedback) GetVerdictOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -71,12 +71,12 @@ func (o *NoteFeedback) GetVerdictOk() (*string, bool) {
 }
 
 // SetVerdict sets field value
-func (o *NoteFeedback) SetVerdict(v string) {
+func (o *ThoughtFeedback) SetVerdict(v string) {
 	o.Verdict = v
 }
 
 // GetReason returns the Reason field value if set, zero value otherwise.
-func (o *NoteFeedback) GetReason() string {
+func (o *ThoughtFeedback) GetReason() string {
 	if o == nil || IsNil(o.Reason) {
 		var ret string
 		return ret
@@ -86,7 +86,7 @@ func (o *NoteFeedback) GetReason() string {
 
 // GetReasonOk returns a tuple with the Reason field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *NoteFeedback) GetReasonOk() (*string, bool) {
+func (o *ThoughtFeedback) GetReasonOk() (*string, bool) {
 	if o == nil || IsNil(o.Reason) {
 		return nil, false
 	}
@@ -94,7 +94,7 @@ func (o *NoteFeedback) GetReasonOk() (*string, bool) {
 }
 
 // HasReason returns a boolean if a field has been set.
-func (o *NoteFeedback) HasReason() bool {
+func (o *ThoughtFeedback) HasReason() bool {
 	if o != nil && !IsNil(o.Reason) {
 		return true
 	}
@@ -103,11 +103,11 @@ func (o *NoteFeedback) HasReason() bool {
 }
 
 // SetReason gets a reference to the given string and assigns it to the Reason field.
-func (o *NoteFeedback) SetReason(v string) {
+func (o *ThoughtFeedback) SetReason(v string) {
 	o.Reason = &v
 }
 
-func (o NoteFeedback) MarshalJSON() ([]byte, error) {
+func (o ThoughtFeedback) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -115,7 +115,7 @@ func (o NoteFeedback) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o NoteFeedback) ToMap() (map[string]interface{}, error) {
+func (o ThoughtFeedback) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["verdict"] = o.Verdict
 	if !IsNil(o.Reason) {
@@ -124,7 +124,7 @@ func (o NoteFeedback) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-func (o *NoteFeedback) UnmarshalJSON(data []byte) (err error) {
+func (o *ThoughtFeedback) UnmarshalJSON(data []byte) (err error) {
 	// This validates that all required properties are included in the JSON object
 	// by unmarshalling the object into a generic map with string keys and checking
 	// that every required field exists as a key in the generic map.
@@ -146,52 +146,52 @@ func (o *NoteFeedback) UnmarshalJSON(data []byte) (err error) {
 		}
 	}
 
-	varNoteFeedback := _NoteFeedback{}
+	varThoughtFeedback := _ThoughtFeedback{}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
-	err = decoder.Decode(&varNoteFeedback)
+	err = decoder.Decode(&varThoughtFeedback)
 
 	if err != nil {
 		return err
 	}
 
-	*o = NoteFeedback(varNoteFeedback)
+	*o = ThoughtFeedback(varThoughtFeedback)
 
 	return err
 }
 
-type NullableNoteFeedback struct {
-	value *NoteFeedback
+type NullableThoughtFeedback struct {
+	value *ThoughtFeedback
 	isSet bool
 }
 
-func (v NullableNoteFeedback) Get() *NoteFeedback {
+func (v NullableThoughtFeedback) Get() *ThoughtFeedback {
 	return v.value
 }
 
-func (v *NullableNoteFeedback) Set(val *NoteFeedback) {
+func (v *NullableThoughtFeedback) Set(val *ThoughtFeedback) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullableNoteFeedback) IsSet() bool {
+func (v NullableThoughtFeedback) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullableNoteFeedback) Unset() {
+func (v *NullableThoughtFeedback) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullableNoteFeedback(val *NoteFeedback) *NullableNoteFeedback {
-	return &NullableNoteFeedback{value: val, isSet: true}
+func NewNullableThoughtFeedback(val *ThoughtFeedback) *NullableThoughtFeedback {
+	return &NullableThoughtFeedback{value: val, isSet: true}
 }
 
-func (v NullableNoteFeedback) MarshalJSON() ([]byte, error) {
+func (v NullableThoughtFeedback) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullableNoteFeedback) UnmarshalJSON(src []byte) error {
+func (v *NullableThoughtFeedback) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

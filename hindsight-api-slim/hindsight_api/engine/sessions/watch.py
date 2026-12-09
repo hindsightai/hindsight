@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 
 from .models import FileChange
 
-Trigger = Literal["task", "work"]
+Trigger = Literal["request", "work"]
 
 # A heads-up needs a request that says what it is about. "/ship-it", "obs cleanup?" or a bare issue link
 # searched memory by the command's own words and got a note about whatever shared them: 10 of 37
@@ -149,7 +149,7 @@ class WatchState(BaseModel):
     judged: list[str] = Field(default_factory=list)
     # The notes the agent set aside: the check is told not to raise them again. In beta one rule the
     # agent had set aside twice ("only my suggestion") came back a third time, reworded each time.
-    # By bank-wide number, not by text: the words are on the thought's row in session_checks, and the
+    # By bank-wide number, not by text: the words are on the thought's row in session_moments, and the
     # texts duplicated them in a state rewritten on every append (2026-12-09).
     set_aside: list[int] = Field(default_factory=list)
     # The notes the agent called wrong: the next run of the same request sets them aside even when
@@ -279,10 +279,10 @@ def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list
         # A new request is never pushed out (its heads-up must come before the work starts); the work
         # still waiting from the last one is, unchecked.
         replaced = state.pending
-        state.pending = Pending(trigger="task", text=step.text, seq=seq, from_seq=seq, at=at)
+        state.pending = Pending(trigger="request", text=step.text, seq=seq, from_seq=seq, at=at)
         if replaced is None:
             return []
-        reason = "replaced by a newer request" if replaced.trigger == "task" else "a new request came first"
+        reason = "replaced by a newer request" if replaced.trigger == "request" else "a new request came first"
         return [
             Passed(
                 trigger=replaced.trigger,
@@ -367,7 +367,7 @@ def moment_label(trigger: str, text: str) -> str:
     batch of work what the agent last said in it (else its newest step). The newest step alone made a
     list of moments read as a list of tool calls (2026-12-09)."""
     lines = text.strip().splitlines()
-    if trigger == "task" or not lines:
+    if trigger == "request" or not lines:
         return text.strip()[:200]
     said = [x for x in lines if x.startswith("agent said: ")]
     return (said[-1] if said else lines[-1])[:200]
@@ -375,7 +375,7 @@ def moment_label(trigger: str, text: str) -> str:
 
 def moment_steps(trigger: str, text: str) -> int:
     """How many steps a batch of work holds: its calls, what the agent said, its failures."""
-    if trigger == "task":
+    if trigger == "request":
         return 1
     return sum(
         1 for x in text.strip().splitlines() if x.startswith(("agent called ", "agent said: ")) or " failed: " in x
@@ -396,12 +396,12 @@ def situation(
 ) -> str:
     """The moment as reflect's context: what the question is about, in the agent's own voice."""
     parts = [f"MY REQUEST:\n{goal[:3000]}"]
-    if m.trigger != "task" and m.text.strip():
+    if m.trigger != "request" and m.text.strip():
         # First, so reflect searches for what the step needs: with the request first it searched the
         # request's words, and an agent that wrote "the dev Gemma key isn't on this machine" got Gemma
         # prices, not where the key is (replay of real moments, 2026-12-09).
         parts.insert(0, "MY LATEST STEP:\n" + m.text.strip().splitlines()[-1])
-    if m.trigger != "task":
+    if m.trigger != "request":
         # Not for a heads-up: it is about the new request alone.
         if earlier_goals:
             parts.insert(0, "EARLIER IN THIS SESSION I ASKED (still part of my request):\n" + "\n".join(earlier_goals))
@@ -434,7 +434,7 @@ def moment_key(m: Moment) -> str:
 
 def skip_reason(state: WatchState, m: Moment) -> str | None:
     """Why the moment is not worth a reflect call, or None (and then it is recorded as judged)."""
-    if m.trigger == "task" and len(_WORK_WORD.findall(_SLASH_OR_URL.sub(" ", m.text))) < MIN_REQUEST_WORDS:
+    if m.trigger == "request" and len(_WORK_WORD.findall(_SLASH_OR_URL.sub(" ", m.text))) < MIN_REQUEST_WORDS:
         return "request names no work"
     if not m.text.strip():
         return "nothing to judge"

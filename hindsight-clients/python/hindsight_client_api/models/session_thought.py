@@ -17,20 +17,21 @@ import pprint
 import re  # noqa: F401
 import json
 
-from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
+from hindsight_client_api.models.session_thought_source import SessionThoughtSource
 from typing import Optional, Set
 from typing_extensions import Self
 
-class SessionNoteSource(BaseModel):
+class SessionThought(BaseModel):
     """
-    Where a note comes from, so the agent can check it before acting on it.
+    A thought for the agent.
     """ # noqa: E501
-    document_id: StrictStr
-    quote: Optional[StrictStr] = Field(default='', description="The source's own sentence closest to the note, verbatim.")
-    mentioned_at: Optional[datetime] = None
-    __properties: ClassVar[List[str]] = ["document_id", "quote", "mentioned_at"]
+    seq: StrictInt = Field(description="Its position among the session's thoughts: acknowledge it by sending it back as `ack`.")
+    number: StrictInt = Field(description="Its number in the bank: what the agent is shown and names in its reply, and what finds the session again.")
+    text: StrictStr
+    source: Optional[SessionThoughtSource] = None
+    __properties: ClassVar[List[str]] = ["seq", "number", "text", "source"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -50,7 +51,7 @@ class SessionNoteSource(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-        """Create an instance of SessionNoteSource from a JSON string"""
+        """Create an instance of SessionThought from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -71,16 +72,19 @@ class SessionNoteSource(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # set to None if mentioned_at (nullable) is None
+        # override the default output from pydantic by calling `to_dict()` of source
+        if self.source:
+            _dict['source'] = self.source.to_dict()
+        # set to None if source (nullable) is None
         # and model_fields_set contains the field
-        if self.mentioned_at is None and "mentioned_at" in self.model_fields_set:
-            _dict['mentioned_at'] = None
+        if self.source is None and "source" in self.model_fields_set:
+            _dict['source'] = None
 
         return _dict
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-        """Create an instance of SessionNoteSource from a dict"""
+        """Create an instance of SessionThought from a dict"""
         if obj is None:
             return None
 
@@ -88,9 +92,10 @@ class SessionNoteSource(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
-            "document_id": obj.get("document_id"),
-            "quote": obj.get("quote") if obj.get("quote") is not None else '',
-            "mentioned_at": obj.get("mentioned_at")
+            "seq": obj.get("seq"),
+            "number": obj.get("number"),
+            "text": obj.get("text"),
+            "source": SessionThoughtSource.from_dict(obj["source"]) if obj.get("source") is not None else None
         })
         return _obj
 

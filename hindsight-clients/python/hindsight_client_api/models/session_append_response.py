@@ -19,7 +19,7 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from typing import Any, ClassVar, Dict, List
-from hindsight_client_api.models.session_note import SessionNote
+from hindsight_client_api.models.session_thought import SessionThought
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -27,9 +27,9 @@ class SessionAppendResponse(BaseModel):
     """
     SessionAppendResponse
     """ # noqa: E501
-    notes: List[SessionNote] = Field(description="Notes after `ack`, oldest first.")
-    checking: StrictBool = Field(description="A check is queued or running: another note may still come.")
-    __properties: ClassVar[List[str]] = ["notes", "checking"]
+    thoughts: List[SessionThought] = Field(description="Thoughts after `ack`, oldest first.")
+    checking: StrictBool = Field(description="A check is queued or running: another thought may still come.")
+    __properties: ClassVar[List[str]] = ["thoughts", "checking"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -70,13 +70,13 @@ class SessionAppendResponse(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
-        # override the default output from pydantic by calling `to_dict()` of each item in notes (list)
+        # override the default output from pydantic by calling `to_dict()` of each item in thoughts (list)
         _items = []
-        if self.notes:
-            for _item_notes in self.notes:
-                if _item_notes:
-                    _items.append(_item_notes.to_dict())
-            _dict['notes'] = _items
+        if self.thoughts:
+            for _item_thoughts in self.thoughts:
+                if _item_thoughts:
+                    _items.append(_item_thoughts.to_dict())
+            _dict['thoughts'] = _items
         return _dict
 
     @classmethod
@@ -89,7 +89,7 @@ class SessionAppendResponse(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
-            "notes": [SessionNote.from_dict(_item) for _item in obj["notes"]] if obj.get("notes") is not None else None,
+            "thoughts": [SessionThought.from_dict(_item) for _item in obj["thoughts"]] if obj.get("thoughts") is not None else None,
             "checking": obj.get("checking")
         })
         return _obj

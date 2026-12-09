@@ -32,7 +32,7 @@ def server():
                 self.send_response(state.status)
                 self.end_headers()
                 return
-            out = {"notes": [n for n in state.notes if n["seq"] > body.get("ack", 0)], "checking": False}
+            out = {"thoughts": [n for n in state.notes if n["seq"] > body.get("ack", 0)], "checking": False}
             data = json.dumps(out).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(data)))
@@ -91,7 +91,7 @@ def test_notes_are_injected_before_the_next_turn_and_acknowledged_once(provider,
             "seq": 7,
             "number": 2848,
             "text": "Half cents round down.",
-            "trigger": "task",
+            "trigger": "request",
             "source": {"document_id": "d", "quote": "q"},
         }
     ]

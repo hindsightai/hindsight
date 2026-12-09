@@ -67,7 +67,7 @@ function server(notes: AppendResult[] = []) {
   const client: SessionClient = {
     appendSession: vi.fn(async (_id: string, body) => {
       appends.push(body);
-      return notes.shift() ?? { supported: true, notes: [] };
+      return notes.shift() ?? { supported: true, thoughts: [] };
     }),
   };
   return { client, appends };
@@ -296,7 +296,7 @@ describe("syncSession", () => {
         mentioned_at: "2026-10-01T10:00:00Z",
       },
     };
-    const { client, appends } = server([{ supported: true, notes: [note] }]);
+    const { client, appends } = server([{ supported: true, thoughts: [note] }]);
     appendFileSync(s.transcript, prompt("u1", "Fix it."));
     const r = await syncSession(base(s, client));
     expect(r.notes).toEqual([

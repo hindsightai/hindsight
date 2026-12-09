@@ -24,7 +24,7 @@ import {
 import { version as PKG_VERSION } from "../../package.json";
 import { pool, semverGte, sleep } from "./util";
 import type { RetainStamp } from "./retain-stamp";
-import type { AppendResult, SessionAppend, SessionNote } from "./session-events";
+import type { AppendResult, SessionAppend, SessionThought } from "./session-events";
 
 /** Sent on every request so the server can tell which integration is calling. */
 export const USER_AGENT = `hindsight-coding-agents/${PKG_VERSION}`;
@@ -1058,8 +1058,8 @@ export class HindsightClient {
       timeoutMs
     );
     if (r.status === 404 || r.status === 405) return { supported: false };
-    const data = (await r.json()) as { notes?: SessionNote[]; checking?: boolean };
-    return { supported: true, notes: data.notes ?? [], checking: data.checking === true };
+    const data = (await r.json()) as { thoughts?: SessionThought[]; checking?: boolean };
+    return { supported: true, thoughts: data.thoughts ?? [], checking: data.checking === true };
   }
 
   /**

@@ -33,7 +33,7 @@ import type {
   EventsOf,
   FileChange,
   SessionMessage,
-  SessionNote,
+  SessionThought,
   SessionOptions,
 } from "./session-events";
 import { sleep } from "./util";
@@ -270,7 +270,7 @@ export async function syncSession(args: {
       }
     }
 
-    const notes: SessionNote[] = [];
+    const notes: SessionThought[] = [];
     let checking = false;
     // At least one append, even with nothing new: it is also how notes written since are fetched.
     // The files and the turn end go with the last one, after every message they follow.
@@ -294,7 +294,7 @@ export async function syncSession(args: {
       }
       state.opened = true;
       checking = r.checking === true;
-      for (const n of r.notes)
+      for (const n of r.thoughts)
         if (n.seq > state.ack && !notes.some((x) => x.seq === n.seq)) notes.push(n);
     }
     // Sent: the transcript is read up to here. Handed over: the notes are this hook's to deliver.

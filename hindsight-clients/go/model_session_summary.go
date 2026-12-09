@@ -24,31 +24,24 @@ var _ MappedNullable = &SessionSummary{}
 type SessionSummary struct {
 	SessionId string `json:"session_id"`
 	DocumentId string `json:"document_id"`
-	// The conversation is saved into its document.
-	Document bool `json:"document"`
-	// Hindsight follows the session and may send thoughts back.
-	Thoughts bool `json:"thoughts"`
-	// Turns are deleted once saved into the document.
-	DropSavedTurns bool `json:"drop_saved_turns"`
-	// Tool outputs are searchable.
-	IndexToolOutput bool `json:"index_tool_output"`
+	// Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_tool_output`, and how its saves are retained.
+	Settings SessionSettings `json:"settings"`
 	// Messages the client sent.
 	MessageCount int32 `json:"message_count"`
 	// Moments the watcher checked against memory.
-	CheckCount int32 `json:"check_count"`
-	NoteCount int32 `json:"note_count"`
-	// Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`.
-	CreditCount int32 `json:"credit_count"`
-	// Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `🧠 Hindsight thought #<note number> — ...`.
-	DismissedCount int32 `json:"dismissed_count"`
+	CheckedCount int32 `json:"checked_count"`
+	// Thoughts Hindsight sent the agent.
+	ThoughtCount int32 `json:"thought_count"`
+	// The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`🧠 Hindsight thought #N — ...; already had it / no change / wrong: ...`).
+	Verdicts map[string]int32 `json:"verdicts,omitempty"`
 	// Turns the session has stored, by `seq`: the last turn's `seq`.
 	TurnCount int32 `json:"turn_count"`
 	// Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
 	SavedTurns int32 `json:"saved_turns"`
 	// Turns after the last saved one, waiting for the next save.
 	UnsavedTurns int32 `json:"unsaved_turns"`
-	// The `seq` of the last note the client delivered.
-	AckedNote int32 `json:"acked_note"`
+	// The `seq` of the last thought the client delivered.
+	AckedThought int32 `json:"acked_thought"`
 	Checking bool `json:"checking"`
 	CreatedAt time.Time `json:"created_at"`
 	LastEventAt NullableTime `json:"last_event_at,omitempty"`
@@ -61,23 +54,18 @@ type _SessionSummary SessionSummary
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSessionSummary(sessionId string, documentId string, document bool, thoughts bool, dropSavedTurns bool, indexToolOutput bool, messageCount int32, checkCount int32, noteCount int32, creditCount int32, dismissedCount int32, turnCount int32, savedTurns int32, unsavedTurns int32, ackedNote int32, checking bool, createdAt time.Time) *SessionSummary {
+func NewSessionSummary(sessionId string, documentId string, settings SessionSettings, messageCount int32, checkedCount int32, thoughtCount int32, turnCount int32, savedTurns int32, unsavedTurns int32, ackedThought int32, checking bool, createdAt time.Time) *SessionSummary {
 	this := SessionSummary{}
 	this.SessionId = sessionId
 	this.DocumentId = documentId
-	this.Document = document
-	this.Thoughts = thoughts
-	this.DropSavedTurns = dropSavedTurns
-	this.IndexToolOutput = indexToolOutput
+	this.Settings = settings
 	this.MessageCount = messageCount
-	this.CheckCount = checkCount
-	this.NoteCount = noteCount
-	this.CreditCount = creditCount
-	this.DismissedCount = dismissedCount
+	this.CheckedCount = checkedCount
+	this.ThoughtCount = thoughtCount
 	this.TurnCount = turnCount
 	this.SavedTurns = savedTurns
 	this.UnsavedTurns = unsavedTurns
-	this.AckedNote = ackedNote
+	this.AckedThought = ackedThought
 	this.Checking = checking
 	this.CreatedAt = createdAt
 	return &this
@@ -139,100 +127,28 @@ func (o *SessionSummary) SetDocumentId(v string) {
 	o.DocumentId = v
 }
 
-// GetDocument returns the Document field value
-func (o *SessionSummary) GetDocument() bool {
+// GetSettings returns the Settings field value
+func (o *SessionSummary) GetSettings() SessionSettings {
 	if o == nil {
-		var ret bool
+		var ret SessionSettings
 		return ret
 	}
 
-	return o.Document
+	return o.Settings
 }
 
-// GetDocumentOk returns a tuple with the Document field value
+// GetSettingsOk returns a tuple with the Settings field value
 // and a boolean to check if the value has been set.
-func (o *SessionSummary) GetDocumentOk() (*bool, bool) {
+func (o *SessionSummary) GetSettingsOk() (*SessionSettings, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.Document, true
+	return &o.Settings, true
 }
 
-// SetDocument sets field value
-func (o *SessionSummary) SetDocument(v bool) {
-	o.Document = v
-}
-
-// GetThoughts returns the Thoughts field value
-func (o *SessionSummary) GetThoughts() bool {
-	if o == nil {
-		var ret bool
-		return ret
-	}
-
-	return o.Thoughts
-}
-
-// GetThoughtsOk returns a tuple with the Thoughts field value
-// and a boolean to check if the value has been set.
-func (o *SessionSummary) GetThoughtsOk() (*bool, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return &o.Thoughts, true
-}
-
-// SetThoughts sets field value
-func (o *SessionSummary) SetThoughts(v bool) {
-	o.Thoughts = v
-}
-
-// GetDropSavedTurns returns the DropSavedTurns field value
-func (o *SessionSummary) GetDropSavedTurns() bool {
-	if o == nil {
-		var ret bool
-		return ret
-	}
-
-	return o.DropSavedTurns
-}
-
-// GetDropSavedTurnsOk returns a tuple with the DropSavedTurns field value
-// and a boolean to check if the value has been set.
-func (o *SessionSummary) GetDropSavedTurnsOk() (*bool, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return &o.DropSavedTurns, true
-}
-
-// SetDropSavedTurns sets field value
-func (o *SessionSummary) SetDropSavedTurns(v bool) {
-	o.DropSavedTurns = v
-}
-
-// GetIndexToolOutput returns the IndexToolOutput field value
-func (o *SessionSummary) GetIndexToolOutput() bool {
-	if o == nil {
-		var ret bool
-		return ret
-	}
-
-	return o.IndexToolOutput
-}
-
-// GetIndexToolOutputOk returns a tuple with the IndexToolOutput field value
-// and a boolean to check if the value has been set.
-func (o *SessionSummary) GetIndexToolOutputOk() (*bool, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return &o.IndexToolOutput, true
-}
-
-// SetIndexToolOutput sets field value
-func (o *SessionSummary) SetIndexToolOutput(v bool) {
-	o.IndexToolOutput = v
+// SetSettings sets field value
+func (o *SessionSummary) SetSettings(v SessionSettings) {
+	o.Settings = v
 }
 
 // GetMessageCount returns the MessageCount field value
@@ -259,100 +175,84 @@ func (o *SessionSummary) SetMessageCount(v int32) {
 	o.MessageCount = v
 }
 
-// GetCheckCount returns the CheckCount field value
-func (o *SessionSummary) GetCheckCount() int32 {
+// GetCheckedCount returns the CheckedCount field value
+func (o *SessionSummary) GetCheckedCount() int32 {
 	if o == nil {
 		var ret int32
 		return ret
 	}
 
-	return o.CheckCount
+	return o.CheckedCount
 }
 
-// GetCheckCountOk returns a tuple with the CheckCount field value
+// GetCheckedCountOk returns a tuple with the CheckedCount field value
 // and a boolean to check if the value has been set.
-func (o *SessionSummary) GetCheckCountOk() (*int32, bool) {
+func (o *SessionSummary) GetCheckedCountOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.CheckCount, true
+	return &o.CheckedCount, true
 }
 
-// SetCheckCount sets field value
-func (o *SessionSummary) SetCheckCount(v int32) {
-	o.CheckCount = v
+// SetCheckedCount sets field value
+func (o *SessionSummary) SetCheckedCount(v int32) {
+	o.CheckedCount = v
 }
 
-// GetNoteCount returns the NoteCount field value
-func (o *SessionSummary) GetNoteCount() int32 {
+// GetThoughtCount returns the ThoughtCount field value
+func (o *SessionSummary) GetThoughtCount() int32 {
 	if o == nil {
 		var ret int32
 		return ret
 	}
 
-	return o.NoteCount
+	return o.ThoughtCount
 }
 
-// GetNoteCountOk returns a tuple with the NoteCount field value
+// GetThoughtCountOk returns a tuple with the ThoughtCount field value
 // and a boolean to check if the value has been set.
-func (o *SessionSummary) GetNoteCountOk() (*int32, bool) {
+func (o *SessionSummary) GetThoughtCountOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.NoteCount, true
+	return &o.ThoughtCount, true
 }
 
-// SetNoteCount sets field value
-func (o *SessionSummary) SetNoteCount(v int32) {
-	o.NoteCount = v
+// SetThoughtCount sets field value
+func (o *SessionSummary) SetThoughtCount(v int32) {
+	o.ThoughtCount = v
 }
 
-// GetCreditCount returns the CreditCount field value
-func (o *SessionSummary) GetCreditCount() int32 {
-	if o == nil {
-		var ret int32
+// GetVerdicts returns the Verdicts field value if set, zero value otherwise.
+func (o *SessionSummary) GetVerdicts() map[string]int32 {
+	if o == nil || IsNil(o.Verdicts) {
+		var ret map[string]int32
 		return ret
 	}
-
-	return o.CreditCount
+	return o.Verdicts
 }
 
-// GetCreditCountOk returns a tuple with the CreditCount field value
+// GetVerdictsOk returns a tuple with the Verdicts field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *SessionSummary) GetCreditCountOk() (*int32, bool) {
-	if o == nil {
-		return nil, false
+func (o *SessionSummary) GetVerdictsOk() (map[string]int32, bool) {
+	if o == nil || IsNil(o.Verdicts) {
+		return map[string]int32{}, false
 	}
-	return &o.CreditCount, true
+	return o.Verdicts, true
 }
 
-// SetCreditCount sets field value
-func (o *SessionSummary) SetCreditCount(v int32) {
-	o.CreditCount = v
-}
-
-// GetDismissedCount returns the DismissedCount field value
-func (o *SessionSummary) GetDismissedCount() int32 {
-	if o == nil {
-		var ret int32
-		return ret
+// HasVerdicts returns a boolean if a field has been set.
+func (o *SessionSummary) HasVerdicts() bool {
+	if o != nil && !IsNil(o.Verdicts) {
+		return true
 	}
 
-	return o.DismissedCount
+	return false
 }
 
-// GetDismissedCountOk returns a tuple with the DismissedCount field value
-// and a boolean to check if the value has been set.
-func (o *SessionSummary) GetDismissedCountOk() (*int32, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return &o.DismissedCount, true
-}
-
-// SetDismissedCount sets field value
-func (o *SessionSummary) SetDismissedCount(v int32) {
-	o.DismissedCount = v
+// SetVerdicts gets a reference to the given map[string]int32 and assigns it to the Verdicts field.
+func (o *SessionSummary) SetVerdicts(v map[string]int32) {
+	o.Verdicts = v
 }
 
 // GetTurnCount returns the TurnCount field value
@@ -427,28 +327,28 @@ func (o *SessionSummary) SetUnsavedTurns(v int32) {
 	o.UnsavedTurns = v
 }
 
-// GetAckedNote returns the AckedNote field value
-func (o *SessionSummary) GetAckedNote() int32 {
+// GetAckedThought returns the AckedThought field value
+func (o *SessionSummary) GetAckedThought() int32 {
 	if o == nil {
 		var ret int32
 		return ret
 	}
 
-	return o.AckedNote
+	return o.AckedThought
 }
 
-// GetAckedNoteOk returns a tuple with the AckedNote field value
+// GetAckedThoughtOk returns a tuple with the AckedThought field value
 // and a boolean to check if the value has been set.
-func (o *SessionSummary) GetAckedNoteOk() (*int32, bool) {
+func (o *SessionSummary) GetAckedThoughtOk() (*int32, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.AckedNote, true
+	return &o.AckedThought, true
 }
 
-// SetAckedNote sets field value
-func (o *SessionSummary) SetAckedNote(v int32) {
-	o.AckedNote = v
+// SetAckedThought sets field value
+func (o *SessionSummary) SetAckedThought(v int32) {
+	o.AckedThought = v
 }
 
 // GetChecking returns the Checking field value
@@ -585,19 +485,17 @@ func (o SessionSummary) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["session_id"] = o.SessionId
 	toSerialize["document_id"] = o.DocumentId
-	toSerialize["document"] = o.Document
-	toSerialize["thoughts"] = o.Thoughts
-	toSerialize["drop_saved_turns"] = o.DropSavedTurns
-	toSerialize["index_tool_output"] = o.IndexToolOutput
+	toSerialize["settings"] = o.Settings
 	toSerialize["message_count"] = o.MessageCount
-	toSerialize["check_count"] = o.CheckCount
-	toSerialize["note_count"] = o.NoteCount
-	toSerialize["credit_count"] = o.CreditCount
-	toSerialize["dismissed_count"] = o.DismissedCount
+	toSerialize["checked_count"] = o.CheckedCount
+	toSerialize["thought_count"] = o.ThoughtCount
+	if !IsNil(o.Verdicts) {
+		toSerialize["verdicts"] = o.Verdicts
+	}
 	toSerialize["turn_count"] = o.TurnCount
 	toSerialize["saved_turns"] = o.SavedTurns
 	toSerialize["unsaved_turns"] = o.UnsavedTurns
-	toSerialize["acked_note"] = o.AckedNote
+	toSerialize["acked_thought"] = o.AckedThought
 	toSerialize["checking"] = o.Checking
 	toSerialize["created_at"] = o.CreatedAt
 	if o.LastEventAt.IsSet() {
@@ -616,19 +514,14 @@ func (o *SessionSummary) UnmarshalJSON(data []byte) (err error) {
 	requiredProperties := []string{
 		"session_id",
 		"document_id",
-		"document",
-		"thoughts",
-		"drop_saved_turns",
-		"index_tool_output",
+		"settings",
 		"message_count",
-		"check_count",
-		"note_count",
-		"credit_count",
-		"dismissed_count",
+		"checked_count",
+		"thought_count",
 		"turn_count",
 		"saved_turns",
 		"unsaved_turns",
-		"acked_note",
+		"acked_thought",
 		"checking",
 		"created_at",
 	}

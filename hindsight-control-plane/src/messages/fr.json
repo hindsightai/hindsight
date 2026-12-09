@@ -2956,11 +2956,11 @@
     "writtenAt": "écrite {when}",
     "handedAt": "remise à l'agent {when}",
     "trigger": {
-      "task": "demande",
+      "request": "demande",
       "work": "travail de l'agent"
     },
     "outcome": {
-      "note": "pensée envoyée",
+      "thought": "pensée envoyée",
       "silent": "rien à ajouter",
       "repeat": "déjà dit",
       "skipped": "ignoré",
@@ -3077,7 +3077,7 @@
     "timingChecked": "vérifié en {time}",
     "timingEnded": "terminé à {time}",
     "sumMoment": {
-      "task": "{text, select, none {Vous avez demandé quelque chose de nouveau.} other {Vous avez demandé : « {text} ».}}",
+      "request": "{text, select, none {Vous avez demandé quelque chose de nouveau.} other {Vous avez demandé : « {text} ».}}",
       "other": "{text, select, none {Il s'est passé quelque chose.} other {« {text} ».}}",
       "work": "{text, select, none {L'agent a travaillé.} other {L'agent : « {text} ».}}"
     },
@@ -3089,7 +3089,7 @@
       "none": "L'agent n'a pas encore répondu."
     },
     "sumCheck": {
-      "note": "Hindsight a consulté la mémoire et écrit une pensée pour l'agent.",
+      "thought": "Hindsight a consulté la mémoire et écrit une pensée pour l'agent.",
       "silent": "Hindsight a consulté la mémoire et n'avait rien à dire.",
       "repeat": "Hindsight avait déjà dit la même chose, il s'est tu.",
       "error": "La vérification a échoué.",
@@ -3143,11 +3143,11 @@
     "traceRawCount": "{count, plural, one {# tour chargé, tel que stocké} other {# tours chargés, tels que stockés}}",
     "pillNote": "Pensée #{number}",
     "cycleWhat": {
-      "task": "cette demande",
+      "request": "cette demande",
       "work": "le travail de l'agent"
     },
     "cycleSays": {
-      "note": "Hindsight a vérifié {what} avec la mémoire et a envoyé la pensée #{number}.",
+      "thought": "Hindsight a vérifié {what} avec la mémoire et a envoyé la pensée #{number}.",
       "silent": "Hindsight a vérifié {what} avec la mémoire et n'avait rien à ajouter.",
       "repeat": "Hindsight a trouvé quelque chose pour {what}, mais l'avait déjà dit.",
       "skipped": "Hindsight a ignoré {what} : {reason}.",

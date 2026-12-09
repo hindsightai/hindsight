@@ -736,7 +736,7 @@ async def _settle_checks(client: Hindsight, bank_id: str, session: str, notes: l
     deadline = time.monotonic() + timeout
     while True:
         r = await client.sessions.append_session_events(bank_id, session, SessionAppendRequest())
-        notes += [n.text for n in r.notes if n.text not in notes]
+        notes += [n.text for n in r.thoughts if n.text not in notes]
         if not r.checking:
             return
         assert time.monotonic() < deadline, f"a check never finished ({bank_id}/{session})"

@@ -6592,7 +6592,7 @@
           "Sessions"
         ],
         "summary": "Append to a live session",
-        "description": "Send the messages of a live session since the last append, and get back Hindsight's notes. The session is created on its first append.\n\nSafe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.\n\nEach message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment worth a check (a request, a plan, a command that changes things, an edit, a failure) queues one reflect in the background. The append never waits for it: its note comes back with a later append (one with no messages only fetches notes). `ack` is the `seq` of the last note this client delivered; the response carries the notes after it.",
+        "description": "Send the messages of a live session since the last append, and get back Hindsight's thoughts. The session is created on its first append.\n\nSafe to retry: each message carries the client's own `id`, and a message already stored is skipped. Messages are stored in the order sent, after the session's earlier ones.\n\nEach message is stored as a turn of the session, numbered by `seq`. With `thoughts` on, each moment (a user's request, or a batch of the agent's work) is checked against memory in the background. The append never waits for it: a thought comes back with a later append (one with no messages only fetches thoughts). `ack` is the `seq` of the last thought this client delivered; the response carries the thoughts after it.",
         "operationId": "append_session_events",
         "parameters": [
           {
@@ -6975,7 +6975,7 @@
           "Sessions"
         ],
         "summary": "Get a session",
-        "description": "The session's summary, the request the agent is working on, and its notes with what the agent made of each.",
+        "description": "The session's summary, the request the agent is working on, its latest moments, and its thoughts with what the agent made of each.",
         "operationId": "get_session",
         "parameters": [
           {
@@ -7117,7 +7117,7 @@
           "Sessions"
         ],
         "summary": "Delete a session",
-        "description": "Delete the session, with its notes and its turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.",
+        "description": "Delete the session, with its moments, thoughts and turns. The document it saved into the bank stays (delete it as a document); memories extracted from it are not touched.",
         "operationId": "delete_session",
         "parameters": [
           {
@@ -14140,165 +14140,6 @@
           "operation_id": "550e8400-e29b-41d4-a716-446655440000",
           "success": true
         }
-      },
-      "CheckRecord": {
-        "properties": {
-          "at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "At",
-            "description": "When it ended: the check's answer, or when the moment was set aside."
-          },
-          "seen_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seen At",
-            "description": "When the watcher saw the moment."
-          },
-          "started_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Started At",
-            "description": "When the check began (after the settle wait)."
-          },
-          "trigger": {
-            "type": "string",
-            "title": "Trigger"
-          },
-          "moment": {
-            "type": "string",
-            "title": "Moment",
-            "description": "The moment in short: the request or command, or the file an edit touched."
-          },
-          "turn_seq": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Turn Seq",
-            "description": "The `seq` of the turn that made the moment."
-          },
-          "from_seq": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "From Seq",
-            "description": "The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
-          },
-          "outcome": {
-            "type": "string",
-            "title": "Outcome",
-            "description": "note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
-          },
-          "ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ms",
-            "description": "How long the check took."
-          },
-          "note_number": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note Number"
-          },
-          "repeat_reason": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "same_words",
-                  "same_memories",
-                  "own_session"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repeat Reason",
-            "description": "Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a memory built only from this session's own turns."
-          },
-          "repeat_of": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repeat Of",
-            "description": "The number of the thought a `repeat` repeated."
-          },
-          "thought": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Thought",
-            "description": "What a `repeat` would have said: it is not in `notes`."
-          },
-          "steps": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Steps",
-            "description": "How many steps the moment holds: 1 for a request."
-          }
-        },
-        "type": "object",
-        "required": [
-          "at",
-          "trigger",
-          "moment",
-          "outcome"
-        ],
-        "title": "CheckRecord",
-        "description": "One moment the watcher saw, as the session keeps its latest ones (``recent_checks``): checked or\nnot, and how it ended. Enough to see why a moment got a thought or not, never what memory said."
       },
       "ChildOperationStatus": {
         "properties": {
@@ -22491,59 +22332,48 @@
         "title": "SessionModelCall",
         "description": "The model call that wrote an assistant message, as the client's transcript records it. One call\ncan be several messages (its text, then each tool call): they share its ``id`` and its usage, which\nis counted once."
       },
-      "NoteFeedback": {
+      "MomentRecord": {
         "properties": {
-          "verdict": {
+          "at": {
             "type": "string",
-            "enum": [
-              "used",
-              "known",
-              "not_needed",
-              "wrong"
+            "format": "date-time",
+            "title": "At",
+            "description": "When it ended: the check's answer, or when the moment was set aside."
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Verdict",
-            "description": "used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated"
+            "title": "Seen At",
+            "description": "When the watcher saw the moment."
           },
-          "reason": {
-            "type": "string",
-            "title": "Reason",
-            "description": "The agent's own words: what it did, or why not",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "verdict"
-        ],
-        "title": "NoteFeedback",
-        "description": "What the agent said a note did for its work, read from the line it writes about the note."
-      },
-      "NoteLog": {
-        "properties": {
-          "seq": {
-            "type": "integer",
-            "title": "Seq",
-            "description": "Its position among the session's notes, from 1."
-          },
-          "number": {
-            "type": "integer",
-            "title": "Number",
-            "description": "Its number in the bank."
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At",
+            "description": "When the check began (after the settle wait)."
           },
           "trigger": {
             "type": "string",
-            "title": "Trigger",
-            "description": "What it answered: task (a request) or work (a batch of the agent's work)."
+            "title": "Trigger"
           },
           "moment": {
             "type": "string",
             "title": "Moment",
-            "description": "The moment the check judged, in short (never code).",
-            "default": ""
+            "description": "The moment in short: the request or command, or the file an edit touched."
           },
           "turn_seq": {
             "anyOf": [
@@ -22555,7 +22385,7 @@
               }
             ],
             "title": "Turn Seq",
-            "description": "The `seq` of the turn that made the moment it judged."
+            "description": "The `seq` of the turn that made the moment."
           },
           "from_seq": {
             "anyOf": [
@@ -22569,135 +22399,97 @@
             "title": "From Seq",
             "description": "The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
           },
-          "memory_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Memory Ids"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SessionNoteSource"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "trace": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NoteTrace"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
+          "outcome": {
             "type": "string",
-            "format": "date-time",
-            "title": "Created At"
+            "title": "Outcome",
+            "description": "thought, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
           },
-          "handed_at": {
+          "ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ms",
+            "description": "How long the check took."
+          },
+          "thought_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thought Number"
+          },
+          "repeat_reason": {
             "anyOf": [
               {
                 "type": "string",
-                "format": "date-time"
+                "enum": [
+                  "same_words",
+                  "same_memories",
+                  "own_session"
+                ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Handed At",
-            "description": "When it first went back to the client."
+            "title": "Repeat Reason",
+            "description": "Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a memory built only from this session's own turns."
           },
-          "feedback": {
+          "repeat_of": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NoteFeedback"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "seq",
-          "number",
-          "text",
-          "trigger",
-          "memory_ids",
-          "created_at"
-        ],
-        "title": "NoteLog",
-        "description": "A note as the session keeps it (the ``notes`` column)."
-      },
-      "NoteTrace": {
-        "properties": {
-          "question": {
-            "type": "string",
-            "title": "Question",
-            "description": "The question reflect was asked."
+            ],
+            "title": "Repeat Of",
+            "description": "The number of the thought a `repeat` repeated."
           },
-          "context": {
-            "type": "string",
-            "title": "Context",
-            "description": "What reflect was told about the work, as sent (cut at 4000 characters)."
+          "thought": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thought",
+            "description": "What a `repeat` would have said: it is not in `thoughts`."
           },
           "steps": {
-            "items": {
-              "$ref": "#/components/schemas/TraceStep"
-            },
-            "type": "array",
-            "title": "Steps",
-            "description": "Reflect's searches and model calls, in order."
-          },
-          "memories": {
-            "items": {
-              "$ref": "#/components/schemas/TraceMemory"
-            },
-            "type": "array",
-            "title": "Memories",
-            "description": "The memories the note was written from."
-          },
-          "answer": {
-            "type": "string",
-            "title": "Answer",
-            "description": "What reflect wrote, before the note went out."
-          },
-          "quote_score": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Quote Score",
-            "description": "How well the source sentence matches the note."
-          },
-          "reflect_ms": {
-            "type": "integer",
-            "title": "Reflect Ms"
+            "title": "Steps",
+            "description": "How many steps the moment holds: 1 for a request."
           }
         },
         "type": "object",
         "required": [
-          "question",
-          "context",
-          "steps",
-          "memories",
-          "answer",
-          "reflect_ms"
+          "at",
+          "trigger",
+          "moment",
+          "outcome"
         ],
-        "title": "NoteTrace",
-        "description": "How the server made a note, step by step. Kept for notes only: they are few."
+        "title": "MomentRecord",
+        "description": "One moment the watcher saw, as the session keeps its latest ones (``recent_moments``): checked or\nnot, and how it ended. Enough to see why a moment got a thought or not, never what memory said."
       },
       "ObservationIdSample": {
         "properties": {
@@ -25845,7 +25637,7 @@
               }
             ],
             "title": "Ack",
-            "description": "The `seq` of the last note this client delivered. The response carries the notes after it. Omit it to get every note the session has not had acknowledged."
+            "description": "The `seq` of the last thought this client delivered. The response carries the thoughts after it. Omit it to get every thought the session has not had acknowledged."
           },
           "session": {
             "anyOf": [
@@ -25863,23 +25655,23 @@
       },
       "SessionAppendResponse": {
         "properties": {
-          "notes": {
+          "thoughts": {
             "items": {
-              "$ref": "#/components/schemas/SessionNote"
+              "$ref": "#/components/schemas/SessionThought"
             },
             "type": "array",
-            "title": "Notes",
-            "description": "Notes after `ack`, oldest first."
+            "title": "Thoughts",
+            "description": "Thoughts after `ack`, oldest first."
           },
           "checking": {
             "type": "boolean",
             "title": "Checking",
-            "description": "A check is queued or running: another note may still come."
+            "description": "A check is queued or running: another thought may still come."
           }
         },
         "type": "object",
         "required": [
-          "notes",
+          "thoughts",
           "checking"
         ],
         "title": "SessionAppendResponse"
@@ -25894,49 +25686,32 @@
             "type": "string",
             "title": "Document Id"
           },
-          "document": {
-            "type": "boolean",
-            "title": "Document",
-            "description": "The conversation is saved into its document."
-          },
-          "thoughts": {
-            "type": "boolean",
-            "title": "Thoughts",
-            "description": "Hindsight follows the session and may send thoughts back."
-          },
-          "drop_saved_turns": {
-            "type": "boolean",
-            "title": "Drop Saved Turns",
-            "description": "Turns are deleted once saved into the document."
-          },
-          "index_tool_output": {
-            "type": "boolean",
-            "title": "Index Tool Output",
-            "description": "Tool outputs are searchable."
+          "settings": {
+            "$ref": "#/components/schemas/SessionSettings",
+            "description": "Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_tool_output`, and how its saves are retained."
           },
           "message_count": {
             "type": "integer",
             "title": "Message Count",
             "description": "Messages the client sent."
           },
-          "check_count": {
+          "checked_count": {
             "type": "integer",
-            "title": "Check Count",
+            "title": "Checked Count",
             "description": "Moments the watcher checked against memory."
           },
-          "note_count": {
+          "thought_count": {
             "type": "integer",
-            "title": "Note Count"
+            "title": "Thought Count",
+            "description": "Thoughts Hindsight sent the agent."
           },
-          "credit_count": {
-            "type": "integer",
-            "title": "Credit Count",
-            "description": "Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`."
-          },
-          "dismissed_count": {
-            "type": "integer",
-            "title": "Dismissed Count",
-            "description": "Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `\ud83e\udde0 Hindsight thought #<note number> \u2014 ...`."
+          "verdicts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Verdicts",
+            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`\ud83e\udde0 Hindsight thought #N \u2014 ...; already had it / no change / wrong: ...`)."
           },
           "turn_count": {
             "type": "integer",
@@ -25953,10 +25728,10 @@
             "title": "Unsaved Turns",
             "description": "Turns after the last saved one, waiting for the next save."
           },
-          "acked_note": {
+          "acked_thought": {
             "type": "integer",
-            "title": "Acked Note",
-            "description": "The `seq` of the last note the client delivered."
+            "title": "Acked Thought",
+            "description": "The `seq` of the last thought the client delivered."
           },
           "checking": {
             "type": "boolean",
@@ -26005,29 +25780,29 @@
             "title": "Files",
             "description": "The files the work changed so far."
           },
-          "checks": {
+          "outcomes": {
             "additionalProperties": {
               "type": "integer"
             },
             "type": "object",
-            "title": "Checks",
-            "description": "How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`."
+            "title": "Outcomes",
+            "description": "How the moments ended, by outcome: `thought` (sent), `silent` (memory had nothing), `repeat` (held back), `error`, `skipped: <why>` and `not checked: <why>`."
           },
-          "notes": {
+          "thoughts": {
             "items": {
-              "$ref": "#/components/schemas/NoteLog"
+              "$ref": "#/components/schemas/ThoughtLog"
             },
             "type": "array",
-            "title": "Notes",
+            "title": "Thoughts",
             "description": "Oldest first."
           },
-          "recent_checks": {
+          "recent_moments": {
             "items": {
-              "$ref": "#/components/schemas/CheckRecord"
+              "$ref": "#/components/schemas/MomentRecord"
             },
             "type": "array",
-            "title": "Recent Checks",
-            "description": "The latest checks, oldest first."
+            "title": "Recent Moments",
+            "description": "The latest moments, oldest first."
           },
           "turns_since_save": {
             "type": "integer",
@@ -26044,28 +25819,23 @@
         "required": [
           "session_id",
           "document_id",
-          "document",
-          "thoughts",
-          "drop_saved_turns",
-          "index_tool_output",
+          "settings",
           "message_count",
-          "check_count",
-          "note_count",
-          "credit_count",
-          "dismissed_count",
+          "checked_count",
+          "thought_count",
           "turn_count",
           "saved_turns",
           "unsaved_turns",
-          "acked_note",
+          "acked_thought",
           "checking",
           "created_at",
-          "notes",
-          "recent_checks",
+          "thoughts",
+          "recent_moments",
           "turns_since_save",
           "save_every_turns"
         ],
         "title": "SessionDetail",
-        "description": "One session: its summary, what the agent is working on, and every note with the agent's verdict."
+        "description": "One session: its summary, what the agent is working on, and every thought with the agent's verdict."
       },
       "SessionListResponse": {
         "properties": {
@@ -26201,74 +25971,6 @@
         ],
         "title": "SessionMessage",
         "description": "One message of the conversation, in the OpenAI chat format most agents already keep, plus the\nclient's own `id`. Unknown keys (a name, reasoning, ...) are ignored, so a client can send the\nmessages it already has as they are."
-      },
-      "SessionNote": {
-        "properties": {
-          "seq": {
-            "type": "integer",
-            "title": "Seq",
-            "description": "Its position among the session's notes: acknowledge it by sending it back as `ack`."
-          },
-          "number": {
-            "type": "integer",
-            "title": "Number",
-            "description": "Its number in the bank: what the agent is shown and names in its reply, and what finds the session again."
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SessionNoteSource"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "seq",
-          "number",
-          "text"
-        ],
-        "title": "SessionNote",
-        "description": "A note for the agent."
-      },
-      "SessionNoteSource": {
-        "properties": {
-          "document_id": {
-            "type": "string",
-            "title": "Document Id"
-          },
-          "quote": {
-            "type": "string",
-            "title": "Quote",
-            "description": "The source's own sentence closest to the note, verbatim.",
-            "default": ""
-          },
-          "mentioned_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mentioned At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "document_id"
-        ],
-        "title": "SessionNoteSource",
-        "description": "Where a note comes from, so the agent can check it before acting on it."
       },
       "SessionOptions": {
         "properties": {
@@ -26491,6 +26193,95 @@
         ],
         "title": "SessionSearchResponse"
       },
+      "SessionSettings": {
+        "properties": {
+          "document": {
+            "type": "boolean",
+            "title": "Document",
+            "default": true
+          },
+          "thoughts": {
+            "type": "boolean",
+            "title": "Thoughts",
+            "default": false
+          },
+          "drop_saved_turns": {
+            "type": "boolean",
+            "title": "Drop Saved Turns",
+            "default": false
+          },
+          "index_tool_output": {
+            "type": "boolean",
+            "title": "Index Tool Output",
+            "default": true
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "strategy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strategy"
+          },
+          "observation_scopes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "per_tag",
+                  "combined",
+                  "all_combinations",
+                  "shared"
+                ]
+              },
+              {
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Scopes"
+          }
+        },
+        "type": "object",
+        "title": "SessionSettings",
+        "description": "What a session keeps of its options (the `settings` column): the bank's defaults when it was\ncreated, later appends' options and PATCHes merged over it."
+      },
       "SessionState": {
         "properties": {
           "files": {
@@ -26523,49 +26314,32 @@
             "type": "string",
             "title": "Document Id"
           },
-          "document": {
-            "type": "boolean",
-            "title": "Document",
-            "description": "The conversation is saved into its document."
-          },
-          "thoughts": {
-            "type": "boolean",
-            "title": "Thoughts",
-            "description": "Hindsight follows the session and may send thoughts back."
-          },
-          "drop_saved_turns": {
-            "type": "boolean",
-            "title": "Drop Saved Turns",
-            "description": "Turns are deleted once saved into the document."
-          },
-          "index_tool_output": {
-            "type": "boolean",
-            "title": "Index Tool Output",
-            "description": "Tool outputs are searchable."
+          "settings": {
+            "$ref": "#/components/schemas/SessionSettings",
+            "description": "Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_tool_output`, and how its saves are retained."
           },
           "message_count": {
             "type": "integer",
             "title": "Message Count",
             "description": "Messages the client sent."
           },
-          "check_count": {
+          "checked_count": {
             "type": "integer",
-            "title": "Check Count",
+            "title": "Checked Count",
             "description": "Moments the watcher checked against memory."
           },
-          "note_count": {
+          "thought_count": {
             "type": "integer",
-            "title": "Note Count"
+            "title": "Thought Count",
+            "description": "Thoughts Hindsight sent the agent."
           },
-          "credit_count": {
-            "type": "integer",
-            "title": "Credit Count",
-            "description": "Notes the agent told the user it used, each counted once: assistant lines carrying `**Thanks to Hindsight thought #<note number>**`."
-          },
-          "dismissed_count": {
-            "type": "integer",
-            "title": "Dismissed Count",
-            "description": "Notes the agent told the user it did not need or found wrong, each counted once: assistant lines carrying `\ud83e\udde0 Hindsight thought #<note number> \u2014 ...`."
+          "verdicts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Verdicts",
+            "description": "The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `not_needed` and `wrong` (`\ud83e\udde0 Hindsight thought #N \u2014 ...; already had it / no change / wrong: ...`)."
           },
           "turn_count": {
             "type": "integer",
@@ -26582,10 +26356,10 @@
             "title": "Unsaved Turns",
             "description": "Turns after the last saved one, waiting for the next save."
           },
-          "acked_note": {
+          "acked_thought": {
             "type": "integer",
-            "title": "Acked Note",
-            "description": "The `seq` of the last note the client delivered."
+            "title": "Acked Thought",
+            "description": "The `seq` of the last thought the client delivered."
           },
           "checking": {
             "type": "boolean",
@@ -26619,23 +26393,86 @@
         "required": [
           "session_id",
           "document_id",
-          "document",
-          "thoughts",
-          "drop_saved_turns",
-          "index_tool_output",
+          "settings",
           "message_count",
-          "check_count",
-          "note_count",
-          "credit_count",
-          "dismissed_count",
+          "checked_count",
+          "thought_count",
           "turn_count",
           "saved_turns",
           "unsaved_turns",
-          "acked_note",
+          "acked_thought",
           "checking",
           "created_at"
         ],
         "title": "SessionSummary"
+      },
+      "SessionThought": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "description": "Its position among the session's thoughts: acknowledge it by sending it back as `ack`."
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Its number in the bank: what the agent is shown and names in its reply, and what finds the session again."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionThoughtSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "number",
+          "text"
+        ],
+        "title": "SessionThought",
+        "description": "A thought for the agent."
+      },
+      "SessionThoughtSource": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote",
+            "description": "The source's own sentence closest to the thought, verbatim.",
+            "default": ""
+          },
+          "mentioned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mentioned At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id"
+        ],
+        "title": "SessionThoughtSource",
+        "description": "Where a thought comes from, so the agent can check it before acting on it."
       },
       "SessionTurnsResponse": {
         "properties": {
@@ -27289,6 +27126,214 @@
         ],
         "title": "TextContentBlock",
         "description": "A run of text within a multimodal item, in the position the caller wrote it."
+      },
+      "ThoughtFeedback": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "used",
+              "known",
+              "not_needed",
+              "wrong"
+            ],
+            "title": "Verdict",
+            "description": "used: it changed the work; known: right and on the work, but the agent already had it; not_needed: it does not apply, or only repeats what the agent did or said; wrong: its source does not say it, or it is outdated"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "The agent's own words: what it did, or why not",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "ThoughtFeedback",
+        "description": "What the agent said a thought did for its work, read from the line it writes about it."
+      },
+      "ThoughtLog": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "description": "Its position among the session's thoughts, from 1."
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "Its number in the bank."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "trigger": {
+            "type": "string",
+            "title": "Trigger",
+            "description": "What it answered: request (a user's request) or work (a batch of the agent's work)."
+          },
+          "moment": {
+            "type": "string",
+            "title": "Moment",
+            "description": "The moment the check judged, in short (never code).",
+            "default": ""
+          },
+          "turn_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Seq",
+            "description": "The `seq` of the turn that made the moment it judged."
+          },
+          "from_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Seq",
+            "description": "The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`."
+          },
+          "memory_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Memory Ids"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionThoughtSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThoughtTrace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "handed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed At",
+            "description": "When it first went back to the client."
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThoughtFeedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "number",
+          "text",
+          "trigger",
+          "memory_ids",
+          "created_at"
+        ],
+        "title": "ThoughtLog",
+        "description": "A thought as the session keeps it (the ``thought`` column of its moment's row)."
+      },
+      "ThoughtTrace": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question",
+            "description": "The question reflect was asked."
+          },
+          "context": {
+            "type": "string",
+            "title": "Context",
+            "description": "What reflect was told about the work, as sent (cut at 4000 characters)."
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TraceStep"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "Reflect's searches and model calls, in order."
+          },
+          "memories": {
+            "items": {
+              "$ref": "#/components/schemas/TraceMemory"
+            },
+            "type": "array",
+            "title": "Memories",
+            "description": "The memories the thought was written from."
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "description": "What reflect wrote, before the thought went out."
+          },
+          "quote_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Score",
+            "description": "How well the source sentence matches the thought."
+          },
+          "reflect_ms": {
+            "type": "integer",
+            "title": "Reflect Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "context",
+          "steps",
+          "memories",
+          "answer",
+          "reflect_ms"
+        ],
+        "title": "ThoughtTrace",
+        "description": "How the server made a thought, step by step. Kept for thoughts only: they are few."
       },
       "TokenUsage": {
         "properties": {
