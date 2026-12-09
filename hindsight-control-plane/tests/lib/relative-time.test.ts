@@ -81,7 +81,9 @@ describe("formatLocalDate", () => {
     process.env.TZ = "Asia/Singapore";
   });
   afterAll(() => {
-    process.env.TZ = original;
+    // Assigning undefined would set the string "undefined", so unset it instead.
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
   });
 
   it("names the viewer's calendar day, not the UTC one", () => {
