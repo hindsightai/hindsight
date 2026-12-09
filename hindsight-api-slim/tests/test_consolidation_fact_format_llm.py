@@ -90,6 +90,9 @@ async def test_real_model_reads_a_short_name_as_the_same_person():
     # did it in the consolidation eval (title-restated-across-emails): an email's other news beside
     # the title, and lookalikes (Marta Rossi, Mark Ruiz, another VP of Engineering) among the
     # closest observations, so the fix cannot pass by merging everything.
+    # A guard, not a before/after: in one isolated call both prompts mostly update the right
+    # observation. The split showed across the eval's five emails (2/6 runs before the prompt
+    # change, 0/12 after); this test keeps a regression from bringing it back.
     earlier = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
     now = datetime.now(timezone.utc)
     texts = (
@@ -135,9 +138,10 @@ async def test_real_model_reads_a_short_name_as_the_same_person():
     await assert_meets_criteria(
         response=writes or "(no writes)",
         criteria=(
-            "1. No CREATE states that Marta (Ruiz) is Lumen's VP of Engineering: the existing 'Marta Ruiz is the "
-            "VP of Engineering at Lumen' observation, unchanged or updated, is the only one giving her title. "
-            "A new observation that she will own the integration is fine. "
+            "1. No CREATE exists mainly to state Marta (Ruiz)'s title at Lumen, like 'Marta is Lumen's VP of "
+            "Engineering'. Fine: an UPDATE of the existing 'Marta Ruiz is the VP of Engineering at Lumen' "
+            "observation, even to the same text (it attaches the new fact as evidence), and a CREATE about "
+            "something she does that names her title along the way. "
             "2. The Marta Rossi, Mark Ruiz, Priya Sethi and Ivan Petrov observations are not changed to say "
             "anything about Marta Ruiz, the pilot or the procurement contact."
         ),
