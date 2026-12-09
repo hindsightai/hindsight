@@ -332,7 +332,10 @@ export function readableMoment(line: string): { tool: string | null; text: strin
     const cut = chip.target?.startsWith("{")
       ? new RegExp(`"(?:${TARGET_KEYS.join("|")})":\\s*"((?:[^"\\\\]|\\\\.)*)`).exec(call[2])
       : null;
-    return { tool: chip.tool, text: cut ? (clip(cut[1].replace(/\\n/g, " "), 60) ?? "") : (chip.target ?? "") };
+    return {
+      tool: chip.tool,
+      text: cut ? (clip(cut[1].replace(/\\n/g, " "), 60) ?? "") : (chip.target ?? ""),
+    };
   }
   const said = /^agent said: ([\s\S]*)$/.exec(line);
   if (said) return { tool: null, text: said[1] };

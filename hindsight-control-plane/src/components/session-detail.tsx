@@ -2131,14 +2131,13 @@ function CheckView({
             />
           </DialogSection>
           <DialogSection title={t("sectionHindsight")}>
-            <p>{t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}</p>
-            {check.repeat_reason && (
-              <p>
-                {t(`repeatWhy.${check.repeat_reason}`, {
-                  number: check.repeat_of ?? "?",
-                })}
-              </p>
-            )}
+            {/* A repeat names its own reason; the generic sentence ("already said") would contradict
+                one held back for coming from this session's own turns. */}
+            <p>
+              {check.repeat_reason
+                ? t(`repeatWhy.${check.repeat_reason}`, { number: check.repeat_of ?? "?" })
+                : t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}
+            </p>
             <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
           </DialogSection>
           {(thought || repeated) && (
