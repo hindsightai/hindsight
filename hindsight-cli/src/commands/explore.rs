@@ -364,7 +364,6 @@ impl App {
                         reflect_search_observations_max_tokens: None,
                         reflect_search_observations_include_entities: None,
                         abstain: false,
-                        search_queries: None,
                         reflect_search_mental_models_max_tokens: None,
                     };
 

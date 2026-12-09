@@ -413,18 +413,17 @@ of the list (`message_count`, `check_count`, `note_count`, `credit_count`, `dism
 
 - `request`: the user's latest request, as the checks read it.
 - `files`: the files the work changed so far, from your latest `state`.
-- `checks`: how the checks ended, by outcome: `note`, `silent` (nothing worth saying), `repeat` (the
-  same words were already sent), `error`, `skipped: <why>` and `not checked: <why>`. Sessions from
-  before work was batched also count `dropped` (held back by a second decision call).
+- `checks`: how the checks ended, by outcome: `note`, `silent` (nothing worth saying), `repeat` (already
+  said, or built only from memories an earlier note used, or from this session's own turns), `error`,
+  `skipped: <why>` and `not checked: <why>`.
 - `notes`, oldest first: each note's `seq`, `number`, `text`, `trigger` (what it answered: `task` for a request,
   `work` for a batch of the agent's work; older notes may say `plan`, `command`, `edit` or `failure`), the `turn_seq` of the turn that made the moment, the
   `memory_ids` it used, its `source`, when it was written
   (`created_at`) and first handed to your client (`handed_at`), and the agent's `feedback`: a `verdict`
-  (`used`, `not_needed`, `wrong`) and the agent's own `reason`. Each note also has its `moment` (the
+  (`used`, `known`, `not_needed`, `wrong`) and the agent's own `reason`. Each note also has its `moment` (the
   request, or the newest step of the work it answered) and its `trace`: the `question` reflect was asked and the `context` sent
   with it, the `steps` it took (`kind`, `ms`, `detail`), the `memories` it
   read (`id`, `text`), its `answer`, the `quote_score`, and how long reflect took (`reflect_ms`).
-  Older notes may also carry `gate`, `search_queries` and `gate_ms`.
 - `recent_checks`, oldest first: the latest 200 checks, each with when it ran (`at`), the `turn_seq`
   of the turn that made the moment (read the turns around it), its `trigger`,
   its `moment`, its `outcome`, how long it took (`ms`), and the `note_number` it

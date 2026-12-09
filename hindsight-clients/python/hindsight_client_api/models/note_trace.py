@@ -28,16 +28,14 @@ class NoteTrace(BaseModel):
     """
     How the server made a note, step by step. Kept for notes only: they are few.
     """ # noqa: E501
-    question: StrictStr = Field(description="The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced.")
+    question: StrictStr = Field(description="The question reflect was asked.")
     context: StrictStr = Field(description="What reflect was told about the work, as sent (cut at 4000 characters).")
-    search_queries: Optional[List[StrictStr]] = Field(default=None, description="Empty: kept for notes made before 2026-12-09.")
     steps: List[TraceStep] = Field(description="Reflect's searches and model calls, in order.")
     memories: List[TraceMemory] = Field(description="The memories the note was written from.")
     answer: StrictStr = Field(description="What reflect wrote, before the note went out.")
     quote_score: Optional[Union[StrictFloat, StrictInt]] = None
     reflect_ms: StrictInt
-    gate_ms: Optional[StrictInt] = None
-    __properties: ClassVar[List[str]] = ["question", "context", "search_queries", "steps", "memories", "answer", "quote_score", "reflect_ms", "gate_ms"]
+    __properties: ClassVar[List[str]] = ["question", "context", "steps", "memories", "answer", "quote_score", "reflect_ms"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -97,11 +95,6 @@ class NoteTrace(BaseModel):
         if self.quote_score is None and "quote_score" in self.model_fields_set:
             _dict['quote_score'] = None
 
-        # set to None if gate_ms (nullable) is None
-        # and model_fields_set contains the field
-        if self.gate_ms is None and "gate_ms" in self.model_fields_set:
-            _dict['gate_ms'] = None
-
         return _dict
 
     @classmethod
@@ -116,13 +109,11 @@ class NoteTrace(BaseModel):
         _obj = cls.model_validate({
             "question": obj.get("question"),
             "context": obj.get("context"),
-            "search_queries": obj.get("search_queries"),
             "steps": [TraceStep.from_dict(_item) for _item in obj["steps"]] if obj.get("steps") is not None else None,
             "memories": [TraceMemory.from_dict(_item) for _item in obj["memories"]] if obj.get("memories") is not None else None,
             "answer": obj.get("answer"),
             "quote_score": obj.get("quote_score"),
-            "reflect_ms": obj.get("reflect_ms"),
-            "gate_ms": obj.get("gate_ms")
+            "reflect_ms": obj.get("reflect_ms")
         })
         return _obj
 

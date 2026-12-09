@@ -626,7 +626,6 @@ async def _run_reflect_agent_inner(
     evidence_is_sufficient_fn: EvidenceIsSufficient | None = None,
     prune_evidence_fn: Callable[[str, list[str]], Awaitable[list[float]]] | None = None,
     abstain: bool = False,
-    search_queries: list[str] | None = None,
     pick_evidence_fn: Callable[[str, str | None, list[str]], Awaitable["EvidencePick"]] | None = None,
     *,
     reflect_id: str,
@@ -674,8 +673,6 @@ async def _run_reflect_agent_inner(
             judges the first round not enough, reflect returns at once instead of searching
             on with LLM turns; and a ``done`` reporting nothing found, or carrying no answer,
             returns empty instead of failing.
-        search_queries: what the first decision-orchestrated round searches, each query
-            through every layer, in place of the LLM rewriting the request into one query.
         pick_evidence_fn: (question, context, candidate texts) -> which candidate the answer
             depends on, or none. With ``abstain``, asked of the first round in place of its pruning and the
             sufficiency check: a likely "none" answers nothing with no LLM call, and otherwise
@@ -1601,33 +1598,29 @@ async def _run_reflect_agent_inner(
             # unset for reasoning models that refuse any. If the call fails, the request is searched
             # as written: losing the rewrite costs recall quality, failing would cost the answer.
             request = f"{query}\n\n## Context\n{context}" if context and context.strip() else query
-            if search_queries:
-                # The caller already knows what to look up: no LLM call before the search.
-                round_queries = search_queries
-            else:
-                try:
-                    distilled = (
-                        (
-                            await _tracked_llm_call(
-                                request,
-                                "round_query",
-                                ROUND_SEARCH_QUERY_SYSTEM_PROMPT,
-                                None,
-                                temperature=_deterministic_temperature(),
-                            )
+            try:
+                distilled = (
+                    (
+                        await _tracked_llm_call(
+                            request,
+                            "round_query",
+                            ROUND_SEARCH_QUERY_SYSTEM_PROMPT,
+                            None,
+                            temperature=_deterministic_temperature(),
                         )
-                        .strip()
-                        .strip('"')
                     )
-                except OperationCancelledError:
-                    raise
-                except Exception as exc:
-                    logger.warning(
-                        f"[REFLECT {reflect_id}] search-query rewrite failed, searching the request as written: "
-                        f"{describe_llm_error(exc)}"
-                    )
-                    distilled = ""
-                round_queries = [distilled or query]
+                    .strip()
+                    .strip('"')
+                )
+            except OperationCancelledError:
+                raise
+            except Exception as exc:
+                logger.warning(
+                    f"[REFLECT {reflect_id}] search-query rewrite failed, searching the request as written: "
+                    f"{describe_llm_error(exc)}"
+                )
+                distilled = ""
+            round_queries = [distilled or query]
             result = _parallel_round(round_queries, "round_")
             parallel_round = True
             forced_steps_done = len(forced_sequence) - 1  # the increment below completes the sequence

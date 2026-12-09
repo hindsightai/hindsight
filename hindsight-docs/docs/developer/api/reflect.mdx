@@ -277,15 +277,6 @@ a recorded decision?") and put what it is about in `context`. Without a decision
 model, reflect runs as usual and a "nothing found" answer comes back empty.
 `based_on` (with `include.facts`) names the memory an answer came from.
 
-### search_queries
-
-What the first retrieval round searches — each query through every retrieval
-layer, at once — instead of an LLM rewriting the query and context into one
-search. Up to 8. Saves that LLM call when the caller already knows what to look
-up, and lets it search several angles (a request's sentences that name code, its
-paragraphs, a diff described in words). Applies when reflect runs with a decision
-model; otherwise the agent writes its own searches.
-
 <Tabs>
 <TabItem value="python" label="Python">
 <CodeSnippet code={reflectPy} section="reflect-abstain" language="python" />

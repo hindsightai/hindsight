@@ -2957,10 +2957,6 @@
     "handedAt": "handed to the agent {when}",
     "trigger": {
       "task": "request",
-      "plan": "plan",
-      "command": "command",
-      "edit": "edit",
-      "failure": "failure",
       "work": "work"
     },
     "outcome": {
@@ -2969,7 +2965,6 @@
       "repeat": "repeat",
       "skipped": "skipped",
       "error": "error",
-      "dropped": "dropped",
       "notChecked": "not checked"
     },
     "timeline": "Timeline",
@@ -2980,20 +2975,13 @@
     "nextSave": "{count, plural, =0 {Next save at the end of this turn.} one {Next save after # more turn.} other {Next save after # more turns.}}",
     "roleUser": "User",
     "roleAgent": "Agent",
-    "gateShort": "P(send) {p}",
     "stepQuestion": "The question asked",
-    "questionHeadsup": "Is there something to know before this new request?",
-    "questionConflict": "Does memory record a decision this step goes against?",
     "contextSent": "Exact context sent to reflect",
-    "stepSearches": "Searches run",
     "stepReflect": "Reflect's steps ({time})",
     "stepSearch": "Searched memory ({tool})",
     "stepMemories": "{count, plural, one {Memory found} other {Memories found (#)}}",
     "stepAnswer": "What reflect wrote",
     "quoteScore": "Match with the thought: {score}",
-    "stepGate": "The decision model",
-    "gatePassed": "P(send) {p} ≥ {bar}: sent",
-    "gateFailed": "P(send) {p} < {bar}: held back",
     "stepKind": {
       "decision_pick": "Decision model: picked the memories to keep",
       "decision_prune": "Decision model: dropped memories that don't fit",
@@ -3012,7 +3000,6 @@
       "silent": "Nothing to add",
       "failed": "Failed",
       "repeat": "Already said",
-      "dropped": "Held back",
       "sent": "Sent to the agent",
       "used": "Used",
       "known": "Already had it",
@@ -3031,7 +3018,6 @@
       "silent": "Checked: nothing worth telling the agent.",
       "failed": "The check failed.",
       "repeat": "Already said, or built from this session's own turns.",
-      "dropped": "Held back by a second decision call (sessions from before it was removed).",
       "sent": "Went to the agent on its next step.",
       "used": "The agent said the thought changed its work.",
       "known": "Right and on the work, but the agent already had it.",
@@ -3090,8 +3076,6 @@
     "storyDid": "What the agent did",
     "storyChecked": "What Hindsight did",
     "sumThought": "Hindsight remembered something related and told the agent.",
-    "sentScored": "Sent: the decision model scored it {p} (it sends at {bar}).",
-    "sentNoScore": "Sent (recorded before scores existed).",
     "thoughtArrives": "the thought arrives here",
     "notRecorded": "Not recorded for this thought.",
     "timingSeen": "seen at {time}",
@@ -3100,10 +3084,6 @@
     "timingEnded": "ended at {time}",
     "sumMoment": {
       "task": "{text, select, none {You asked for something new.} other {You asked: “{text}”.}}",
-      "plan": "{text, select, none {The agent made a plan.} other {The agent planned: “{text}”.}}",
-      "command": "{text, select, none {The agent ran a command.} other {The agent ran: “{text}”.}}",
-      "edit": "{text, select, none {The agent edited a file.} other {The agent edited {text}.}}",
-      "failure": "{text, select, none {A command failed.} other {A command failed: “{text}”.}}",
       "other": "{text, select, none {Something happened.} other {“{text}”.}}",
       "work": "{text, select, none {The agent worked.} other {The agent: “{text}”.}}"
     },
@@ -3118,7 +3098,6 @@
       "note": "Hindsight checked memory and wrote a thought for the agent.",
       "silent": "Hindsight checked memory and found nothing to say.",
       "repeat": "Hindsight had already said the same thing, so it stayed quiet.",
-      "dropped": "Hindsight had something, but the decision model held it back.",
       "error": "The check failed.",
       "skipped": "{reason, select, none {Hindsight took the moment but did not check it.} other {Hindsight took the moment but did not check it: {reason}.}}",
       "notChecked": "{reason, select, none {Hindsight set it aside before checking.} other {Hindsight set it aside: {reason}.}}"
@@ -3177,7 +3156,6 @@
       "note": "Hindsight checked {what} against memory and sent thought #{number}.",
       "silent": "Hindsight checked {what} against memory and had nothing to add.",
       "repeat": "Hindsight found something for {what}, but had already said it.",
-      "dropped": "Hindsight found something for {what}, but held it back.",
       "skipped": "Hindsight skipped {what}: {reason}.",
       "notChecked": "Hindsight did not check {what}: {reason}.",
       "error": "The check of {what} failed."

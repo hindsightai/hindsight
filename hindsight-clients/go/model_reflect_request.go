@@ -44,7 +44,6 @@ type ReflectRequest struct {
 	ExcludeMentalModelIds []string `json:"exclude_mental_model_ids,omitempty"`
 	// Allow an empty answer. When memory holds nothing that answers the query, the response has an empty `text` and `abstained: true`, instead of reflect searching on or failing. With a decision model, it is asked the query itself about the `context` and the best memories found: when it sees nothing the answer depends on, reflect returns with no LLM call; otherwise the answer reads only the memories it picked. Word the query as the question to decide (\"does my change go against a recorded decision?\"); `context` is what it is about. For callers that act on any text they get back, such as a live session that should speak only when memory has something to say.
 	Abstain *bool `json:"abstain,omitempty"`
-	SearchQueries []string `json:"search_queries,omitempty"`
 }
 
 type _ReflectRequest ReflectRequest
@@ -668,39 +667,6 @@ func (o *ReflectRequest) SetAbstain(v bool) {
 	o.Abstain = &v
 }
 
-// GetSearchQueries returns the SearchQueries field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *ReflectRequest) GetSearchQueries() []string {
-	if o == nil {
-		var ret []string
-		return ret
-	}
-	return o.SearchQueries
-}
-
-// GetSearchQueriesOk returns a tuple with the SearchQueries field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *ReflectRequest) GetSearchQueriesOk() ([]string, bool) {
-	if o == nil || IsNil(o.SearchQueries) {
-		return nil, false
-	}
-	return o.SearchQueries, true
-}
-
-// HasSearchQueries returns a boolean if a field has been set.
-func (o *ReflectRequest) HasSearchQueries() bool {
-	if o != nil && !IsNil(o.SearchQueries) {
-		return true
-	}
-
-	return false
-}
-
-// SetSearchQueries gets a reference to the given []string and assigns it to the SearchQueries field.
-func (o *ReflectRequest) SetSearchQueries(v []string) {
-	o.SearchQueries = v
-}
-
 func (o ReflectRequest) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
@@ -759,9 +725,6 @@ func (o ReflectRequest) ToMap() (map[string]interface{}, error) {
 	}
 	if !IsNil(o.Abstain) {
 		toSerialize["abstain"] = o.Abstain
-	}
-	if o.SearchQueries != nil {
-		toSerialize["search_queries"] = o.SearchQueries
 	}
 	return toSerialize, nil
 }

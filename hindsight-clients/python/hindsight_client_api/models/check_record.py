@@ -18,8 +18,8 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
-from typing import Any, ClassVar, Dict, List, Optional, Union
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
+from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -33,11 +33,10 @@ class CheckRecord(BaseModel):
     trigger: StrictStr
     moment: StrictStr = Field(description="The moment in short: the request or command, or the file an edit touched.")
     turn_seq: Optional[StrictInt] = None
-    outcome: StrictStr = Field(description="note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).")
-    gate: Optional[Union[StrictFloat, StrictInt]] = None
+    outcome: StrictStr = Field(description="note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).")
     ms: Optional[StrictInt] = None
     note_number: Optional[StrictInt] = None
-    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "outcome", "gate", "ms", "note_number"]
+    __properties: ClassVar[List[str]] = ["at", "seen_at", "started_at", "trigger", "moment", "turn_seq", "outcome", "ms", "note_number"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -93,11 +92,6 @@ class CheckRecord(BaseModel):
         if self.turn_seq is None and "turn_seq" in self.model_fields_set:
             _dict['turn_seq'] = None
 
-        # set to None if gate (nullable) is None
-        # and model_fields_set contains the field
-        if self.gate is None and "gate" in self.model_fields_set:
-            _dict['gate'] = None
-
         # set to None if ms (nullable) is None
         # and model_fields_set contains the field
         if self.ms is None and "ms" in self.model_fields_set:
@@ -127,7 +121,6 @@ class CheckRecord(BaseModel):
             "moment": obj.get("moment"),
             "turn_seq": obj.get("turn_seq"),
             "outcome": obj.get("outcome"),
-            "gate": obj.get("gate"),
             "ms": obj.get("ms"),
             "note_number": obj.get("note_number")
         })

@@ -114,7 +114,6 @@ const watchResponse = await client.reflect(
     {
         context: 'I am updating the team page to list Alice as a junior engineer.',
         abstain: true,
-        searchQueries: ['Alice role', 'Alice promotion'],
     }
 );
 console.log(watchResponse.abstained ? 'nothing to say' : watchResponse.text);

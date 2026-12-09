@@ -1394,15 +1394,9 @@ export type CheckRecord = {
   /**
    * Outcome
    *
-   * note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
+   * note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
    */
   outcome: string;
-  /**
-   * Gate
-   *
-   * The decision model's send probability, when it was asked.
-   */
-  gate?: number | null;
   /**
    * Ms
    *
@@ -6589,7 +6583,7 @@ export type NoteLog = {
   /**
    * Trigger
    *
-   * What it answered: task (a request) or work (a batch of the agent's work); older notes may say plan, command, edit or failure.
+   * What it answered: task (a request) or work (a batch of the agent's work).
    */
   trigger: string;
   /**
@@ -6604,12 +6598,6 @@ export type NoteLog = {
    * The `seq` of the turn that made the moment it judged.
    */
   turn_seq?: number | null;
-  /**
-   * Gate
-   *
-   * The decision model's probability that the note was worth sending.
-   */
-  gate?: number | null;
   /**
    * Memory Ids
    */
@@ -6638,7 +6626,7 @@ export type NoteTrace = {
   /**
    * Question
    *
-   * The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced.
+   * The question reflect was asked.
    */
   question: string;
   /**
@@ -6647,12 +6635,6 @@ export type NoteTrace = {
    * What reflect was told about the work, as sent (cut at 4000 characters).
    */
   context: string;
-  /**
-   * Search Queries
-   *
-   * Empty: kept for notes made before 2026-12-09.
-   */
-  search_queries?: Array<string>;
   /**
    * Steps
    *
@@ -6681,10 +6663,6 @@ export type NoteTrace = {
    * Reflect Ms
    */
   reflect_ms: number;
-  /**
-   * Gate Ms
-   */
-  gate_ms?: number | null;
 };
 
 /**
@@ -8107,12 +8085,6 @@ export type ReflectRequest = {
    * Allow an empty answer. When memory holds nothing that answers the query, the response has an empty `text` and `abstained: true`, instead of reflect searching on or failing. With a decision model, it is asked the query itself about the `context` and the best memories found: when it sees nothing the answer depends on, reflect returns with no LLM call; otherwise the answer reads only the memories it picked. Word the query as the question to decide ("does my change go against a recorded decision?"); `context` is what it is about. For callers that act on any text they get back, such as a live session that should speak only when memory has something to say.
    */
   abstain?: boolean;
-  /**
-   * Search Queries
-   *
-   * What to search for in the first retrieval round, each query through every retrieval layer, instead of an LLM rewriting the query (and context) into one search. Applies when reflect runs with a decision model; otherwise the agent writes its own searches.
-   */
-  search_queries?: Array<string> | null;
 };
 
 /**
@@ -8642,7 +8614,7 @@ export type SessionDetail = {
   /**
    * Checks
    *
-   * How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the decision model held the note back), `repeat`, `error`, and `skipped: <why>`.
+   * How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`.
    */
   checks?: {
     [key: string]: number;

@@ -2957,10 +2957,6 @@
     "handedAt": "{when} にエージェントへ渡しました",
     "trigger": {
       "task": "依頼",
-      "plan": "計画",
-      "command": "コマンド",
-      "edit": "編集",
-      "failure": "失敗",
       "work": "作業"
     },
     "outcome": {
@@ -2969,7 +2965,6 @@
       "repeat": "重複",
       "skipped": "スキップ",
       "error": "エラー",
-      "dropped": "破棄",
       "notChecked": "未チェック"
     },
     "timeline": "タイムライン",
@@ -2980,20 +2975,13 @@
     "nextSave": "{count, plural, =0 {このターンの終わりに次の保存。} other {あと # ターンで次の保存。}}",
     "roleUser": "ユーザー",
     "roleAgent": "エージェント",
-    "gateShort": "送信確率 {p}",
     "stepQuestion": "投げた問い",
-    "questionHeadsup": "この新しい依頼の前に知っておくべきことは？",
-    "questionConflict": "このステップに反する決定が記憶にあるか？",
     "contextSent": "reflect に送った正確なコンテキスト",
-    "stepSearches": "実行した検索",
     "stepReflect": "reflect のステップ（{time}）",
     "stepSearch": "記憶を検索（{tool}）",
     "stepMemories": "{count, plural, other {見つかった記憶（#）}}",
     "stepAnswer": "reflect が書いた内容",
     "quoteScore": "考えとの一致度：{score}",
-    "stepGate": "判定モデル",
-    "gatePassed": "送信確率 {p} ≥ {bar}：送信",
-    "gateFailed": "送信確率 {p} < {bar}：保留",
     "stepKind": {
       "decision_pick": "判定モデル：残す記憶を選んだ",
       "decision_prune": "判定モデル：合わない記憶を除いた",
@@ -3012,7 +3000,6 @@
       "silent": "追加なし",
       "failed": "失敗",
       "repeat": "送信済み",
-      "dropped": "保留",
       "sent": "エージェントに送信",
       "used": "使用",
       "known": "既に把握",
@@ -3031,7 +3018,6 @@
       "silent": "チェック済み：エージェントに伝える価値のあることはありませんでした。",
       "failed": "チェックが失敗した。",
       "repeat": "同じ言葉がすでに送られていました。",
-      "dropped": "2 回目の判定で保留されました（それが廃止される前のセッション）。",
       "sent": "次のステップでエージェントに届きました。",
       "used": "エージェントはこの考えで作業が変わったと言った。",
       "known": "正しく作業に関係するが、エージェントは既に把握していた。",
@@ -3090,8 +3076,6 @@
     "storyDid": "エージェントがしたこと",
     "storyChecked": "Hindsight がしたこと",
     "sumThought": "Hindsight は関連することを思い出し、エージェントに伝えました。",
-    "sentScored": "送信：判定モデルのスコアは {p}（{bar} 以上で送信）。",
-    "sentNoScore": "送信（スコア導入前の記録）。",
     "thoughtArrives": "ここで考えが届く",
     "notRecorded": "この考えには記録がありません。",
     "timingSeen": "{time} に検知",
@@ -3100,10 +3084,6 @@
     "timingEnded": "{time} に終了",
     "sumMoment": {
       "task": "{text, select, none {あなたが新しい依頼をしました。} other {あなたの依頼：「{text}」。}}",
-      "plan": "{text, select, none {エージェントが計画を立てました。} other {エージェントの計画：「{text}」。}}",
-      "command": "{text, select, none {エージェントがコマンドを実行しました。} other {エージェントが実行：「{text}」。}}",
-      "edit": "{text, select, none {エージェントがファイルを編集しました。} other {エージェントが {text} を編集しました。}}",
-      "failure": "{text, select, none {コマンドが失敗しました。} other {コマンドが失敗：「{text}」。}}",
       "other": "{text, select, none {何かが起きました。} other {「{text}」。}}",
       "work": "{text, select, none {エージェントが作業しました。} other {エージェント：「{text}」。}}"
     },
@@ -3118,7 +3098,6 @@
       "note": "Hindsight は記憶を確認し、エージェント向けに考えを書きました。",
       "silent": "Hindsight は記憶を確認しましたが、伝えることはありませんでした。",
       "repeat": "Hindsight は同じことをすでに伝えていたので黙っていました。",
-      "dropped": "Hindsight には伝えることがありましたが、判定モデルが保留しました。",
       "error": "チェックが失敗しました。",
       "skipped": "{reason, select, none {Hindsight はこのタイミングを受け取りましたがチェックしませんでした。} other {Hindsight はこのタイミングを受け取りましたがチェックしませんでした：{reason}。}}",
       "notChecked": "{reason, select, none {Hindsight はチェック前に外しました。} other {Hindsight は外しました：{reason}。}}"
@@ -3177,7 +3156,6 @@
       "note": "Hindsight は{what}をメモリと照合し、思考 #{number} を送りました。",
       "silent": "Hindsight は{what}をメモリと照合しましたが、追加することはありませんでした。",
       "repeat": "Hindsight は{what}について見つけましたが、すでに伝えていました。",
-      "dropped": "Hindsight は{what}について見つけましたが、送りませんでした。",
       "skipped": "Hindsight は{what}をスキップしました：{reason}。",
       "notChecked": "Hindsight は{what}をチェックしませんでした：{reason}。",
       "error": "{what}のチェックに失敗しました。"

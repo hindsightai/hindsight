@@ -2957,10 +2957,6 @@
     "handedAt": "entregue ao agente {when}",
     "trigger": {
       "task": "pedido",
-      "plan": "plano",
-      "command": "comando",
-      "edit": "edição",
-      "failure": "falha",
       "work": "trabalho"
     },
     "outcome": {
@@ -2969,7 +2965,6 @@
       "repeat": "repetida",
       "skipped": "ignorada",
       "error": "erro",
-      "dropped": "descartada",
       "notChecked": "não verificado"
     },
     "timeline": "Linha do tempo",
@@ -2980,20 +2975,13 @@
     "nextSave": "{count, plural, =0 {Próximo salvamento no fim deste turno.} one {Próximo salvamento após mais # turno.} other {Próximo salvamento após mais # turnos.}}",
     "roleUser": "Usuário",
     "roleAgent": "Agente",
-    "gateShort": "P(enviar) {p}",
     "stepQuestion": "A pergunta feita",
-    "questionHeadsup": "Há algo a saber antes deste novo pedido?",
-    "questionConflict": "A memória registra uma decisão que este passo contraria?",
     "contextSent": "Contexto exato enviado ao reflect",
-    "stepSearches": "Buscas feitas",
     "stepReflect": "Passos do reflect ({time})",
     "stepSearch": "Buscou na memória ({tool})",
     "stepMemories": "{count, plural, one {Memória encontrada} other {Memórias encontradas (#)}}",
     "stepAnswer": "O que o reflect escreveu",
     "quoteScore": "Correspondência com o pensamento: {score}",
-    "stepGate": "O modelo de decisão",
-    "gatePassed": "P(enviar) {p} ≥ {bar}: enviada",
-    "gateFailed": "P(enviar) {p} < {bar}: retida",
     "stepKind": {
       "decision_pick": "Modelo de decisão: escolheu as memórias a manter",
       "decision_prune": "Modelo de decisão: descartou memórias que não se encaixam",
@@ -3012,7 +3000,6 @@
       "silent": "Nada a acrescentar",
       "failed": "Falharam",
       "repeat": "Já dito",
-      "dropped": "Retidos",
       "sent": "Enviados ao agente",
       "used": "Usados",
       "known": "Já sabia",
@@ -3031,7 +3018,6 @@
       "silent": "Verificado: nada que valha a pena dizer ao agente.",
       "failed": "A verificação falhou.",
       "repeat": "As mesmas palavras já tinham sido enviadas.",
-      "dropped": "Retido por uma segunda decisão (sessões de antes de ser removida).",
       "sent": "Chegou ao agente no passo seguinte.",
       "used": "O agente disse que o pensamento mudou seu trabalho.",
       "known": "Correto e relevante, mas o agente já sabia.",
@@ -3090,8 +3076,6 @@
     "storyDid": "O que o agente fez",
     "storyChecked": "O que o Hindsight fez",
     "sumThought": "O Hindsight lembrou de algo relacionado e contou ao agente.",
-    "sentScored": "Enviado: o modelo de decisão deu {p} (ele envia a partir de {bar}).",
-    "sentNoScore": "Enviado (registrado antes de existirem pontuações).",
     "thoughtArrives": "o pensamento chega aqui",
     "notRecorded": "Não registrado para este pensamento.",
     "timingSeen": "visto às {time}",
@@ -3100,10 +3084,6 @@
     "timingEnded": "terminou às {time}",
     "sumMoment": {
       "task": "{text, select, none {Você pediu algo novo.} other {Você pediu: “{text}”.}}",
-      "plan": "{text, select, none {O agente fez um plano.} other {O agente planejou: “{text}”.}}",
-      "command": "{text, select, none {O agente rodou um comando.} other {O agente rodou: “{text}”.}}",
-      "edit": "{text, select, none {O agente editou um arquivo.} other {O agente editou {text}.}}",
-      "failure": "{text, select, none {Um comando falhou.} other {Um comando falhou: “{text}”.}}",
       "other": "{text, select, none {Algo aconteceu.} other {“{text}”.}}",
       "work": "{text, select, none {O agente trabalhou.} other {O agente: “{text}”.}}"
     },
@@ -3118,7 +3098,6 @@
       "note": "O Hindsight consultou a memória e escreveu um pensamento para o agente.",
       "silent": "O Hindsight consultou a memória e não tinha nada a dizer.",
       "repeat": "O Hindsight já tinha dito o mesmo, então ficou quieto.",
-      "dropped": "O Hindsight tinha algo, mas o modelo de decisão segurou.",
       "error": "A verificação falhou.",
       "skipped": "{reason, select, none {O Hindsight recebeu o momento mas não o verificou.} other {O Hindsight recebeu o momento mas não o verificou: {reason}.}}",
       "notChecked": "{reason, select, none {O Hindsight deixou de lado antes de verificar.} other {O Hindsight deixou de lado: {reason}.}}"
@@ -3177,7 +3156,6 @@
       "note": "O Hindsight verificou {what} com a memória e enviou o pensamento #{number}.",
       "silent": "O Hindsight verificou {what} com a memória e não tinha nada a acrescentar.",
       "repeat": "O Hindsight encontrou algo para {what}, mas já o tinha dito.",
-      "dropped": "O Hindsight encontrou algo para {what}, mas reteve-o.",
       "skipped": "O Hindsight ignorou {what}: {reason}.",
       "notChecked": "O Hindsight não verificou {what}: {reason}.",
       "error": "A verificação de {what} falhou."

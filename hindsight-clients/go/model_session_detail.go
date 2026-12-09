@@ -59,7 +59,7 @@ type SessionDetail struct {
 	TurnOpen *bool `json:"turn_open,omitempty"`
 	// The files the work changed so far.
 	Files []FileChange `json:"files,omitempty"`
-	// How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the decision model held the note back), `repeat`, `error`, and `skipped: <why>`.
+	// How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`.
 	Checks map[string]int32 `json:"checks,omitempty"`
 	// Oldest first.
 	Notes []NoteLog `json:"notes"`

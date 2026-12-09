@@ -27,12 +27,11 @@ type NoteLog struct {
 	// Its number in the bank.
 	Number int32 `json:"number"`
 	Text string `json:"text"`
-	// What it answered: task (a request) or work (a batch of the agent's work); older notes may say plan, command, edit or failure.
+	// What it answered: task (a request) or work (a batch of the agent's work).
 	Trigger string `json:"trigger"`
 	// The moment the check judged, in short (never code).
 	Moment *string `json:"moment,omitempty"`
 	TurnSeq NullableInt32 `json:"turn_seq,omitempty"`
-	Gate NullableFloat32 `json:"gate,omitempty"`
 	MemoryIds []string `json:"memory_ids"`
 	Source NullableSessionNoteSource `json:"source,omitempty"`
 	Trace NullableNoteTrace `json:"trace,omitempty"`
@@ -238,48 +237,6 @@ func (o *NoteLog) SetTurnSeqNil() {
 // UnsetTurnSeq ensures that no value is present for TurnSeq, not even an explicit nil
 func (o *NoteLog) UnsetTurnSeq() {
 	o.TurnSeq.Unset()
-}
-
-// GetGate returns the Gate field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteLog) GetGate() float32 {
-	if o == nil || IsNil(o.Gate.Get()) {
-		var ret float32
-		return ret
-	}
-	return *o.Gate.Get()
-}
-
-// GetGateOk returns a tuple with the Gate field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteLog) GetGateOk() (*float32, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Gate.Get(), o.Gate.IsSet()
-}
-
-// HasGate returns a boolean if a field has been set.
-func (o *NoteLog) HasGate() bool {
-	if o != nil && o.Gate.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetGate gets a reference to the given NullableFloat32 and assigns it to the Gate field.
-func (o *NoteLog) SetGate(v float32) {
-	o.Gate.Set(&v)
-}
-// SetGateNil sets the value for Gate to be an explicit nil
-func (o *NoteLog) SetGateNil() {
-	o.Gate.Set(nil)
-}
-
-// UnsetGate ensures that no value is present for Gate, not even an explicit nil
-func (o *NoteLog) UnsetGate() {
-	o.Gate.Unset()
 }
 
 // GetMemoryIds returns the MemoryIds field value
@@ -517,9 +474,6 @@ func (o NoteLog) ToMap() (map[string]interface{}, error) {
 	}
 	if o.TurnSeq.IsSet() {
 		toSerialize["turn_seq"] = o.TurnSeq.Get()
-	}
-	if o.Gate.IsSet() {
-		toSerialize["gate"] = o.Gate.Get()
 	}
 	toSerialize["memory_ids"] = o.MemoryIds
 	if o.Source.IsSet() {

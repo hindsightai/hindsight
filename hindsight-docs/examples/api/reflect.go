@@ -112,10 +112,9 @@ func main() {
 	abstainContext := "I am updating the team page to list Alice as a junior engineer."
 	abstainResponse, _, _ := client.MemoryAPI.Reflect(ctx, "my-bank").
 		ReflectRequest(hindsight.ReflectRequest{
-			Query:         "Does my change go against a recorded decision about Alice's role? If so, say which, briefly.",
-			Context:       *hindsight.NewNullableString(&abstainContext),
-			Abstain:       &abstain,
-			SearchQueries: []string{"Alice role", "Alice promotion"},
+			Query:   "Does my change go against a recorded decision about Alice's role? If so, say which, briefly.",
+			Context: *hindsight.NewNullableString(&abstainContext),
+			Abstain: &abstain,
 		}).Execute()
 	if abstainResponse.GetAbstained() {
 		fmt.Println("nothing to say")

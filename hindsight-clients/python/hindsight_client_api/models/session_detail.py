@@ -52,7 +52,7 @@ class SessionDetail(BaseModel):
     request: Optional[StrictStr] = Field(default='', description="The user's latest request, as the watcher reads it.")
     turn_open: Optional[StrictBool] = Field(default=False, description="The agent is mid-turn: messages came after the last turn end. A client that stopped mid-turn (crashed) leaves it open; read it with `last_event_at`.")
     files: Optional[List[FileChange]] = Field(default=None, description="The files the work changed so far.")
-    checks: Optional[Dict[str, StrictInt]] = Field(default=None, description="How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the decision model held the note back), `repeat`, `error`, and `skipped: <why>`.")
+    checks: Optional[Dict[str, StrictInt]] = Field(default=None, description="How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`.")
     notes: List[NoteLog] = Field(description="Oldest first.")
     recent_checks: List[CheckRecord] = Field(description="The latest checks, oldest first.")
     turns_since_save: StrictInt = Field(description="Turns ended since the last save.")

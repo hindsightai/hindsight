@@ -119,7 +119,6 @@ export function pipelineCounts(session: SessionDetail) {
     // Moments set aside before any check: not in check_count, like the skipped ones.
     notChecked,
     repeat: session.checks.repeat ?? 0,
-    dropped: session.checks.dropped ?? 0,
     sent: session.checks.note ?? 0,
     used: session.credit_count,
     known: verdicts.known,
@@ -141,7 +140,6 @@ export type FlowKey =
   | "silent"
   | "failed"
   | "repeat"
-  | "dropped"
   | "sent"
   | "used"
   | "known"
@@ -163,7 +161,6 @@ const TONE: Record<FlowKey, FlowTone> = {
   silent: "quiet",
   failed: "bad",
   repeat: "quiet",
-  dropped: "warn",
   sent: "flow",
   used: "good",
   known: "flow",
@@ -187,20 +184,18 @@ export function sessionFlow(c: PipelineCounts) {
   // carries the flow onward comes first, so no band crosses another.
   // One column per decision: before the check (checked, not checked, skipped), the check (wrote a
   // thought, nothing to add, failed), after it (sent, or the same words already sent), and the
-  // agent's answer. ("Held back" is from sessions checked before 2026-12-08, when a second
-  // decision call read the written thought.)
+  // agent's answer.
   const edges: Array<[FlowKey, FlowKey, number]> = [
     ["messages", "checked", moments],
     ["messages", "notMoment", c.messages - moments],
     ["checked", "looked", c.checked],
     ["checked", "notChecked", c.notChecked],
     ["checked", "skipped", c.skippedTotal],
-    ["looked", "wrote", c.sent + c.repeat + c.dropped],
+    ["looked", "wrote", c.sent + c.repeat],
     ["looked", "silent", c.silent],
     ["looked", "failed", c.errors],
     ["wrote", "sent", c.sent],
     ["wrote", "repeat", c.repeat],
-    ["wrote", "dropped", c.dropped],
     ["sent", "used", c.used],
     ["sent", "known", c.known],
     ["sent", "notNeeded", c.notNeeded],
@@ -227,7 +222,6 @@ const FLOW_COLUMN: Record<FlowKey, number> = {
   failed: 3,
   sent: 4,
   repeat: 4,
-  dropped: 4,
   used: 5,
   known: 5,
   notNeeded: 5,
@@ -324,8 +318,8 @@ export function highlightParts(snippet: string, query: string) {
     .filter((p) => p.text !== "");
 }
 
-type MomentKind = "task" | "work" | "plan" | "command" | "edit" | "failure" | "other";
-const MOMENT_KINDS = new Set(["task", "work", "plan", "command", "edit", "failure"]);
+type MomentKind = "task" | "work" | "other";
+const MOMENT_KINDS = new Set(["task", "work"]);
 
 function clip(text: string, max: number): string | null {
   const one = text.replace(/\s+/g, " ").trim();
@@ -352,7 +346,7 @@ export function thoughtSummary(
   };
 }
 
-type CheckResult = "note" | "silent" | "repeat" | "dropped" | "error" | "skipped" | "notChecked";
+type CheckResult = "note" | "silent" | "repeat" | "error" | "skipped" | "notChecked";
 
 /** The pieces of a check's one-sentence summary: the moment, and how the check ended (and why). */
 export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment" | "outcome">) {
@@ -361,9 +355,8 @@ export function checkSummary(check: Pick<SessionCheckRecord, "trigger" | "moment
   const result: CheckResult =
     head === "not checked"
       ? "notChecked"
-      : ((["note", "silent", "repeat", "dropped", "error", "skipped"] as const).find(
-          (r) => r === head
-        ) ?? "silent");
+      : ((["note", "silent", "repeat", "error", "skipped"] as const).find((r) => r === head) ??
+        "silent");
   return {
     kind: (MOMENT_KINDS.has(check.trigger) ? check.trigger : "other") as MomentKind,
     text: clip(check.moment, 90),
@@ -398,7 +391,7 @@ export function cycleOf(
   if (head === "skipped") return stop("checked", "skipped", "muted");
   if (head === "error") return stop("wrote", "failed", "bad");
   if (head === "silent") return stop("wrote", "silent", "muted");
-  if (head === "repeat" || head === "dropped") return stop("sent", head, "warn");
+  if (head === "repeat") return stop("sent", head, "warn");
   const verdict = note?.feedback?.verdict;
   if (verdict === "used") return stop("verdict", "used", "good");
   if (verdict === "wrong") return stop("verdict", "wrong", "bad");
@@ -425,14 +418,13 @@ export function workflowTotals(c: PipelineCounts): Array<{
     },
     {
       stage: "wrote",
-      count: pos(c.sent + c.repeat + c.dropped),
+      count: pos(c.sent + c.repeat),
       exits: [exit("silent", c.silent), exit("failed", c.errors)],
     },
     {
       stage: "sent",
       count: pos(c.sent),
-      // "Held back" only where a session has some, from before 2026-12-08 (see sessionFlow).
-      exits: [exit("repeat", c.repeat), ...(c.dropped > 0 ? [exit("dropped", c.dropped)] : [])],
+      exits: [exit("repeat", c.repeat)],
     },
     {
       stage: "verdict",

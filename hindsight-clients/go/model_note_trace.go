@@ -21,12 +21,10 @@ var _ MappedNullable = &NoteTrace{}
 
 // NoteTrace How the server made a note, step by step. Kept for notes only: they are few.
 type NoteTrace struct {
-	// The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced.
+	// The question reflect was asked.
 	Question string `json:"question"`
 	// What reflect was told about the work, as sent (cut at 4000 characters).
 	Context string `json:"context"`
-	// Empty: kept for notes made before 2026-12-09.
-	SearchQueries []string `json:"search_queries,omitempty"`
 	// Reflect's searches and model calls, in order.
 	Steps []TraceStep `json:"steps"`
 	// The memories the note was written from.
@@ -35,7 +33,6 @@ type NoteTrace struct {
 	Answer string `json:"answer"`
 	QuoteScore NullableFloat32 `json:"quote_score,omitempty"`
 	ReflectMs int32 `json:"reflect_ms"`
-	GateMs NullableInt32 `json:"gate_ms,omitempty"`
 }
 
 type _NoteTrace NoteTrace
@@ -109,38 +106,6 @@ func (o *NoteTrace) GetContextOk() (*string, bool) {
 // SetContext sets field value
 func (o *NoteTrace) SetContext(v string) {
 	o.Context = v
-}
-
-// GetSearchQueries returns the SearchQueries field value if set, zero value otherwise.
-func (o *NoteTrace) GetSearchQueries() []string {
-	if o == nil || IsNil(o.SearchQueries) {
-		var ret []string
-		return ret
-	}
-	return o.SearchQueries
-}
-
-// GetSearchQueriesOk returns a tuple with the SearchQueries field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *NoteTrace) GetSearchQueriesOk() ([]string, bool) {
-	if o == nil || IsNil(o.SearchQueries) {
-		return nil, false
-	}
-	return o.SearchQueries, true
-}
-
-// HasSearchQueries returns a boolean if a field has been set.
-func (o *NoteTrace) HasSearchQueries() bool {
-	if o != nil && !IsNil(o.SearchQueries) {
-		return true
-	}
-
-	return false
-}
-
-// SetSearchQueries gets a reference to the given []string and assigns it to the SearchQueries field.
-func (o *NoteTrace) SetSearchQueries(v []string) {
-	o.SearchQueries = v
 }
 
 // GetSteps returns the Steps field value
@@ -281,48 +246,6 @@ func (o *NoteTrace) SetReflectMs(v int32) {
 	o.ReflectMs = v
 }
 
-// GetGateMs returns the GateMs field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *NoteTrace) GetGateMs() int32 {
-	if o == nil || IsNil(o.GateMs.Get()) {
-		var ret int32
-		return ret
-	}
-	return *o.GateMs.Get()
-}
-
-// GetGateMsOk returns a tuple with the GateMs field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *NoteTrace) GetGateMsOk() (*int32, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.GateMs.Get(), o.GateMs.IsSet()
-}
-
-// HasGateMs returns a boolean if a field has been set.
-func (o *NoteTrace) HasGateMs() bool {
-	if o != nil && o.GateMs.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetGateMs gets a reference to the given NullableInt32 and assigns it to the GateMs field.
-func (o *NoteTrace) SetGateMs(v int32) {
-	o.GateMs.Set(&v)
-}
-// SetGateMsNil sets the value for GateMs to be an explicit nil
-func (o *NoteTrace) SetGateMsNil() {
-	o.GateMs.Set(nil)
-}
-
-// UnsetGateMs ensures that no value is present for GateMs, not even an explicit nil
-func (o *NoteTrace) UnsetGateMs() {
-	o.GateMs.Unset()
-}
-
 func (o NoteTrace) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
@@ -335,9 +258,6 @@ func (o NoteTrace) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["question"] = o.Question
 	toSerialize["context"] = o.Context
-	if !IsNil(o.SearchQueries) {
-		toSerialize["search_queries"] = o.SearchQueries
-	}
 	toSerialize["steps"] = o.Steps
 	toSerialize["memories"] = o.Memories
 	toSerialize["answer"] = o.Answer
@@ -345,9 +265,6 @@ func (o NoteTrace) ToMap() (map[string]interface{}, error) {
 		toSerialize["quote_score"] = o.QuoteScore.Get()
 	}
 	toSerialize["reflect_ms"] = o.ReflectMs
-	if o.GateMs.IsSet() {
-		toSerialize["gate_ms"] = o.GateMs.Get()
-	}
 	return toSerialize, nil
 }
 

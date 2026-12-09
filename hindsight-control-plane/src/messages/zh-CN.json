@@ -2957,10 +2957,6 @@
     "handedAt": "{when}交给代理",
     "trigger": {
       "task": "请求",
-      "plan": "计划",
-      "command": "命令",
-      "edit": "编辑",
-      "failure": "失败",
       "work": "工作"
     },
     "outcome": {
@@ -2969,7 +2965,6 @@
       "repeat": "重复",
       "skipped": "跳过",
       "error": "错误",
-      "dropped": "丢弃",
       "notChecked": "未检查"
     },
     "timeline": "时间线",
@@ -2980,20 +2975,13 @@
     "nextSave": "{count, plural, =0 {本轮结束时下次保存。} other {再过 # 轮下次保存。}}",
     "roleUser": "用户",
     "roleAgent": "代理",
-    "gateShort": "发送概率 {p}",
     "stepQuestion": "提出的问题",
-    "questionHeadsup": "在这个新请求之前，有什么需要知道的吗？",
-    "questionConflict": "记忆中是否记录了与这一步相悖的决定？",
     "contextSent": "发送给 reflect 的确切上下文",
-    "stepSearches": "执行的搜索",
     "stepReflect": "reflect 的步骤（{time}）",
     "stepSearch": "搜索记忆（{tool}）",
     "stepMemories": "{count, plural, other {找到的记忆（#）}}",
     "stepAnswer": "reflect 写下的内容",
     "quoteScore": "与想法的匹配度：{score}",
-    "stepGate": "决策模型",
-    "gatePassed": "发送概率 {p} ≥ {bar}：已发送",
-    "gateFailed": "发送概率 {p} < {bar}：被拦下",
     "stepKind": {
       "decision_pick": "决策模型：选出要保留的记忆",
       "decision_prune": "决策模型：去掉不相关的记忆",
@@ -3012,7 +3000,6 @@
       "silent": "没有补充",
       "failed": "失败",
       "repeat": "已说过",
-      "dropped": "被拦下",
       "sent": "发送给代理",
       "used": "已采用",
       "known": "已经知道",
@@ -3031,7 +3018,6 @@
       "silent": "已检查：没有值得告诉代理的内容。",
       "failed": "检查失败。",
       "repeat": "同样的话之前已经发送过。",
-      "dropped": "被第二次判断拦下（该判断移除之前的会话）。",
       "sent": "在下一步送达代理。",
       "used": "代理说这个想法改变了它的工作。",
       "known": "正确且与工作相关，但代理已经知道。",
@@ -3090,8 +3076,6 @@
     "storyDid": "代理做了什么",
     "storyChecked": "Hindsight 做了什么",
     "sumThought": "Hindsight 想起了相关的内容并告诉了代理。",
-    "sentScored": "已发送：决策模型打分 {p}（达到 {bar} 才发送）。",
-    "sentNoScore": "已发送（记录于评分出现之前）。",
     "thoughtArrives": "想法在这里送达",
     "notRecorded": "这个想法没有相关记录。",
     "timingSeen": "{time} 看到",
@@ -3100,10 +3084,6 @@
     "timingEnded": "{time} 结束",
     "sumMoment": {
       "task": "{text, select, none {你提出了新的请求。} other {你的请求：“{text}”。}}",
-      "plan": "{text, select, none {代理做了计划。} other {代理的计划：“{text}”。}}",
-      "command": "{text, select, none {代理运行了命令。} other {代理运行了：“{text}”。}}",
-      "edit": "{text, select, none {代理编辑了文件。} other {代理编辑了 {text}。}}",
-      "failure": "{text, select, none {一个命令失败了。} other {命令失败：“{text}”。}}",
       "other": "{text, select, none {发生了一些事。} other {“{text}”。}}",
       "work": "{text, select, none {代理做了一些工作。} other {代理：“{text}”。}}"
     },
@@ -3118,7 +3098,6 @@
       "note": "Hindsight 查了记忆，为代理写了一个想法。",
       "silent": "Hindsight 查了记忆，没有什么要说的。",
       "repeat": "Hindsight 已经说过同样的话，所以没有出声。",
-      "dropped": "Hindsight 有话要说，但决策模型把它拦下了。",
       "error": "检查失败。",
       "skipped": "{reason, select, none {Hindsight 收到了这个时刻，但没有检查。} other {Hindsight 收到了这个时刻，但没有检查：{reason}。}}",
       "notChecked": "{reason, select, none {Hindsight 在检查前把它搁置了。} other {Hindsight 把它搁置了：{reason}。}}"
@@ -3177,7 +3156,6 @@
       "note": "Hindsight 将{what}与记忆核对，并发送了想法 #{number}。",
       "silent": "Hindsight 将{what}与记忆核对，没有可补充的。",
       "repeat": "Hindsight 为{what}找到了内容，但之前已经说过。",
-      "dropped": "Hindsight 为{what}找到了内容，但没有发送。",
       "skipped": "Hindsight 跳过了{what}：{reason}。",
       "notChecked": "Hindsight 没有检查{what}：{reason}。",
       "error": "检查{what}失败。"

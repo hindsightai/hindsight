@@ -976,7 +976,8 @@ impl ApiClient {
         self.runtime.block_on(async {
             let response = self
                 .client
-                .list_sessions(bank_id, Some(limit), Some(offset), q, None)
+                // No date window from the CLI: the endpoint takes start/end dates too.
+                .list_sessions(bank_id, None, Some(limit), Some(offset), q, None, None)
                 .humanized()
                 .await?;
             Ok(response.into_inner())

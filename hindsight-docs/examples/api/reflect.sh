@@ -80,7 +80,7 @@ rm -f schema.json
 hindsight memory reflect my-bank \
   "Does my change go against a recorded decision about Alice's role? If so, say which, briefly." \
   --context "I am updating the team page to list Alice as a junior engineer." \
-  --abstain --search-query "Alice role" --search-query "Alice promotion"
+  --abstain
 # [/docs:reflect-abstain]
 
 

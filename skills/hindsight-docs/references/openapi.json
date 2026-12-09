@@ -14199,19 +14199,7 @@
           "outcome": {
             "type": "string",
             "title": "Outcome",
-            "description": "note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
-          },
-          "gate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gate",
-            "description": "The decision model's send probability, when it was asked."
+            "description": "note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
           },
           "ms": {
             "anyOf": [
@@ -22484,7 +22472,7 @@
           "trigger": {
             "type": "string",
             "title": "Trigger",
-            "description": "What it answered: task (a request) or work (a batch of the agent's work); older notes may say plan, command, edit or failure."
+            "description": "What it answered: task (a request) or work (a batch of the agent's work)."
           },
           "moment": {
             "type": "string",
@@ -22503,18 +22491,6 @@
             ],
             "title": "Turn Seq",
             "description": "The `seq` of the turn that made the moment it judged."
-          },
-          "gate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gate",
-            "description": "The decision model's probability that the note was worth sending."
           },
           "memory_ids": {
             "items": {
@@ -22589,20 +22565,12 @@
           "question": {
             "type": "string",
             "title": "Question",
-            "description": "The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) or conflict (a step of the work), from the two questions the open one replaced."
+            "description": "The question reflect was asked."
           },
           "context": {
             "type": "string",
             "title": "Context",
             "description": "What reflect was told about the work, as sent (cut at 4000 characters)."
-          },
-          "search_queries": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Search Queries",
-            "description": "Empty: kept for notes made before 2026-12-09."
           },
           "steps": {
             "items": {
@@ -22640,17 +22608,6 @@
           "reflect_ms": {
             "type": "integer",
             "title": "Reflect Ms"
-          },
-          "gate_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gate Ms"
           }
         },
         "type": "object",
@@ -25173,22 +25130,6 @@
             "title": "Abstain",
             "description": "Allow an empty answer. When memory holds nothing that answers the query, the response has an empty `text` and `abstained: true`, instead of reflect searching on or failing. With a decision model, it is asked the query itself about the `context` and the best memories found: when it sees nothing the answer depends on, reflect returns with no LLM call; otherwise the answer reads only the memories it picked. Word the query as the question to decide (\"does my change go against a recorded decision?\"); `context` is what it is about. For callers that act on any text they get back, such as a live session that should speak only when memory has something to say.",
             "default": false
-          },
-          "search_queries": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array",
-                "maxItems": 8
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Search Queries",
-            "description": "What to search for in the first retrieval round, each query through every retrieval layer, instead of an LLM rewriting the query (and context) into one search. Applies when reflect runs with a decision model; otherwise the agent writes its own searches."
           }
         },
         "type": "object",
@@ -25993,7 +25934,7 @@
             },
             "type": "object",
             "title": "Checks",
-            "description": "How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the decision model held the note back), `repeat`, `error`, and `skipped: <why>`."
+            "description": "How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`."
           },
           "notes": {
             "items": {

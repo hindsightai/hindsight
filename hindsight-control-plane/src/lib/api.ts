@@ -135,8 +135,6 @@ export interface SessionNoteLog {
   moment?: string;
   /** The `seq` of the turn that made the moment. Missing on notes from before it was kept. */
   turn_seq?: number | null;
-  /** The decision model's probability that the note was worth sending. */
-  gate?: number | null;
   memory_ids: string[];
   source: { document_id: string; quote: string; mentioned_at: string | null } | null;
   created_at: string;
@@ -148,11 +146,10 @@ export interface SessionNoteLog {
 }
 
 interface SessionNoteTrace {
-  /** "headsup" (before a new request) or "conflict" (a step of the work). */
+  /** The question reflect was asked. */
   question: string;
   /** Exactly what reflect was told about the work. */
   context: string;
-  search_queries: string[];
   /** Reflect's searches and model calls, in order. */
   steps: Array<{ kind: string; ms: number; detail: string }>;
   memories: Array<{ id: string; text: string }>;
@@ -160,7 +157,6 @@ interface SessionNoteTrace {
   answer: string;
   quote_score?: number | null;
   reflect_ms: number;
-  gate_ms?: number | null;
 }
 
 /** One moment the watcher saw, checked or not (the session keeps its latest 200). */
@@ -173,9 +169,8 @@ export interface SessionCheckRecord {
   started_at?: string | null;
   trigger: string;
   moment: string;
-  /** note, silent, repeat, dropped, error, "skipped: <why>" or "not checked: <why>". */
+  /** note, silent, repeat, error, "skipped: <why>" or "not checked: <why>". */
   outcome: string;
-  gate?: number | null;
   ms?: number | null;
   note_number?: number | null;
   /** The `seq` of the turn that made the moment. */
@@ -249,7 +244,7 @@ export interface SessionDetail extends SessionSummary {
   /** The agent is mid-turn (messages after the last turn end). Missing on older servers. */
   turn_open?: boolean;
   files: Array<{ path: string; added: number; removed: number }>;
-  /** Check outcome -> count (note, silent, dropped, repeat, error, "skipped: host busy", ...). */
+  /** Check outcome -> count (note, silent, repeat, error, "skipped: host busy", ...). */
   checks: Record<string, number>;
   /** Oldest first. */
   notes: SessionNoteLog[];
@@ -979,7 +974,6 @@ export class ControlPlaneClient {
     reflect_search_observations_max_tokens?: number;
     reflect_search_observations_include_entities?: boolean;
     abstain?: boolean;
-    search_queries?: string[];
     reflect_search_mental_models_max_tokens?: number;
   }) {
     return this.fetchApi("/api/reflect", {

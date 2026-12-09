@@ -479,7 +479,7 @@ async def test_a_note_is_delivered_until_acked_and_never_repeated(memory, reques
     r = await s.append(bank, "s1", _req(ack=1), request_context=request_context)
     assert [n.text for n in r.notes] == ["You used HALF_UP; the rule is HALF_DOWN."]
     assert "ALREADY TOLD ME:\nBefore you change pay/rounding.py" in calls[1]["context"]
-    assert '"new_string": "HALF_UP"' in calls[1]["context"] and "search_queries" not in calls[1]
+    assert '"new_string": "HALF_UP"' in calls[1]["context"]
 
     await s.append(bank, "s1", _req(*_edit("2", "HALF_UP  # still")), request_context=request_context)
     # Reflect is told both, and a reworded note on the same memories is held back anyway.
@@ -1190,11 +1190,11 @@ async def test_a_note_keeps_every_step_that_made_it_and_each_check_leaves_a_shor
 
     detail = await s.get(bank, "s1", request_context=request_context)
     (sent,) = detail.notes
-    assert (sent.moment, sent.gate) == ("Fix the half cent rounding in pay/rounding.py", None)
+    assert sent.moment == "Fix the half cent rounding in pay/rounding.py"
     trace = sent.trace
     assert trace is not None and trace.question == QUESTION and trace.answer == note
     # Reflect picks its own searches: none are handed to it.
-    assert "Fix the half cent rounding" in trace.context and trace.search_queries == []
+    assert "Fix the half cent rounding" in trace.context
     assert [m.id for m in trace.memories] == [memory_id]
     assert [(st.kind, st.detail) for st in trace.steps] == [("decision_pick", "none=0.90")]
     # The work's check stayed silent; its record names the newest step of the batch.

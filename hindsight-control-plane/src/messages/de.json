@@ -2957,10 +2957,6 @@
     "handedAt": "an den Agenten übergeben {when}",
     "trigger": {
       "task": "Anfrage",
-      "plan": "Plan",
-      "command": "Befehl",
-      "edit": "Änderung",
-      "failure": "Fehlschlag",
       "work": "Arbeit"
     },
     "outcome": {
@@ -2969,7 +2965,6 @@
       "repeat": "Wiederholung",
       "skipped": "übersprungen",
       "error": "Fehler",
-      "dropped": "verworfen",
       "notChecked": "nicht geprüft"
     },
     "timeline": "Zeitleiste",
@@ -2980,20 +2975,13 @@
     "nextSave": "{count, plural, =0 {Nächste Speicherung am Ende dieser Runde.} one {Nächste Speicherung nach # weiteren Runde.} other {Nächste Speicherung nach # weiteren Runden.}}",
     "roleUser": "Nutzer",
     "roleAgent": "Agent",
-    "gateShort": "P(senden) {p}",
     "stepQuestion": "Die gestellte Frage",
-    "questionHeadsup": "Gibt es vor dieser neuen Anfrage etwas zu wissen?",
-    "questionConflict": "Hält das Gedächtnis eine Entscheidung fest, der dieser Schritt widerspricht?",
     "contextSent": "Genauer Kontext, der an Reflect ging",
-    "stepSearches": "Ausgeführte Suchen",
     "stepReflect": "Schritte von Reflect ({time})",
     "stepSearch": "Gedächtnis durchsucht ({tool})",
     "stepMemories": "{count, plural, one {Gefundene Erinnerung} other {Gefundene Erinnerungen (#)}}",
     "stepAnswer": "Was Reflect schrieb",
     "quoteScore": "Übereinstimmung mit dem Gedanken: {score}",
-    "stepGate": "Das Entscheidungsmodell",
-    "gatePassed": "P(senden) {p} ≥ {bar}: gesendet",
-    "gateFailed": "P(senden) {p} < {bar}: zurückgehalten",
     "stepKind": {
       "decision_pick": "Entscheidungsmodell: wählte die Erinnerungen aus",
       "decision_prune": "Entscheidungsmodell: verwarf unpassende Erinnerungen",
@@ -3012,7 +3000,6 @@
       "silent": "Nichts hinzuzufügen",
       "failed": "Fehlgeschlagen",
       "repeat": "Schon gesagt",
-      "dropped": "Zurückgehalten",
       "sent": "An den Agenten gesendet",
       "used": "Genutzt",
       "known": "Schon bekannt",
@@ -3031,7 +3018,6 @@
       "silent": "Geprüft: nichts, was der Agent wissen müsste.",
       "failed": "Die Prüfung schlug fehl.",
       "repeat": "Dieselben Worte wurden schon gesendet.",
-      "dropped": "Von einer zweiten Entscheidung zurückgehalten (Sitzungen von vor deren Entfernung).",
       "sent": "Ging beim nächsten Schritt an den Agenten.",
       "used": "Der Agent sagte, der Gedanke hat seine Arbeit verändert.",
       "known": "Richtig und relevant, aber der Agent wusste es schon.",
@@ -3090,8 +3076,6 @@
     "storyDid": "Was der Agent tat",
     "storyChecked": "Was Hindsight tat",
     "sumThought": "Hindsight erinnerte sich an etwas Passendes und sagte es dem Agenten.",
-    "sentScored": "Gesendet: das Entscheidungsmodell gab {p} (es sendet ab {bar}).",
-    "sentNoScore": "Gesendet (aufgezeichnet, bevor es Werte gab).",
     "thoughtArrives": "hier kommt der Gedanke an",
     "notRecorded": "Für diesen Gedanken nicht aufgezeichnet.",
     "timingSeen": "gesehen um {time}",
@@ -3100,10 +3084,6 @@
     "timingEnded": "beendet um {time}",
     "sumMoment": {
       "task": "{text, select, none {Du hast etwas Neues angefragt.} other {Du hast gefragt: „{text}“.}}",
-      "plan": "{text, select, none {Der Agent hat einen Plan gemacht.} other {Der Agent plante: „{text}“.}}",
-      "command": "{text, select, none {Der Agent hat einen Befehl ausgeführt.} other {Der Agent führte aus: „{text}“.}}",
-      "edit": "{text, select, none {Der Agent hat eine Datei geändert.} other {Der Agent änderte {text}.}}",
-      "failure": "{text, select, none {Ein Befehl schlug fehl.} other {Ein Befehl schlug fehl: „{text}“.}}",
       "other": "{text, select, none {Etwas ist passiert.} other {„{text}“.}}",
       "work": "{text, select, none {Der Agent hat gearbeitet.} other {Der Agent: „{text}“.}}"
     },
@@ -3118,7 +3098,6 @@
       "note": "Hindsight prüfte das Gedächtnis und schrieb einen Gedanken für den Agenten.",
       "silent": "Hindsight prüfte das Gedächtnis und hatte nichts zu sagen.",
       "repeat": "Hindsight hatte dasselbe schon gesagt und blieb still.",
-      "dropped": "Hindsight hatte etwas, aber das Entscheidungsmodell hielt es zurück.",
       "error": "Die Prüfung schlug fehl.",
       "skipped": "{reason, select, none {Hindsight nahm den Moment an, prüfte ihn aber nicht.} other {Hindsight nahm den Moment an, prüfte ihn aber nicht: {reason}.}}",
       "notChecked": "{reason, select, none {Hindsight legte ihn vor der Prüfung beiseite.} other {Hindsight legte ihn beiseite: {reason}.}}"
@@ -3177,7 +3156,6 @@
       "note": "Hindsight hat {what} mit dem Gedächtnis abgeglichen und Gedanke #{number} gesendet.",
       "silent": "Hindsight hat {what} mit dem Gedächtnis abgeglichen und hatte nichts hinzuzufügen.",
       "repeat": "Hindsight fand etwas zu {what}, hatte es aber schon gesagt.",
-      "dropped": "Hindsight fand etwas zu {what}, hielt es aber zurück.",
       "skipped": "Hindsight hat {what} übersprungen: {reason}.",
       "notChecked": "Hindsight hat {what} nicht geprüft: {reason}.",
       "error": "Die Prüfung von {what} ist fehlgeschlagen."

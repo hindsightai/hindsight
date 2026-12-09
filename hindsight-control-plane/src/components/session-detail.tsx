@@ -10,7 +10,6 @@ import {
   CheckCheck,
   CircleStop,
   FileText,
-  Hand,
   Lightbulb,
   Minus,
   Repeat,
@@ -84,8 +83,6 @@ const REFRESH_MS = 5000;
 // running): it is almost surely over, and a forgotten tab should not poll forever.
 const FOLLOW_WINDOW_MS = 10 * 60 * 1000;
 const PAGE_SIZE = 100;
-// The decision model sends a note when its probability reaches this bar.
-const GATE_BAR = 0.5;
 // Tool output shown before "show all": most outputs fit, a long log would bury the page.
 const OUTPUT_CAP = 2000;
 
@@ -93,9 +90,9 @@ type Translate = ReturnType<typeof useTranslations<"sessionsView">>;
 // One tab per feature: the session's own trace, what Hindsight did alongside it, its settings.
 type PageTab = "trace" | "thoughts" | "settings";
 
-const TRIGGERS = new Set(["task", "work", "plan", "command", "edit", "failure"]);
-const OUTCOMES = new Set(["note", "silent", "dropped", "repeat", "skipped", "error"]);
-type Outcome = "note" | "silent" | "dropped" | "repeat" | "skipped" | "error" | "notChecked";
+const TRIGGERS = new Set(["task", "work"]);
+const OUTCOMES = new Set(["note", "silent", "repeat", "skipped", "error"]);
+type Outcome = "note" | "silent" | "repeat" | "skipped" | "error" | "notChecked";
 // Reflect's model calls that have a plain-words name; any other kind is shown as is.
 const STEP_KINDS = new Set([
   "decision_pick",
@@ -118,9 +115,7 @@ type StepKind =
   | "closing_done";
 
 function triggerLabel(t: Translate, trigger: string) {
-  return TRIGGERS.has(trigger)
-    ? t(`trigger.${trigger as "task" | "work" | "plan" | "command" | "edit" | "failure"}`)
-    : trigger;
+  return TRIGGERS.has(trigger) ? t(`trigger.${trigger as "task" | "work"}`) : trigger;
 }
 
 function outcomeHead(outcome: string): Outcome | null {
@@ -143,7 +138,6 @@ const OUTCOME_COLOR: Record<Outcome, string> = {
   note: "bg-primary",
   silent: "bg-muted-foreground/40",
   repeat: "bg-amber-500",
-  dropped: "bg-amber-500",
   skipped: "bg-muted-foreground/20",
   notChecked: "bg-muted-foreground/20",
   error: "bg-red-500",
@@ -779,7 +773,6 @@ function Pipeline({
     silent: t("flowHint.silent"),
     failed: t("flowHint.failed"),
     repeat: t("flowHint.repeat"),
-    dropped: t("flowHint.dropped"),
     sent: t("flowHint.sent"),
     used: t("flowHint.used"),
     known: t("flowHint.known"),
@@ -993,13 +986,12 @@ function FlowLink({
 const NODE_RECORDS: Partial<Record<FlowKey, (outcome: string) => boolean>> = {
   checked: () => true,
   looked: (o) => !o.startsWith("skipped") && !o.startsWith("not checked"),
-  wrote: (o) => o === "note" || o === "repeat" || o === "dropped",
+  wrote: (o) => o === "note" || o === "repeat",
   silent: (o) => o === "silent",
   failed: (o) => o === "error",
   skipped: (o) => o.startsWith("skipped"),
   notChecked: (o) => o.startsWith("not checked"),
   repeat: (o) => o === "repeat",
-  dropped: (o) => o === "dropped",
   sent: (o) => o === "note",
 };
 
@@ -1059,11 +1051,6 @@ function NodeDialog({
                       {triggerLabel(t, c.trigger)}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-mono">{c.moment}</span>
-                    {c.gate != null && (
-                      <span className="shrink-0 text-muted-foreground">
-                        {t("gateShort", { p: c.gate.toFixed(2) })}
-                      </span>
-                    )}
                     <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                       {new Date(c.at).toLocaleString(locale)}
                     </span>
@@ -1347,15 +1334,7 @@ function CycleCard({
 }
 
 // How a check ended, in the order the filters list them.
-const OUTCOME_ORDER: Outcome[] = [
-  "note",
-  "silent",
-  "repeat",
-  "dropped",
-  "skipped",
-  "notChecked",
-  "error",
-];
+const OUTCOME_ORDER: Outcome[] = ["note", "silent", "repeat", "skipped", "notChecked", "error"];
 
 /** A check's mark on the trace: only how it ended (the step it marks already shows what it was). */
 function outcomePill(t: Translate, head: Outcome, number: number | null | undefined) {
@@ -1578,7 +1557,6 @@ const OUTCOME_ICON: Record<Outcome, typeof Lightbulb> = {
   note: Lightbulb,
   silent: Minus,
   repeat: Repeat,
-  dropped: Hand,
   skipped: SkipForward,
   notChecked: Ban,
   error: AlertTriangle,
@@ -1588,7 +1566,6 @@ const OUTCOME_TEXT: Record<Outcome, string> = {
   note: "text-primary",
   silent: "text-muted-foreground",
   repeat: "text-amber-500",
-  dropped: "text-amber-500",
   skipped: "text-muted-foreground/60",
   notChecked: "text-muted-foreground/60",
   error: "text-red-500",
@@ -2004,11 +1981,6 @@ function ThoughtView({
           </StoryStep>
           <StoryStep n={3} title={t("storyTold")}>
             <p className="whitespace-pre-wrap break-words">{note.text}</p>
-            <p className="text-xs text-muted-foreground">
-              {note.gate != null
-                ? t("sentScored", { p: note.gate.toFixed(2), bar: GATE_BAR.toFixed(2) })
-                : t("sentNoScore")}
-            </p>
           </StoryStep>
           <StoryStep n={4} title={t("storyDid")}>
             <p>{t(`sumVerdict.${sum.verdict}`, { reason: sum.reason ?? "none" })}</p>
@@ -2096,10 +2068,7 @@ function CheckView({
           </StoryStep>
           <StoryStep n={2} title={t("storyChecked")}>
             <p>{t(`sumCheck.${sum.result}`, { reason: sum.reason ?? "none" })}</p>
-            <p className="text-xs text-muted-foreground">
-              {timing.join(" · ")}
-              {check.gate != null && ` · ${t("gateShort", { p: check.gate.toFixed(2) })}`}
-            </p>
+            <p className="text-xs text-muted-foreground">{timing.join(" · ")}</p>
             {thought && (
               <Button
                 variant="outline"
@@ -2117,7 +2086,7 @@ function CheckView({
   );
 }
 
-/** The server's technical steps for one thought: what reflect was asked and did, and the gate. */
+/** The server's technical steps for one thought: what reflect was asked and did. */
 function UnderTheHood({
   note,
   trace: tr,
@@ -2135,14 +2104,7 @@ function UnderTheHood({
       title: t("stepQuestion"),
       body: (
         <>
-          {/* The question as sent; notes before 2026-12-09 hold the name of one of two old ones. */}
-          <p>
-            {tr.question === "headsup"
-              ? t("questionHeadsup")
-              : tr.question === "conflict"
-                ? t("questionConflict")
-                : tr.question}
-          </p>
+          <p>{tr.question}</p>
           <details>
             <summary className="cursor-pointer text-xs text-muted-foreground">
               {t("contextSent")}
@@ -2155,16 +2117,6 @@ function UnderTheHood({
       ),
     },
   ];
-  if (tr.search_queries.length) {
-    sections.push({
-      title: t("stepSearches"),
-      body: tr.search_queries.map((q, i) => (
-        <p key={i} className={mono}>
-          {q}
-        </p>
-      )),
-    });
-  }
   if (tr.steps.length) {
     sections.push({
       title: t("stepReflect", { time: seconds(tr.reflect_ms) }),
@@ -2200,27 +2152,6 @@ function UnderTheHood({
     sections.push({
       title: t("quoteScore", { score: tr.quote_score.toFixed(2) }),
       body: null,
-    });
-  }
-  if (note.gate != null) {
-    sections.push({
-      title: t("stepGate"),
-      body: (
-        <>
-          <p>
-            {t(note.gate >= GATE_BAR ? "gatePassed" : "gateFailed", {
-              p: note.gate.toFixed(2),
-              bar: GATE_BAR,
-            })}
-            {tr.gate_ms != null && (
-              <span className="ml-2 text-xs text-muted-foreground">{seconds(tr.gate_ms)}</span>
-            )}
-          </p>
-          <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-muted">
-            <div className="h-full bg-primary" style={{ width: `${note.gate * 100}%` }} />
-          </div>
-        </>
-      ),
     });
   }
   return (

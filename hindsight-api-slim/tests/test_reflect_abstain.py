@@ -1,4 +1,4 @@
-"""Reflect that may answer nothing (``abstain``), and searches the caller names (``search_queries``).
+"""Reflect that may answer nothing (``abstain``).
 
 A memory watcher beside a coding agent asks reflect, at every step the agent takes, whether
 memory has something the agent must hear. Most steps it has not, and the answer must then be
@@ -151,28 +151,17 @@ async def test_a_mental_model_is_picked_like_any_memory():
 
 
 @pytest.mark.asyncio
-async def test_the_pick_is_asked_the_question_about_the_context_over_each_searchs_best():
+async def test_the_pick_is_asked_the_question_about_the_context():
     provider = _ScriptedProvider([])
-    # Every search returns the same memories, each in its own order (a bank's whole observation set).
     junk, rule, other = ({"id": i, "text": t} for i, t in (("j", "release notes"), ("r", "units rule"), ("o", "CI")))
-    by_query = {
-        "boilerplate": {"observations": [junk, other, rule]},
-        "units": {"observations": [rule, junk, other]},
-    }
-    search = AsyncMock(side_effect=lambda q, *a, **k: by_query[q])
+    search = AsyncMock(return_value={"observations": [junk, other, rule]})
     pick = AsyncMock(return_value=EvidencePick(none=0.95, candidates=[0.02, 0.02, 0.01]))
 
-    await _reflect(
-        provider,
-        pick=pick,
-        search_observations=search,
-        search_queries=["boilerplate", "units"],
-        context="I edited units.py",
-    )
+    await _reflect(provider, pick=pick, search_observations=search, context="I edited units.py")
 
     question, context, offered = pick.await_args.args
     assert question == "Does my change go against a recorded decision?" and context == "I edited units.py"
-    assert offered == ["release notes", "units rule", "CI"], "each search's best first, in turn, each memory once"
+    assert sorted(offered) == ["CI", "release notes", "units rule"]
 
 
 @pytest.mark.asyncio
@@ -227,21 +216,6 @@ async def test_an_empty_done_without_abstain_still_fails():
             max_iterations=3,
             evidence_is_sufficient_fn=AsyncMock(return_value=True),
         )
-
-
-@pytest.mark.asyncio
-async def test_search_queries_replace_the_rewrite_and_each_runs():
-    provider = _ScriptedProvider([])
-    search = _observations()
-    pick = AsyncMock(return_value=EvidencePick(none=0.99, candidates=[0.0, 0.0]))
-
-    await _reflect(provider, pick=pick, search_observations=search, search_queries=["parse_quantity units", "disk GB"])
-
-    assert provider.rewrites == 0, "no LLM call before the search"
-    assert [c.args[0] for c in search.await_args_list] == ["parse_quantity units", "disk GB"]
-    # Both queries returned the same two observations: the pick sees each once.
-    _, _, offered = pick.await_args.args
-    assert len(offered) == 2
 
 
 @pytest.mark.asyncio

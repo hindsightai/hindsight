@@ -33,7 +33,7 @@ import json
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from .models import FileChange
 
@@ -115,12 +115,6 @@ class Pending(BaseModel):
     text: str = ""
     seq: int = 0  # the seq of the turn that made the moment
     at: str = ""  # when the watcher saw it (ISO)
-
-    @field_validator("trigger", mode="before")
-    @classmethod
-    def _work_of_old_kinds(cls, v: object) -> object:
-        # States saved before batches hold a plan, command, edit or failure moment: work now.
-        return v if v == "task" else "work"
 
 
 class Passed(BaseModel):

@@ -453,15 +453,6 @@ a recorded decision?") and put what it is about in `context`. Without a decision
 model, reflect runs as usual and a "nothing found" answer comes back empty.
 `based_on` (with `include.facts`) names the memory an answer came from.
 
-### search_queries
-
-What the first retrieval round searches — each query through every retrieval
-layer, at once — instead of an LLM rewriting the query and context into one
-search. Up to 8. Saves that LLM call when the caller already knows what to look
-up, and lets it search several angles (a request's sentences that name code, its
-paragraphs, a diff described in words). Applies when reflect runs with a decision
-model; otherwise the agent writes its own searches.
-
 ### Python
 
 ```python
@@ -471,7 +462,6 @@ response = client.reflect(
     query="Does my change go against a recorded decision about Alice's role? If so, say which, briefly.",
     context="I am updating the team page to list Alice as a junior engineer.",
     abstain=True,
-    search_queries=["Alice role", "Alice promotion"],
 )
 if response.abstained:
     print("nothing to say")
@@ -489,7 +479,6 @@ const watchResponse = await client.reflect(
     {
         context: 'I am updating the team page to list Alice as a junior engineer.',
         abstain: true,
-        searchQueries: ['Alice role', 'Alice promotion'],
     }
 );
 console.log(watchResponse.abstained ? 'nothing to say' : watchResponse.text);
@@ -502,7 +491,7 @@ console.log(watchResponse.abstained ? 'nothing to say' : watchResponse.text);
 hindsight memory reflect my-bank \
   "Does my change go against a recorded decision about Alice's role? If so, say which, briefly." \
   --context "I am updating the team page to list Alice as a junior engineer." \
-  --abstain --search-query "Alice role" --search-query "Alice promotion"
+  --abstain
 ```
 
 ### Go
@@ -513,10 +502,9 @@ abstain := true
 abstainContext := "I am updating the team page to list Alice as a junior engineer."
 abstainResponse, _, _ := client.MemoryAPI.Reflect(ctx, "my-bank").
 	ReflectRequest(hindsight.ReflectRequest{
-		Query:         "Does my change go against a recorded decision about Alice's role? If so, say which, briefly.",
-		Context:       *hindsight.NewNullableString(&abstainContext),
-		Abstain:       &abstain,
-		SearchQueries: []string{"Alice role", "Alice promotion"},
+		Query:   "Does my change go against a recorded decision about Alice's role? If so, say which, briefly.",
+		Context: *hindsight.NewNullableString(&abstainContext),
+		Abstain: &abstain,
 	}).Execute()
 if abstainResponse.GetAbstained() {
 	fmt.Println("nothing to say")

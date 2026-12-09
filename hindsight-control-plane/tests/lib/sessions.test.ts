@@ -46,7 +46,7 @@ const note = (minute: number, verdict?: "used" | "wrong"): SessionNoteLog => ({
   seq: minute,
   number: 100 + minute,
   text: "note",
-  trigger: "edit",
+  trigger: "work",
   memory_ids: [],
   source: null,
   created_at: `2026-10-19T19:${String(minute).padStart(2, "0")}:40Z`,
@@ -103,7 +103,6 @@ describe("sessions", () => {
       checks: {
         note: 2,
         repeat: 1,
-        dropped: 1,
         silent: 8,
         "skipped: host busy": 3,
         "skipped: note limit reached": 5,
@@ -126,7 +125,6 @@ describe("sessions", () => {
     skippedTotal: 8,
     notChecked: 0,
     repeat: 1,
-    dropped: 1,
     sent: 2,
     used: 1,
     known: 0,
@@ -146,17 +144,16 @@ describe("sessions", () => {
       "messages>notMoment=20",
       "checked>looked=12",
       "checked>skipped=8",
-      "looked>wrote=4",
+      "looked>wrote=3",
       "looked>silent=8",
       "wrote>sent=2",
       "wrote>repeat=1",
-      "wrote>dropped=1",
       "sent>used=1",
       "sent>noAnswer=1",
     ]);
     // One column per decision: messages | checked, notMoment | looked, skipped | wrote, silent |
-    // sent, repeat, dropped | used, noAnswer.
-    expect(busiestColumn(sessionFlow(counts).nodes)).toBe(3);
+    // sent, repeat | used, noAnswer.
+    expect(busiestColumn(sessionFlow(counts).nodes)).toBe(2);
     // Moments set aside before a check count as seen, not as checked.
     expect(edges({ ...counts, notChecked: 3 })).toEqual(
       expect.arrayContaining(["messages>checked=23", "checked>notChecked=3"])
@@ -185,7 +182,6 @@ describe("sessions", () => {
         skippedTotal: 0,
         silent: 0,
         repeat: 0,
-        dropped: 0,
         sent: 0,
         used: 0,
       })
@@ -291,22 +287,22 @@ describe("summary sentences", () => {
     expect(s.verdict).toBe("none");
     expect(s.reason).toBeNull();
     expect(s.text).toHaveLength(90);
-    expect(thoughtSummary({ trigger: "plan", moment: "", feedback: null }, null).text).toBeNull();
+    expect(thoughtSummary({ trigger: "work", moment: "", feedback: null }, null).text).toBeNull();
   });
 
   it("says how a check ended, with its reason", () => {
-    expect(checkSummary({ trigger: "command", moment: "rm -rf build", outcome: "silent" })).toEqual(
-      { kind: "command", text: "rm -rf build", result: "silent", reason: null }
+    expect(checkSummary({ trigger: "work", moment: "rm -rf build", outcome: "silent" })).toEqual(
+      { kind: "work", text: "rm -rf build", result: "silent", reason: null }
     );
     expect(
       checkSummary({
-        trigger: "command",
+        trigger: "work",
         moment: "ls",
         outcome: "not checked: replaced by a newer command",
       })
     ).toMatchObject({ result: "notChecked", reason: "replaced by a newer command" });
     expect(
-      checkSummary({ trigger: "edit", moment: "a.py", outcome: "skipped: host busy" })
+      checkSummary({ trigger: "work", moment: "a.py", outcome: "skipped: host busy" })
     ).toMatchObject({ result: "skipped", reason: "host busy" });
   });
 });
@@ -384,7 +380,7 @@ describe("buildTrace", () => {
 });
 
 describe("one check on the workflow", () => {
-  const at = (outcome: string) => ({ trigger: "edit", moment: "pay.py", outcome });
+  const at = (outcome: string) => ({ trigger: "work", moment: "pay.py", outcome });
   it("stops where the check left the workflow, and says how", () => {
     expect(cycleOf(at("not checked: the turn ended"), undefined)).toEqual({
       stage: "checked",
@@ -426,7 +422,6 @@ describe("the workflow for the whole session", () => {
       errors: 1,
       sent: 3,
       repeat: 1,
-      dropped: 1,
       used: 1,
       known: 0,
       notNeeded: 1,
@@ -437,7 +432,7 @@ describe("the workflow for the whole session", () => {
     expect(totals.map((x) => [x.stage, x.count])).toEqual([
       ["seen", 15],
       ["checked", 10],
-      ["wrote", 5],
+      ["wrote", 4],
       ["sent", 3],
       ["verdict", 4],
     ]);
@@ -451,10 +446,6 @@ describe("the workflow for the whole session", () => {
     ]);
     expect(totals[4].exits.map((x) => x.key)).toEqual(["used", "known", "notNeeded", "wrong", "noAnswer"]);
     expect(totals[4].exits.find((x) => x.key === "noAnswer")?.count).toBe(0);
-    // Held back is shown only where a session has some: it is from before reflect alone decided.
-    expect(totals[3].exits.map((x) => x.key)).toEqual(["repeat", "dropped"]);
-    expect(workflowTotals({ ...totalsInput, dropped: 0 })[3].exits.map((x) => x.key)).toEqual([
-      "repeat",
-    ]);
+    expect(totals[3].exits.map((x) => x.key)).toEqual(["repeat"]);
   });
 });

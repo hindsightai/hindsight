@@ -127,7 +127,6 @@ response = client.reflect(
     query="Does my change go against a recorded decision about Alice's role? If so, say which, briefly.",
     context="I am updating the team page to list Alice as a junior engineer.",
     abstain=True,
-    search_queries=["Alice role", "Alice promotion"],
 )
 if response.abstained:
     print("nothing to say")

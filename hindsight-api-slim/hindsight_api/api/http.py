@@ -1759,23 +1759,6 @@ class ReflectRequest(ReflectDefaultOptions):
         "they get back, such as a live session that should speak only when memory has "
         "something to say.",
     )
-    search_queries: list[str] | None = Field(
-        default=None,
-        max_length=8,
-        description="What to search for in the first retrieval round, each query through every retrieval "
-        "layer, instead of an LLM rewriting the query (and context) into one search. Applies when reflect "
-        "runs with a decision model; otherwise the agent writes its own searches.",
-    )
-
-    @field_validator("search_queries")
-    @classmethod
-    def validate_search_queries(cls, v: list[str] | None) -> list[str] | None:
-        if v is None:
-            return None
-        queries = [q.strip() for q in v if q.strip()]
-        if not queries:
-            raise ValueError("search_queries must hold at least one non-blank query. Use null to let reflect search.")
-        return queries
 
     @field_validator("fact_types")
     @classmethod
@@ -6058,7 +6041,6 @@ def _register_routes(app: FastAPI):
                         reflect_search_observations_max_tokens_override=request.reflect_search_observations_max_tokens,
                         reflect_search_observations_include_entities_override=request.reflect_search_observations_include_entities,
                         abstain=request.abstain,
-                        search_queries=request.search_queries,
                         reflect_search_mental_models_max_tokens_override=request.reflect_search_mental_models_max_tokens,
                     ),
                     operation="reflect",

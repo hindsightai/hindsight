@@ -282,11 +282,6 @@ def test_a_memory_reference_is_cut_from_the_note():
     assert W.strip_refs(said) == "You are violating the decision recorded, which states: 'X'."
 
 
-def test_a_state_saved_before_batches_reads_its_waiting_moment_as_work():
-    old = W.WatchState.model_validate({"pending": {"trigger": "command", "text": "rm -rf build", "seq": 4}})
-    assert old.pending is not None and old.pending.trigger == "work" and old.pending.text == "rm -rf build"
-
-
 def test_every_moment_the_watcher_sees_is_either_pending_or_passed_with_a_reason():
     state = W.WatchState()
     assert W.read_step(state, W.Step(kind="ask", text="Fix the rounding in pay/rounding.py please"), at="t1") == []

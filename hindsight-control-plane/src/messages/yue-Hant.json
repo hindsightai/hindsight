@@ -2957,10 +2957,6 @@
     "handedAt": "{when}交俾代理",
     "trigger": {
       "task": "請求",
-      "plan": "計劃",
-      "command": "命令",
-      "edit": "編輯",
-      "failure": "失敗",
       "work": "工作"
     },
     "outcome": {
@@ -2969,7 +2965,6 @@
       "repeat": "重複",
       "skipped": "跳過",
       "error": "錯誤",
-      "dropped": "丟棄",
       "notChecked": "冇檢查"
     },
     "timeline": "時間線",
@@ -2980,20 +2975,13 @@
     "nextSave": "{count, plural, =0 {呢輪完咗就下次儲存。} other {再過 # 輪下次儲存。}}",
     "roleUser": "用戶",
     "roleAgent": "代理",
-    "gateShort": "送出機率 {p}",
     "stepQuestion": "問咗嘅問題",
-    "questionHeadsup": "呢個新請求之前，有冇嘢要知？",
-    "questionConflict": "記憶入面有冇記低同呢一步相反嘅決定？",
     "contextSent": "傳俾 reflect 嘅確切脈絡",
-    "stepSearches": "做咗嘅搜尋",
     "stepReflect": "reflect 嘅步驟（{time}）",
     "stepSearch": "搜尋記憶（{tool}）",
     "stepMemories": "{count, plural, other {搵到嘅記憶（#）}}",
     "stepAnswer": "reflect 寫咗乜",
     "quoteScore": "同諗法嘅相符度：{score}",
-    "stepGate": "決策模型",
-    "gatePassed": "送出機率 {p} ≥ {bar}：已送出",
-    "gateFailed": "送出機率 {p} < {bar}：被攔低",
     "stepKind": {
       "decision_pick": "決策模型：揀出要留嘅記憶",
       "decision_prune": "決策模型：剔走唔啱嘅記憶",
@@ -3012,7 +3000,6 @@
       "silent": "冇嘢補充",
       "failed": "失敗",
       "repeat": "已經講過",
-      "dropped": "被攔低",
       "sent": "送俾代理",
       "used": "用咗",
       "known": "早已知道",
@@ -3031,7 +3018,6 @@
       "silent": "檢查咗：冇值得話畀代理知嘅嘢。",
       "failed": "檢查失敗。",
       "repeat": "同樣嘅說話之前已經送過。",
-      "dropped": "被第二次判斷留低（嗰個判斷取消之前嘅會話）。",
       "sent": "喺下一步送到代理。",
       "used": "代理話呢個諗法改變咗佢嘅工作。",
       "known": "啱嘅，同工作有關，但代理早已知道。",
@@ -3090,8 +3076,6 @@
     "storyDid": "代理做咗乜",
     "storyChecked": "Hindsight 做咗乜",
     "sumThought": "Hindsight 記起咗相關嘅嘢，同代理講咗。",
-    "sentScored": "已送出：決策模型俾咗 {p} 分（夠 {bar} 先送）。",
-    "sentNoScore": "已送出（喺有評分之前記錄）。",
     "thoughtArrives": "諗法喺度送到",
     "notRecorded": "呢個諗法冇相關記錄。",
     "timingSeen": "{time} 見到",
@@ -3100,10 +3084,6 @@
     "timingEnded": "{time} 完咗",
     "sumMoment": {
       "task": "{text, select, none {你提出咗新請求。} other {你嘅請求：「{text}」。}}",
-      "plan": "{text, select, none {代理做咗計劃。} other {代理嘅計劃：「{text}」。}}",
-      "command": "{text, select, none {代理執行咗指令。} other {代理執行咗：「{text}」。}}",
-      "edit": "{text, select, none {代理改咗檔案。} other {代理改咗 {text}。}}",
-      "failure": "{text, select, none {有個指令失敗咗。} other {指令失敗：「{text}」。}}",
       "other": "{text, select, none {發生咗啲嘢。} other {「{text}」。}}",
       "work": "{text, select, none {代理做咗啲嘢。} other {代理：「{text}」。}}"
     },
@@ -3118,7 +3098,6 @@
       "note": "Hindsight 查咗記憶，幫代理寫咗個諗法。",
       "silent": "Hindsight 查咗記憶，冇嘢要講。",
       "repeat": "Hindsight 已經講過同樣嘅嘢，所以冇出聲。",
-      "dropped": "Hindsight 有嘢講，但決策模型攔低咗。",
       "error": "檢查失敗。",
       "skipped": "{reason, select, none {Hindsight 收到呢個時刻，但冇檢查。} other {Hindsight 收到呢個時刻，但冇檢查：{reason}。}}",
       "notChecked": "{reason, select, none {Hindsight 檢查之前擺埋一邊。} other {Hindsight 擺埋一邊：{reason}。}}"
@@ -3177,7 +3156,6 @@
       "note": "Hindsight 將{what}同記憶核對，送出咗想法 #{number}。",
       "silent": "Hindsight 將{what}同記憶核對，冇嘢補充。",
       "repeat": "Hindsight 為{what}搵到啲嘢，但之前已經講過。",
-      "dropped": "Hindsight 為{what}搵到啲嘢，但冇送出。",
       "skipped": "Hindsight 跳過咗{what}：{reason}。",
       "notChecked": "Hindsight 冇檢查{what}：{reason}。",
       "error": "檢查{what}失敗。"

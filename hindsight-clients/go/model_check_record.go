@@ -30,9 +30,8 @@ type CheckRecord struct {
 	// The moment in short: the request or command, or the file an edit touched.
 	Moment string `json:"moment"`
 	TurnSeq NullableInt32 `json:"turn_seq,omitempty"`
-	// note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
+	// note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first).
 	Outcome string `json:"outcome"`
-	Gate NullableFloat32 `json:"gate,omitempty"`
 	Ms NullableInt32 `json:"ms,omitempty"`
 	NoteNumber NullableInt32 `json:"note_number,omitempty"`
 }
@@ -282,48 +281,6 @@ func (o *CheckRecord) SetOutcome(v string) {
 	o.Outcome = v
 }
 
-// GetGate returns the Gate field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *CheckRecord) GetGate() float32 {
-	if o == nil || IsNil(o.Gate.Get()) {
-		var ret float32
-		return ret
-	}
-	return *o.Gate.Get()
-}
-
-// GetGateOk returns a tuple with the Gate field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *CheckRecord) GetGateOk() (*float32, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Gate.Get(), o.Gate.IsSet()
-}
-
-// HasGate returns a boolean if a field has been set.
-func (o *CheckRecord) HasGate() bool {
-	if o != nil && o.Gate.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetGate gets a reference to the given NullableFloat32 and assigns it to the Gate field.
-func (o *CheckRecord) SetGate(v float32) {
-	o.Gate.Set(&v)
-}
-// SetGateNil sets the value for Gate to be an explicit nil
-func (o *CheckRecord) SetGateNil() {
-	o.Gate.Set(nil)
-}
-
-// UnsetGate ensures that no value is present for Gate, not even an explicit nil
-func (o *CheckRecord) UnsetGate() {
-	o.Gate.Unset()
-}
-
 // GetMs returns the Ms field value if set, zero value otherwise (both if not set or set to explicit null).
 func (o *CheckRecord) GetMs() int32 {
 	if o == nil || IsNil(o.Ms.Get()) {
@@ -431,9 +388,6 @@ func (o CheckRecord) ToMap() (map[string]interface{}, error) {
 		toSerialize["turn_seq"] = o.TurnSeq.Get()
 	}
 	toSerialize["outcome"] = o.Outcome
-	if o.Gate.IsSet() {
-		toSerialize["gate"] = o.Gate.Get()
-	}
 	if o.Ms.IsSet() {
 		toSerialize["ms"] = o.Ms.Get()
 	}

@@ -16518,7 +16518,6 @@ class MemoryEngine(MemoryEngineInterface):
         created_before: datetime | None = None,
         answer_as_document: bool = False,
         abstain: bool = False,
-        search_queries: list[str] | None = None,
         _skip_span: bool = False,
         _operation_label: str = "reflect",
     ) -> ReflectResult:
@@ -16961,7 +16960,6 @@ class MemoryEngine(MemoryEngineInterface):
                             evidence_is_sufficient_fn=decision_model.evidence_is_sufficient if decision_model else None,
                             prune_evidence_fn=self._prune_reflect_evidence if decision_model else None,
                             abstain=abstain,
-                            search_queries=search_queries,
                             pick_evidence_fn=decision_model.pick_answering if decision_model and abstain else None,
                             reflect_id=reflect_id,
                             tz=bank_timezone(resolved_reflect_config),

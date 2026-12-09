@@ -823,7 +823,6 @@ class Hindsight:
         reflect_search_observations_max_tokens: int | None = None,
         reflect_search_observations_include_entities: bool | None = None,
         abstain: bool = False,
-        search_queries: list[str] | None = None,
         reflect_search_mental_models_max_tokens: int | None = None,
     ) -> ReflectResponse:
         """
@@ -865,9 +864,6 @@ class Hindsight:
             abstain: Allow an empty answer: when memory holds nothing that answers the query, the
                 response has empty ``text`` and ``abstained=True`` instead of reflect searching on or
                 failing (default: False).
-            search_queries: What the first retrieval round searches, each query through every layer,
-                instead of an LLM rewriting the query into one search. Applies on a server with a
-                decision model.
             reflect_search_mental_models_max_tokens: Token budget for the mental models the
                 agent's search_mental_models calls return in full. The best-ranked one is always in
                 full; the rest that do not fit come back as a snippet. None uses the bank's
@@ -899,7 +895,6 @@ class Hindsight:
                 reflect_search_observations_max_tokens=reflect_search_observations_max_tokens,
                 reflect_search_observations_include_entities=reflect_search_observations_include_entities,
                 abstain=abstain,
-                search_queries=search_queries,
                 reflect_search_mental_models_max_tokens=reflect_search_mental_models_max_tokens,
             )
         )
@@ -1577,7 +1572,6 @@ class Hindsight:
         reflect_search_observations_max_tokens: int | None = None,
         reflect_search_observations_include_entities: bool | None = None,
         abstain: bool = False,
-        search_queries: list[str] | None = None,
         reflect_search_mental_models_max_tokens: int | None = None,
     ) -> ReflectResponse:
         """
@@ -1619,9 +1613,6 @@ class Hindsight:
             abstain: Allow an empty answer: when memory holds nothing that answers the query, the
                 response has empty ``text`` and ``abstained=True`` instead of reflect searching on or
                 failing (default: False).
-            search_queries: What the first retrieval round searches, each query through every layer,
-                instead of an LLM rewriting the query into one search. Applies on a server with a
-                decision model.
             reflect_search_mental_models_max_tokens: Token budget for the mental models the
                 agent's search_mental_models calls return in full. The best-ranked one is always in
                 full; the rest that do not fit come back as a snippet. None uses the bank's
@@ -1658,7 +1649,6 @@ class Hindsight:
             reflect_search_observations_max_tokens=reflect_search_observations_max_tokens,
             reflect_search_observations_include_entities=reflect_search_observations_include_entities,
             abstain=abstain or None,
-            search_queries=search_queries,
             reflect_search_mental_models_max_tokens=reflect_search_mental_models_max_tokens,
         )
 

@@ -290,18 +290,13 @@ class TraceMemory(BaseModel):
 class NoteTrace(BaseModel):
     """How the server made a note, step by step. Kept for notes only: they are few."""
 
-    question: str = Field(
-        description="The question reflect was asked. Notes before 2026-12-09 hold headsup (a new request) "
-        "or conflict (a step of the work), from the two questions the open one replaced."
-    )
+    question: str = Field(description="The question reflect was asked.")
     context: str = Field(description="What reflect was told about the work, as sent (cut at 4000 characters).")
-    search_queries: list[str] = Field(default_factory=list, description="Empty: kept for notes made before 2026-12-09.")
     steps: list[TraceStep] = Field(description="Reflect's searches and model calls, in order.")
     memories: list[TraceMemory] = Field(description="The memories the note was written from.")
     answer: str = Field(description="What reflect wrote, before the note went out.")
     quote_score: float | None = Field(default=None, description="How well the source sentence matches the note.")
     reflect_ms: int
-    gate_ms: int | None = None
 
 
 class NoteLog(BaseModel):
@@ -310,15 +305,9 @@ class NoteLog(BaseModel):
     seq: int = Field(description="Its position among the session's notes, from 1.")
     number: int = Field(description="Its number in the bank.")
     text: str
-    trigger: str = Field(
-        description="What it answered: task (a request) or work (a batch of the agent's work); older notes may "
-        "say plan, command, edit or failure."
-    )
+    trigger: str = Field(description="What it answered: task (a request) or work (a batch of the agent's work).")
     moment: str = Field(default="", description="The moment the check judged, in short (never code).")
     turn_seq: int | None = Field(default=None, description="The `seq` of the turn that made the moment it judged.")
-    gate: float | None = Field(
-        default=None, description="The decision model's probability that the note was worth sending."
-    )
     memory_ids: list[str]
     source: SessionNoteSource | None = None
     trace: NoteTrace | None = None
@@ -339,10 +328,9 @@ class CheckRecord(BaseModel):
     moment: str = Field(description="The moment in short: the request or command, or the file an edit touched.")
     turn_seq: int | None = Field(default=None, description="The `seq` of the turn that made the moment.")
     outcome: str = Field(
-        description="note, silent, repeat (already sent, or built from this session's own turns), dropped, error, `skipped: <why>` (taken but not checked), or "
+        description="note, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or "
         "`not checked: <why>` (set aside before a check: replaced by a newer moment, or the turn ended first)."
     )
-    gate: float | None = Field(default=None, description="The decision model's send probability, when it was asked.")
     ms: int | None = Field(default=None, description="How long the check took.")
     note_number: int | None = None
 
@@ -359,8 +347,7 @@ class SessionDetail(SessionSummary):
     files: list[FileChange] = Field(default_factory=list, description="The files the work changed so far.")
     checks: dict[str, int] = Field(
         default_factory=dict,
-        description="How the checks ended, by outcome: `note`, `silent` (memory had nothing), `dropped` (the "
-        "decision model held the note back), `repeat`, `error`, and `skipped: <why>`.",
+        description="How the checks ended, by outcome: `note`, `silent` (memory had nothing), `repeat`, `error`, and `skipped: <why>`.",
     )
     notes: list[NoteLog] = Field(description="Oldest first.")
     recent_checks: list[CheckRecord] = Field(description="The latest checks, oldest first.")
