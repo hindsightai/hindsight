@@ -44,7 +44,7 @@ from ..tracing import get_span_recorder
 from .aiohttp_session import LoopLocalSession, UpstreamHTTPError, per_phase_timeout, raise_for_status
 from .bank_attribution import reranker_bank_attribution_headers
 from .decision_rerank_interface import MAX_QUERY_TOKENS, DecisionRerank, EvidenceImage
-from .remote_retry import RetryPolicy, acall_with_retry, is_transient_remote_error
+from .remote_retry import RetryPolicy, acall_with_retry, is_transient_remote_error, status_code_of
 from .token_encoding import count_tokens, truncate_to_tokens
 
 logger = logging.getLogger(__name__)
@@ -163,11 +163,21 @@ class DecisionRefusedError(Exception):
 
 
 class DecisionModelUnavailableError(Exception):
-    """The endpoint kept failing, so requests are not sent to it for a while.
+    """The endpoint is marked down, so the request was not sent (#7251).
 
-    Not transient, so the retry loop gives up at once and the caller falls back right away
-    (consolidation triage to the LLM, recall to its reranker) instead of every request
-    waiting out its own retries against an endpoint that is down (#7251).
+    The caller falls back right away instead of waiting out retries against an endpoint
+    that is down. Carries 503 so ``is_transient_remote_error`` still reads it as a provider
+    outage: a page refresh that hits it fails as temporary and does not pause (#6674).
+    """
+
+    status_code = 503
+
+
+class _EndpointDown(Exception):
+    """Raised inside the retry loop while the endpoint is marked down.
+
+    Not transient, so the loop stops at once; ``ask`` turns it into
+    DecisionModelUnavailableError for the caller.
     """
 
 
@@ -350,7 +360,7 @@ class DecisionModel:
         self.retry_policy = retry_policy or RetryPolicy()
         # Endpoint-down guard, shared by every request of this client (one per operation, cached
         # for the process): once a request has failed through all its retries, nothing is sent
-        # for DOWN_COOLDOWN_SECONDS (see _ask_guarded).
+        # for DOWN_COOLDOWN_SECONDS (see _refuse_if_down).
         self._down_until = 0.0
         self.model = model
         self.base_url = base_url.rstrip("/")
@@ -420,12 +430,10 @@ class DecisionModel:
                 budget=self.retry_policy.new_budget(),
                 provider=f"decision_model:{self.provider}",
             )
+        except _EndpointDown as e:
+            raise DecisionModelUnavailableError(str(e)) from None
         except Exception as e:
-            # A whole retry chain failed on a transient error: the endpoint is down, not blipping
-            # (a 429 burst or one dropped connection is ridden out by the retries above). A client
-            # without retries of its own (the deprecated typesafe reranker, retried by its caller)
-            # has seen one failed attempt, which says nothing about the endpoint.
-            if self.retry_policy.max_retries > 0 and is_transient_remote_error(e):
+            if self._shows_endpoint_down(e):
                 self._down_until = time.monotonic() + self.DOWN_COOLDOWN_SECONDS
                 logger.warning(
                     f"Decision model: request failed after its retries, not asking {self.base_url} "
@@ -448,10 +456,28 @@ class DecisionModel:
             ),
         )
 
-    # Same idea and length as MultiCrossEncoder.MEMBER_COOLDOWN_SECONDS (cross_encoder.py):
-    # an outage costs one request's retries per cooldown, not every request's.
+    # As long as MultiCrossEncoder.MEMBER_COOLDOWN_SECONDS (cross_encoder.py), but refused
+    # outright rather than tried last: the fallback is the caller's, not this client's.
+    # An outage costs one request's retries per cooldown, not every request's.
     # ponytail: fixed cooldown, make it a setting if operators ask to tune it
     DOWN_COOLDOWN_SECONDS = 30.0
+
+    def _shows_endpoint_down(self, exc: BaseException) -> bool:
+        """Whether a request that failed through its retries says the endpoint is down.
+
+        A transient failure is: refused or dropped connections, timeouts (a partitioned
+        endpoint just hangs, so one timed-out request is enough), 5xx. Not a 429: the endpoint
+        is up, only busy, and refusing every request for the cooldown would fail recalls that
+        would have got through. Not a client without retries of its own (the deprecated
+        typesafe reranker, retried by its caller): one failed attempt says nothing yet.
+        """
+        return self.retry_policy.max_retries > 0 and is_transient_remote_error(exc) and status_code_of(exc) != 429
+
+    def _refuse_if_down(self) -> None:
+        if time.monotonic() < self._down_until:
+            raise _EndpointDown(
+                f"decision model {self.provider} at {self.base_url} is down, not asked until the cooldown ends"
+            )
 
     async def _ask_guarded(
         self,
@@ -464,12 +490,9 @@ class DecisionModel:
         """One attempt, refused at once while the endpoint is marked down.
 
         Checked on every attempt, so requests already retrying stop too once one of them
-        marks the endpoint down.
+        marks the endpoint down, and again in _post once a request slot is free.
         """
-        if time.monotonic() < self._down_until:
-            raise DecisionModelUnavailableError(
-                f"decision model {self.provider} at {self.base_url} is down, not asked until the cooldown ends"
-            )
+        self._refuse_if_down()
         return await self._ask_traced(state, questions, scope, assets, headers)
 
     async def ask_all(
@@ -935,6 +958,9 @@ class DecisionModel:
     async def _post(self, path: str, body: dict[str, Any], headers: dict[str, str] | None = None) -> Any:
         # The slot is held per attempt, so a request waiting out its backoff frees it.
         async with self._semaphore:
+            # Again here: a request queued for a slot while another marked the endpoint down
+            # must not go out once the slot frees.
+            self._refuse_if_down()
             async with self._session.get().post(f"{self.base_url}{path}", json=body, headers=headers) as response:
                 await raise_for_status(response)
                 return await response.json(content_type=None)
