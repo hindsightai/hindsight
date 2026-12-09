@@ -2936,7 +2936,6 @@
     "counts": "{messages, plural, other {# 条消息}} · {checks, plural, other {# 次检查}}",
     "noteCount": "{count, plural, other {# 个想法}}",
     "deliveredCount": "{count, plural, other {已交给代理 # 个想法}}",
-    "noteMentions": "{used} 条采用 · {skipped} 条不需要",
     "noteUsed": "代理已采用",
     "noteNotNeeded": "不需要",
     "noteKnown": "已经知道",
@@ -3192,6 +3191,15 @@
     },
     "traceSearched": "搜索了记忆",
     "traceFound": "“{query}” → {count} 条",
-    "traceKept": "保留了 {total} 条中的 {kept} 条"
+    "traceKept": "保留了 {total} 条中的 {kept} 条",
+    "totalsTitle": "这些会话共发送 {count} 条想法",
+    "totalsHelped": "有帮助（已使用或已知道），共 {answered} 条有回复",
+    "totalsHelpedHint": "智能体回复过的想法中，被使用、或正确且它已知道的比例。",
+    "rowVerdict": {
+      "used": "已使用 {count}",
+      "known": "已知道 {count}",
+      "not_needed": "不需要 {count}",
+      "wrong": "错误 {count}"
+    }
   }
 }

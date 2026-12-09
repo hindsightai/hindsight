@@ -2936,7 +2936,6 @@
     "counts": "{messages, plural, other {# 則訊息}} · {checks, plural, other {# 次檢查}}",
     "noteCount": "{count, plural, other {# 個想法}}",
     "deliveredCount": "{count, plural, other {已交給代理 # 個想法}}",
-    "noteMentions": "{used} 則採用 · {skipped} 則不需要",
     "noteUsed": "代理已採用",
     "noteNotNeeded": "不需要",
     "noteKnown": "已經知道",
@@ -3192,6 +3191,15 @@
     },
     "traceSearched": "搜尋了記憶",
     "traceFound": "「{query}」→ {count} 條",
-    "traceKept": "保留了 {total} 條中的 {kept} 條"
+    "traceKept": "保留了 {total} 條中的 {kept} 條",
+    "totalsTitle": "這些工作階段共傳送 {count} 則想法",
+    "totalsHelped": "有幫助（已使用或已知道），共 {answered} 則有回覆",
+    "totalsHelpedHint": "代理回覆過的想法中，被使用、或正確且它已知道的比例。",
+    "rowVerdict": {
+      "used": "已使用 {count}",
+      "known": "已知道 {count}",
+      "not_needed": "不需要 {count}",
+      "wrong": "錯誤 {count}"
+    }
   }
 }

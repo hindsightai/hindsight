@@ -245,6 +245,7 @@ from hindsight_client_api.models.session_state import SessionState
 from hindsight_client_api.models.session_summary import SessionSummary
 from hindsight_client_api.models.session_thought import SessionThought
 from hindsight_client_api.models.session_thought_source import SessionThoughtSource
+from hindsight_client_api.models.session_totals import SessionTotals
 from hindsight_client_api.models.session_turns_response import SessionTurnsResponse
 from hindsight_client_api.models.session_turns_response_items_inner import SessionTurnsResponseItemsInner
 from hindsight_client_api.models.session_update_request import SessionUpdateRequest

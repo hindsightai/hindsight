@@ -9,6 +9,7 @@ import {
   type SessionSearchHit,
   type SessionSearchResponse,
   type SessionSummary,
+  type SessionTotals,
 } from "@/lib/api";
 import { useBank } from "@/lib/bank-context";
 import { highlightParts, isActive, relativeTime } from "@/lib/sessions";
@@ -87,6 +88,67 @@ let lastSearch: SearchState = NO_SEARCH;
 /** Thoughts the agent answered about, whatever it said. */
 const answered = (s: SessionSummary) => Object.values(s.verdicts).reduce((a, b) => a + (b ?? 0), 0);
 
+const VERDICTS = ["used", "known", "not_needed", "wrong"] as const;
+const VERDICT_BAR: Record<(typeof VERDICTS)[number], string> = {
+  used: "bg-emerald-500",
+  known: "bg-sky-500",
+  not_needed: "bg-muted-foreground/40",
+  wrong: "bg-red-500",
+};
+const VERDICT_FLOW = {
+  used: "used",
+  known: "known",
+  not_needed: "notNeeded",
+  wrong: "wrong",
+} as const;
+
+/** The thoughts every listed session got, and how the agent answered them: one bar, one share. */
+function ThoughtTotals({ totals }: { totals: SessionTotals }) {
+  const t = useTranslations("sessionsView");
+  const count = (v: (typeof VERDICTS)[number]) => totals.verdicts[v] ?? 0;
+  const answeredCount = VERDICTS.reduce((sum, v) => sum + count(v), 0);
+  const noAnswer = Math.max(0, totals.thoughts - answeredCount);
+  const helped = count("used") + count("known");
+  const pct = (n: number) => (totals.thoughts ? (100 * n) / totals.thoughts : 0);
+  return (
+    <div className="mb-4 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <div className="text-sm font-medium">{t("totalsTitle", { count: totals.thoughts })}</div>
+        {answeredCount > 0 && (
+          <div className="text-sm" title={t("totalsHelpedHint")}>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+              {Math.round((100 * helped) / answeredCount)}%
+            </span>{" "}
+            <span className="text-muted-foreground">
+              {t("totalsHelped", { answered: answeredCount })}
+            </span>
+          </div>
+        )}
+      </div>
+      <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+        {VERDICTS.map((v) =>
+          count(v) ? (
+            <div key={v} className={VERDICT_BAR[v]} style={{ width: `${pct(count(v))}%` }} />
+          ) : null
+        )}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {VERDICTS.map((v) => (
+          <span key={v} className="inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${VERDICT_BAR[v]}`} />
+            {t(`flow.${VERDICT_FLOW[v]}`)}{" "}
+            <span className="font-medium text-foreground">{count(v)}</span>
+          </span>
+        ))}
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-muted ring-1 ring-border" />
+          {t("flow.noAnswer")} <span className="font-medium text-foreground">{noAnswer}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function sessionHarness(session: Pick<SessionSummary, "metadata">) {
   return documentHarness(session.metadata, null);
 }
@@ -162,6 +224,7 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
   const { currentBank } = useBank();
   const [items, setItems] = useState<SessionSummary[]>([]);
   const [total, setTotal] = useState(0);
+  const [totals, setTotals] = useState<SessionTotals | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState<SearchState>(lastSearch);
@@ -198,6 +261,7 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
       if (req !== requestRef.current) return;
       setItems(res.items);
       setTotal(res.total);
+      setTotals(res.totals);
       setError(null);
     } catch (e) {
       if (req !== requestRef.current) return;
@@ -353,6 +417,7 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
           {t("sessionCount", { count: total })}
         </div>
       )}
+      {loaded && !searching && totals && totals.thoughts > 0 && <ThoughtTotals totals={totals} />}
 
       {searching ? (
         <SearchResults search={debounced} locale={locale} onOpenSession={onOpenSession} />
@@ -431,10 +496,9 @@ function SessionsList({ onOpenSession }: { onOpenSession: (id: string, seq?: num
                     )}
                     {s.thought_count > 0 && answered(s) > 0 && (
                       <span className="ml-1.5 text-xs text-muted-foreground">
-                        {t("noteMentions", {
-                          used: s.verdicts.used ?? 0,
-                          skipped: answered(s) - (s.verdicts.used ?? 0),
-                        })}
+                        {VERDICTS.filter((v) => (s.verdicts[v] ?? 0) > 0)
+                          .map((v) => t(`rowVerdict.${v}`, { count: s.verdicts[v] ?? 0 }))
+                          .join(" · ")}
                       </span>
                     )}
                   </TableCell>

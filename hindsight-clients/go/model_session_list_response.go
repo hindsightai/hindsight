@@ -25,6 +25,7 @@ type SessionListResponse struct {
 	Total int32 `json:"total"`
 	Limit int32 `json:"limit"`
 	Offset int32 `json:"offset"`
+	Totals SessionTotals `json:"totals"`
 }
 
 type _SessionListResponse SessionListResponse
@@ -33,12 +34,13 @@ type _SessionListResponse SessionListResponse
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewSessionListResponse(items []SessionSummary, total int32, limit int32, offset int32) *SessionListResponse {
+func NewSessionListResponse(items []SessionSummary, total int32, limit int32, offset int32, totals SessionTotals) *SessionListResponse {
 	this := SessionListResponse{}
 	this.Items = items
 	this.Total = total
 	this.Limit = limit
 	this.Offset = offset
+	this.Totals = totals
 	return &this
 }
 
@@ -146,6 +148,30 @@ func (o *SessionListResponse) SetOffset(v int32) {
 	o.Offset = v
 }
 
+// GetTotals returns the Totals field value
+func (o *SessionListResponse) GetTotals() SessionTotals {
+	if o == nil {
+		var ret SessionTotals
+		return ret
+	}
+
+	return o.Totals
+}
+
+// GetTotalsOk returns a tuple with the Totals field value
+// and a boolean to check if the value has been set.
+func (o *SessionListResponse) GetTotalsOk() (*SessionTotals, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return &o.Totals, true
+}
+
+// SetTotals sets field value
+func (o *SessionListResponse) SetTotals(v SessionTotals) {
+	o.Totals = v
+}
+
 func (o SessionListResponse) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
@@ -160,6 +186,7 @@ func (o SessionListResponse) ToMap() (map[string]interface{}, error) {
 	toSerialize["total"] = o.Total
 	toSerialize["limit"] = o.Limit
 	toSerialize["offset"] = o.Offset
+	toSerialize["totals"] = o.Totals
 	return toSerialize, nil
 }
 
@@ -172,6 +199,7 @@ func (o *SessionListResponse) UnmarshalJSON(data []byte) (err error) {
 		"total",
 		"limit",
 		"offset",
+		"totals",
 	}
 
 	allProperties := make(map[string]interface{})

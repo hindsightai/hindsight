@@ -969,6 +969,7 @@ export type {
   SessionSummary,
   SessionThought,
   SessionThoughtSource,
+  SessionTotals,
   SessionTurnsResponse,
   SessionUpdateRequest,
   SetBankAliasPrimaryData,

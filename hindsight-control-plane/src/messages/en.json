@@ -2936,7 +2936,6 @@
     "counts": "{messages, plural, one {# message} other {# messages}} · {checks, plural, one {# check} other {# checks}}",
     "noteCount": "{count, plural, one {# thought} other {# thoughts}}",
     "deliveredCount": "{count, plural, one {# thought delivered to the agent} other {# thoughts delivered to the agent}}",
-    "noteMentions": "{used} used · {skipped} not needed",
     "noteUsed": "Used by the agent",
     "noteNotNeeded": "Not needed",
     "noteKnown": "Already had it",
@@ -3192,6 +3191,15 @@
     },
     "traceSearched": "Searched memory",
     "traceFound": "“{query}” → {count, plural, one {# memory} other {# memories}}",
-    "traceKept": "Kept {kept} of {total}"
+    "traceKept": "Kept {kept} of {total}",
+    "totalsTitle": "{count, plural, one {# thought sent} other {# thoughts sent}} in these sessions",
+    "totalsHelped": "helped (used or already had), of {answered} the agent answered",
+    "totalsHelpedHint": "Thoughts the agent used, or that were right and it already had, out of those it answered.",
+    "rowVerdict": {
+      "used": "{count} used",
+      "known": "{count} already had",
+      "not_needed": "{count} not needed",
+      "wrong": "{count} wrong"
+    }
   }
 }

@@ -2936,7 +2936,6 @@
     "counts": "{messages, plural, other {# メッセージ}} · {checks, plural, other {# チェック}}",
     "noteCount": "{count, plural, other {考え # 件}}",
     "deliveredCount": "{count, plural, other {エージェントに渡した考え # 件}}",
-    "noteMentions": "{used} 件使用 · {skipped} 件不要",
     "noteUsed": "エージェントが使用",
     "noteNotNeeded": "不要",
     "noteKnown": "既に把握",
@@ -3192,6 +3191,15 @@
     },
     "traceSearched": "記憶を検索",
     "traceFound": "「{query}」→ {count} 件",
-    "traceKept": "{total} 件中 {kept} 件を採用"
+    "traceKept": "{total} 件中 {kept} 件を採用",
+    "totalsTitle": "これらのセッションで {count} 件のソートを送信",
+    "totalsHelped": "が役立った（使用済みまたは既知）、回答 {answered} 件中",
+    "totalsHelpedHint": "エージェントが回答したソートのうち、使ったもの、または正しく既に知っていたもの。",
+    "rowVerdict": {
+      "used": "使用 {count}",
+      "known": "既知 {count}",
+      "not_needed": "不要 {count}",
+      "wrong": "誤り {count}"
+    }
   }
 }

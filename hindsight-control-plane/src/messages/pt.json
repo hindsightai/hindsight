@@ -2936,7 +2936,6 @@
     "counts": "{messages, plural, one {# mensagem} other {# mensagens}} · {checks, plural, one {# verificação} other {# verificações}}",
     "noteCount": "{count, plural, one {# pensamento} other {# pensamentos}}",
     "deliveredCount": "{count, plural, one {# pensamento entregue ao agente} other {# pensamentos entregues ao agente}}",
-    "noteMentions": "{used} usadas · {skipped} desnecessárias",
     "noteUsed": "Usada pelo agente",
     "noteNotNeeded": "Desnecessária",
     "noteKnown": "Já sabia",
@@ -3192,6 +3191,15 @@
     },
     "traceSearched": "Buscou na memória",
     "traceFound": "“{query}” → {count} memórias",
-    "traceKept": "Manteve {kept} de {total}"
+    "traceKept": "Manteve {kept} de {total}",
+    "totalsTitle": "{count, plural, one {# pensamento enviado} other {# pensamentos enviados}} nestas sessões",
+    "totalsHelped": "ajudaram (usados ou já sabidos), de {answered} respondidos",
+    "totalsHelpedHint": "Pensamentos que o agente usou, ou que estavam certos e ele já tinha, dos que respondeu.",
+    "rowVerdict": {
+      "used": "{count} usados",
+      "known": "{count} já sabidos",
+      "not_needed": "{count} desnecessários",
+      "wrong": "{count} errados"
+    }
   }
 }

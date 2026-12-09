@@ -245,11 +245,22 @@ class SessionSummary(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class SessionTotals(BaseModel):
+    """What every session the list matches (not only this page) adds up to."""
+
+    thoughts: int = Field(description="Thoughts sent to the agent.")
+    verdicts: dict[str, int] = Field(
+        default_factory=dict,
+        description="How the agent answered them: `used`, `known` (already had it), `not_needed`, `wrong`.",
+    )
+
+
 class SessionListResponse(BaseModel):
     items: list[SessionSummary]
     total: int
     limit: int
     offset: int
+    totals: SessionTotals
 
 
 class SavedTurn(BaseModel):

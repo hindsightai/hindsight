@@ -279,11 +279,18 @@ export interface SessionDetail extends SessionSummary {
   save_every_turns?: number;
 }
 
+/** What every session a list matches adds up to, not only the page. */
+export interface SessionTotals {
+  thoughts: number;
+  verdicts: Partial<Record<"used" | "known" | "not_needed" | "wrong", number>>;
+}
+
 interface SessionListResponse {
   items: SessionSummary[];
   total: number;
   limit: number;
   offset: number;
+  totals: SessionTotals;
 }
 
 export interface WebhookHttpConfig {

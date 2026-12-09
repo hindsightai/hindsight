@@ -15669,6 +15669,7 @@ components:
           - same_words
           - same_memories
           - own_session
+          - set_aside
           nullable: true
           type: string
         repeat_of:
@@ -18254,6 +18255,10 @@ components:
         total: 3
         offset: 4
         limit: 2
+        totals:
+          verdicts:
+            key: 1
+          thoughts: 7
         items:
         - verdicts:
             key: 5
@@ -18321,11 +18326,14 @@ components:
         offset:
           title: Offset
           type: integer
+        totals:
+          $ref: '#/components/schemas/SessionTotals'
       required:
       - items
       - limit
       - offset
       - total
+      - totals
       title: SessionListResponse
     SessionMessage:
       description: |-
@@ -18757,6 +18765,27 @@ components:
       required:
       - document_id
       title: SessionThoughtSource
+    SessionTotals:
+      description: What every session the list matches (not only this page) adds up
+        to.
+      example:
+        verdicts:
+          key: 1
+        thoughts: 7
+      properties:
+        thoughts:
+          description: Thoughts sent to the agent.
+          title: Thoughts
+          type: integer
+        verdicts:
+          additionalProperties:
+            type: integer
+          description: "How the agent answered them: `used`, `known` (already had\
+            \ it), `not_needed`, `wrong`."
+          title: Verdicts
+      required:
+      - thoughts
+      title: SessionTotals
     SessionTurnsResponse:
       description: "A page of the session's turns, in `seq` order."
       example:

@@ -20,6 +20,7 @@ import json
 from pydantic import BaseModel, ConfigDict, StrictInt
 from typing import Any, ClassVar, Dict, List
 from hindsight_client_api.models.session_summary import SessionSummary
+from hindsight_client_api.models.session_totals import SessionTotals
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -31,7 +32,8 @@ class SessionListResponse(BaseModel):
     total: StrictInt
     limit: StrictInt
     offset: StrictInt
-    __properties: ClassVar[List[str]] = ["items", "total", "limit", "offset"]
+    totals: SessionTotals
+    __properties: ClassVar[List[str]] = ["items", "total", "limit", "offset", "totals"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -79,6 +81,9 @@ class SessionListResponse(BaseModel):
                 if _item_items:
                     _items.append(_item_items.to_dict())
             _dict['items'] = _items
+        # override the default output from pydantic by calling `to_dict()` of totals
+        if self.totals:
+            _dict['totals'] = self.totals.to_dict()
         return _dict
 
     @classmethod
@@ -94,7 +99,8 @@ class SessionListResponse(BaseModel):
             "items": [SessionSummary.from_dict(_item) for _item in obj["items"]] if obj.get("items") is not None else None,
             "total": obj.get("total"),
             "limit": obj.get("limit"),
-            "offset": obj.get("offset")
+            "offset": obj.get("offset"),
+            "totals": SessionTotals.from_dict(obj["totals"]) if obj.get("totals") is not None else None
         })
         return _obj
 

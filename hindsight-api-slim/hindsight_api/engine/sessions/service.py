@@ -44,7 +44,7 @@ import re
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, get_args
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -72,6 +72,7 @@ from .models import (
     SessionSummary,
     SessionThought,
     SessionThoughtSource,
+    SessionTotals,
     SessionTurn,
     SessionTurnsResponse,
     SessionUpdateRequest,
@@ -80,6 +81,7 @@ from .models import (
     ThoughtTrace,
     TraceMemory,
     TraceStep,
+    Verdict,
 )
 from .turns import PostgresTurnStore, TurnSearch, TurnStore
 from .watch import RepeatReason
@@ -280,6 +282,9 @@ def _settings_of(
 
 def _oracle(conn: Any) -> bool:
     return getattr(conn, "backend_type", "postgresql") == "oracle"
+
+
+VERDICTS: tuple[str, ...] = get_args(Verdict)
 
 
 def _json_part(conn: Any, column: str, key: str) -> str:
@@ -1599,7 +1604,22 @@ class SessionService:
             args.append(end)
             where += f" AND updated_at < ${len(args)}"
         async with acquire_with_retry(backend) as conn:
-            total = int(await conn.fetchval(f"SELECT COUNT(*) FROM {fq_table('sessions')} WHERE {where}", *args))
+            # One pass over the matched sessions: their count and what their thoughts add up to.
+            verdict = (
+                (lambda v: f"COALESCE(SUM(JSON_VALUE(verdicts, '$.{v}' RETURNING NUMBER)), 0)")
+                if _oracle(conn)
+                else (lambda v: f"COALESCE(SUM((verdicts->>'{v}')::int), 0)")
+            )
+            agg = await conn.fetchrow(
+                "SELECT COUNT(*) AS n, COALESCE(SUM(thought_count), 0) AS thoughts, "
+                + ", ".join(f"{verdict(v)} AS {v}" for v in VERDICTS)
+                + f" FROM {fq_table('sessions')} WHERE {where}",
+                *args,
+            )
+            total = int(agg["n"])
+            totals = SessionTotals(
+                thoughts=int(agg["thoughts"]), verdicts={v: int(agg[v]) for v in VERDICTS if int(agg[v])}
+            )
             rows = await conn.fetch(
                 f"""
                 SELECT {self._summary_columns(conn)} FROM {fq_table("sessions")} WHERE {where}
@@ -1610,7 +1630,7 @@ class SessionService:
                 offset,
             )
             return SessionListResponse(
-                items=[self._summary(conn, r) for r in rows], total=total, limit=limit, offset=offset
+                items=[self._summary(conn, r) for r in rows], total=total, limit=limit, offset=offset, totals=totals
             )
 
     async def delete(self, bank_id: str, session_id: str, *, request_context: RequestContext) -> None:

@@ -2936,7 +2936,6 @@
     "counts": "{messages, plural, other {메시지 #개}} · {checks, plural, other {확인 #회}}",
     "noteCount": "{count, plural, other {생각 #개}}",
     "deliveredCount": "{count, plural, other {에이전트에 전달된 생각 #개}}",
-    "noteMentions": "{used}개 사용 · {skipped}개 불필요",
     "noteUsed": "에이전트가 사용함",
     "noteNotNeeded": "불필요",
     "noteKnown": "이미 알고 있음",
@@ -3192,6 +3191,15 @@
     },
     "traceSearched": "기억 검색",
     "traceFound": "“{query}” → {count}개",
-    "traceKept": "{total}개 중 {kept}개 유지"
+    "traceKept": "{total}개 중 {kept}개 유지",
+    "totalsTitle": "이 세션들에서 생각 {count}개 전송",
+    "totalsHelped": "도움됨 (사용 또는 이미 알고 있음), 응답 {answered}개 중",
+    "totalsHelpedHint": "에이전트가 응답한 생각 중 사용했거나, 맞고 이미 알고 있던 생각.",
+    "rowVerdict": {
+      "used": "사용 {count}",
+      "known": "이미 앎 {count}",
+      "not_needed": "불필요 {count}",
+      "wrong": "틀림 {count}"
+    }
   }
 }

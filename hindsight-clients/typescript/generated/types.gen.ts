@@ -6545,9 +6545,9 @@ export type MomentRecord = {
   /**
    * Repeat Reason
    *
-   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, or a memory built only from this session's own turns.
+   * Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or the same claim, reworded, as a thought the agent set aside or found wrong.
    */
-  repeat_reason?: "same_words" | "same_memories" | "own_session" | null;
+  repeat_reason?: "same_words" | "same_memories" | "own_session" | "set_aside" | null;
   /**
    * Repeat Of
    *
@@ -8546,6 +8546,7 @@ export type SessionListResponse = {
    * Offset
    */
   offset: number;
+  totals: SessionTotals;
 };
 
 /**
@@ -8925,6 +8926,28 @@ export type SessionThoughtSource = {
    * Mentioned At
    */
   mentioned_at?: string | null;
+};
+
+/**
+ * SessionTotals
+ *
+ * What every session the list matches (not only this page) adds up to.
+ */
+export type SessionTotals = {
+  /**
+   * Thoughts
+   *
+   * Thoughts sent to the agent.
+   */
+  thoughts: number;
+  /**
+   * Verdicts
+   *
+   * How the agent answered them: `used`, `known` (already had it), `not_needed`, `wrong`.
+   */
+  verdicts?: {
+    [key: string]: number;
+  };
 };
 
 /**

@@ -361,6 +361,9 @@ async def test_the_agent_telling_the_user_about_notes_is_counted_once(memory, re
     summary = await s.get(bank, "s1", request_context=request_context)
     assert summary.verdicts == {"used": 2, "not_needed": 0}
     assert [n.feedback.verdict for n in summary.thoughts if n.feedback] == ["used", "used"]
+    # The list adds up every matched session, not only its page.
+    page = await s.list(bank, limit=0, request_context=request_context)
+    assert page.items == [] and page.totals.thoughts == 2 and page.totals.verdicts == {"used": 2}
 
 
 async def test_thought_lines_give_each_note_its_verdict_and_set_aside_what_was_not_needed(

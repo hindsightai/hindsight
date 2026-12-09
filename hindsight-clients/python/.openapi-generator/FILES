@@ -256,6 +256,7 @@ hindsight_client_api/models/session_state.py
 hindsight_client_api/models/session_summary.py
 hindsight_client_api/models/session_thought.py
 hindsight_client_api/models/session_thought_source.py
+hindsight_client_api/models/session_totals.py
 hindsight_client_api/models/session_turns_response.py
 hindsight_client_api/models/session_turns_response_items_inner.py
 hindsight_client_api/models/session_update_request.py
