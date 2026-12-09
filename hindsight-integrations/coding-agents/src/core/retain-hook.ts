@@ -62,6 +62,52 @@ export const HEADLESS_NOTE_LEAD =
   "If it is wrong, change nothing because of it and say so in your summary with the line " +
   '"🧠 Hindsight thought #<number> — <what it said>; wrong: <why>".';
 
+/** Asks a headless run, once, for the lines it owes. On 2026-12-09 scheduled jobs ended with 16 of their
+ *  thoughts unanswered: handed mid-run, then left out of the summary (one run answered only the
+ *  last of six), so nobody learnt whether they helped. */
+export function unansweredAsk(numbers: number[]): string {
+  const named = numbers.map((n) => `#${n}`).join(", ");
+  return (
+    `You have not answered Hindsight thought${numbers.length > 1 ? "s" : ""} ${named}. Before you finish, ` +
+    "give each its 🧠 line in your summary, as the session start asks: what you did differently " +
+    "thanks to it, or that you already had it, that it changed nothing, or that it is wrong, and why."
+  );
+}
+
+/** The thoughts a run was handed ("Hindsight thought #12: …" in a hook's context) that no 🧠 line of
+ *  the agent's own text names yet. Only the agent's text counts: the hand-over itself quotes the
+ *  line to write, number included. */
+export function unansweredThoughts(transcriptPath: string, lastReply = ""): number[] {
+  let raw: string;
+  try {
+    raw = readFileSync(transcriptPath, "utf8");
+  } catch {
+    return [];
+  }
+  const handed = new Set<number>();
+  const answered = new Set<number>();
+  const answers = (text: string) => {
+    for (const line of text.split("\n"))
+      if (line.includes("🧠")) for (const m of line.matchAll(/#(\d+)/g)) answered.add(Number(m[1]));
+  };
+  answers(lastReply);
+  for (const line of raw.split("\n")) {
+    if (!line.includes("Hindsight thought")) continue;
+    let ev: { type?: string; message?: { content?: unknown } };
+    try {
+      ev = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (ev.type === "assistant") {
+      const content = Array.isArray(ev.message?.content) ? ev.message.content : [];
+      for (const c of content as { type?: string; text?: unknown }[])
+        if (c.type === "text") answers(String(c.text));
+    } else for (const m of line.matchAll(/Hindsight thought #(\d+):/g)) handed.add(Number(m[1]));
+  }
+  return [...handed].filter((n) => !answered.has(n)).sort((a, b) => a - b);
+}
+
 /** Whether the transcript is a headless run (`claude -p`): Claude Code stamps each line with how it
  *  was started, `sdk-cli` for print mode and `cli` for the interactive terminal. */
 export function isHeadlessRun(transcriptPath: string): boolean {
@@ -466,10 +512,20 @@ export async function runRetainHook(
             .filter(Boolean)
             .join("\n\n")
         : "";
+      const owed = headless ? unansweredThoughts(transcriptPath, lastAssistantMessage ?? "") : [];
       if (notes && headless) {
-        process.stdout.write(
-          JSON.stringify({ decision: "block", reason: `${HEADLESS_NOTE_LEAD}\n\n${notes}` })
+        const fresh = new Set(
+          [...notes.matchAll(/Hindsight thought #(\d+):/g)].map((m) => Number(m[1]))
         );
+        const older = owed.filter((n) => !fresh.has(n));
+        process.stdout.write(
+          JSON.stringify({
+            decision: "block",
+            reason: `${HEADLESS_NOTE_LEAD}\n\n${notes}${older.length ? `\n\n${unansweredAsk(older)}` : ""}`,
+          })
+        );
+      } else if (headless && owed.length) {
+        process.stdout.write(JSON.stringify({ decision: "block", reason: unansweredAsk(owed) }));
       } else if (notes) {
         stashPendingContext(notesKey(spec.harness), sessionId, notes); // the next prompt hands it over
         if (spec.stopShowsNotes)

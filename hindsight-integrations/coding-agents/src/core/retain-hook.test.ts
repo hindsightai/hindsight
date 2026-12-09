@@ -10,6 +10,7 @@ import type { HindsightClient } from "./hindsight";
 import {
   buildRetain,
   HEADLESS_NOTE_LEAD,
+  unansweredAsk,
   replayOrphanedSessions,
   runRetainHook,
 } from "./retain-hook";
@@ -1368,6 +1369,44 @@ describe("runRetainHook with the live session on a session", () => {
     await runRetainHook(spec, makeClient);
     expect(written.map((w) => JSON.parse(w))).toEqual([
       { decision: "block", reason: `${HEADLESS_NOTE_LEAD}\n\n${rendered}` },
+    ]);
+  });
+
+  it("in a headless run asks once for the lines it owes for thoughts handed earlier", async () => {
+    // Seen live (2026-12-09): a job handed six thoughts mid-run answered only the last one.
+    const line = (o: unknown) => JSON.stringify(o);
+    const handed = (n: number) =>
+      line({
+        type: "attachment",
+        entrypoint: "sdk-cli",
+        attachment: {
+          content: `🧠 Hindsight thought #${n}: X. Write "> 🧠 Hindsight thought #${n} — …"`,
+        },
+      });
+    const said = (text: string) =>
+      line({
+        type: "assistant",
+        message: { role: "assistant", content: [{ type: "text", text }] },
+      });
+    writeFileSync(
+      file,
+      [
+        line({
+          type: "user",
+          entrypoint: "sdk-cli",
+          message: { role: "user", content: "run the job" },
+        }),
+        handed(12),
+        handed(13),
+        handed(14),
+        said("> 🧠 Hindsight thoughts #12, #14 — X; no change: done already"),
+      ].join("\n")
+    );
+    syncAnswer = async () => ({ notes: [], unsupported: false, checking: false });
+    const { makeClient } = stubClient();
+    await runRetainHook(spec, makeClient);
+    expect(written.map((w) => JSON.parse(w))).toEqual([
+      { decision: "block", reason: unansweredAsk([13]) },
     ]);
   });
 
