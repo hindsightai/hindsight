@@ -111,9 +111,13 @@ def _exchange_jwt_for_access_token(jwt: str) -> str:
 
 
 def _get_diff() -> str:
-    # Three-dot diff = changes introduced by this branch since its merge-base with main.
+    # Three-dot diff = changes introduced by this branch since its merge-base with the
+    # base. Default to origin/main: in CI there is no local `main` branch (the PR head
+    # is checked out detached), so a bare `main` ref fails with git exit 128. DIFF_BASE
+    # lets a local run override it (e.g. plain `main`).
+    base = os.environ.get("DIFF_BASE", "origin/main")
     result = subprocess.run(
-        ["git", "diff", "main...HEAD"], capture_output=True, text=True, check=True
+        ["git", "diff", f"{base}...HEAD"], capture_output=True, text=True, check=True
     )
     return result.stdout
 

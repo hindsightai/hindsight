@@ -54,7 +54,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Ensure base branch is available for diffing
-        run: git fetch --no-tags --depth=1 origin main:main || git fetch origin main
+        # Full depth (no --depth=1): a three-dot `origin/main...HEAD` diff needs
+        # the merge-base, which a shallow fetch of main truncates away -> git exit 128.
+        run: git fetch --no-tags origin main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -77,6 +79,9 @@ jobs:
         run: python .github/scripts/ai_review.py
 
       - name: Submit the PR review
+        # always(): even if the gate step errored, it pre-seeds verdict.txt with the
+        # REQUEST_CHANGES fail-safe, and that blocking review must still be posted.
+        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
