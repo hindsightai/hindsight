@@ -7,8 +7,8 @@ last steps, the request it is working on, and the moment waiting to be checked. 
 - ``task``: a new request (checked for a heads-up: a recorded decision the request does not state);
 - ``work``: what the agent did since the last check, as one batch: what it said, each tool it called
   (by its name and arguments as sent), and each call that failed. The batch is checked once the agent
-  says something, or after ``ACTIONS_PER_CHECK`` actions, and takes the steps that arrive until its
-  check starts.
+  says something, a call fails, or after ``ACTIONS_PER_CHECK`` actions, and takes the steps that
+  arrive until its check starts.
 
 Steps are never told apart by what a tool's name suggests: a harness names its tools as it likes, and
 a command line that starts like a read can still write. (Commands, edits and failures were moments of
@@ -351,11 +351,14 @@ def read_step(state: WatchState, step: Step, seq: int = 0, at: str = "") -> list
         if _is_own_note(state, step.text):
             _remember(state, "the agent was given the watcher's note")
             return []
-        # A result is the work's context only when its call failed, as the harness says: a failure is
-        # the harness's to fix, so it is never a moment of its own.
+        # A result is the work's context only when its call failed, as the harness says. A failure ends
+        # the batch: it is where the agent is stuck, and memory often knows why (how it failed before,
+        # what worked). It used to wait for the batch like any step; on 2026-12-09 the thoughts sent
+        # right after a failure were used twice as often as the rest (18% of 40 judged, against 9%).
         if not step.error:
             return []
         line = f"{tool or 'a tool'} failed: {step.text[-300:]}"
+        state.batch_ready = True
     _remember(state, line)
     if state.pending is not None and state.pending.trigger == "work":
         # Waiting for its check: it takes the newest steps too, so the check reads the work as it is.

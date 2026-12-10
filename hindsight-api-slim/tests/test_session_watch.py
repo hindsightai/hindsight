@@ -91,7 +91,7 @@ def test_a_waiting_batch_takes_the_newest_steps_until_its_check_starts():
     assert s.batch == []
 
 
-def test_a_failed_call_is_context_but_never_a_moment():
+def test_an_output_is_no_moment_and_a_failed_call_is_checked_at_once():
     s = W.WatchState()
     _feed(
         s,
@@ -104,7 +104,9 @@ def test_a_failed_call_is_context_but_never_a_moment():
         _call("y", "Bash", command="make build"),
         ("tool_result", "tool", {"call_id": "y", "text": "make: *** [build] Error 2", "is_error": True}),
     )
-    assert s.batch[-1] == "Bash failed: make: *** [build] Error 2" and s.pending is None
+    # Thoughts right after a failure were used twice as often as the rest (2026-12-09).
+    assert s.batch == [] and s.pending is not None and s.pending.trigger == "work"
+    assert s.pending.text.splitlines()[-1] == "Bash failed: make: *** [build] Error 2"
 
 
 def test_the_files_the_client_sends_replace_the_last_list_and_make_no_moment():
