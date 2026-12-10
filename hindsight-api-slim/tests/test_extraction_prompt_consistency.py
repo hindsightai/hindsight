@@ -8,14 +8,18 @@ example that invented details; and the shape-repair re-ask called valid keys wro
 """
 
 import dataclasses
+from datetime import datetime
 
 import pytest
 
+from hindsight_api import LLMConfig
 from hindsight_api.config import _get_raw_config
 from hindsight_api.engine.retain.fact_extraction import (
     _build_extraction_prompt_and_schema,
     _shape_repair_message,
+    extract_facts_from_text,
 )
+from tests.llm_judge import assert_meets_criteria
 
 _LABELS = [
     {"key": "tool", "description": "Tools named", "type": "multi-text"},
@@ -94,3 +98,34 @@ def test_shape_repair_names_only_the_unread_facts_and_foreign_keys():
     assert "not in the schema" not in message
 
     assert _shape_repair_message(0, 3, set(), valid) is None
+
+
+@pytest.mark.hs_llm_core
+@pytest.mark.asyncio
+async def test_verbose_extraction_of_the_example_input_invents_nothing():
+    """The verbose prompt's own coreference example, fed in as content.
+
+    Its "CORRECT output" used to add a rooftop garden, downtown San Francisco, an exact
+    Saturday and the user's feelings, none of which the input says. A model shown that
+    as correct has a template to copy; this checks what it stores now.
+    """
+    config = dataclasses.replace(_get_raw_config(), retain_extraction_mode="verbose")
+    facts, _, _ = await extract_facts_from_text(
+        text="I went to my college roommate's wedding last June. Emily finally married Sarah after 5 years together.",
+        event_date=datetime(2025, 3, 10),
+        llm_config=LLMConfig.from_env(),
+        agent_name="user",
+        config=config,
+        context="",
+    )
+    assert facts, "the wedding should be stored"
+    await assert_meets_criteria(
+        response="\n".join(f"- {f.fact}" for f in facts),
+        criteria=(
+            "The facts record that Emily, the user's college roommate, married Sarah after 5 years together. "
+            "No fact states a venue, a city, a day of the week, or how the user felt about the wedding: "
+            "the input gives none of those."
+        ),
+        context="Input, with Event Date March 10, 2025: \"I went to my college roommate's wedding last June. "
+        'Emily finally married Sarah after 5 years together."',
+    )
