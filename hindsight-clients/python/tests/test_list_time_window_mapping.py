@@ -8,6 +8,7 @@ error to catch it. The `client-coverage-check` CI tool only validates request
 *bodies*, so a GET query parameter has nothing but this test behind it.
 """
 
+import json
 from unittest.mock import MagicMock
 
 import pytest
@@ -63,3 +64,39 @@ def test_list_memories_forwards_the_tag_filter(captured):
 
     assert seen["tags"] == ["user:dan"]
     assert seen["tags_match"] == "any_strict"
+
+
+def test_list_documents_forwards_filters(monkeypatch):
+    client = Hindsight(base_url="http://example.invalid")
+    seen: dict[str, object] = {}
+
+    async def fake_list(**kwargs):
+        seen.update(kwargs)
+        return MagicMock(items=[], total=0)
+
+    monkeypatch.setattr(client._documents_api, "list_documents", fake_list)
+    groups = [{"or": [{"tags": ["user:kate"]}, {"tags": ["team"]}]}]
+
+    client.list_documents("test-bank", q="notes", tag_groups=groups, time_field="created_at", cursor="abc")
+
+    assert seen["q"] == "notes"
+    # A GET carries the boolean tree as one JSON-encoded query param.
+    assert json.loads(seen["tag_groups"]) == groups
+    assert seen["time_field"] == "created_at"
+    assert seen["cursor"] == "abc"
+
+
+def test_get_memories_sends_the_ids(monkeypatch):
+    client = Hindsight(base_url="http://example.invalid")
+    seen: dict[str, object] = {}
+
+    async def fake_get(**kwargs):
+        seen.update(kwargs)
+        return MagicMock(items={}, missing=["x"])
+
+    monkeypatch.setattr(client._memory_api, "get_memories", fake_get)
+
+    res = client.get_memories("test-bank", ["x"])
+
+    assert seen["get_memory_units_request"].ids == ["x"]
+    assert res.missing == ["x"]

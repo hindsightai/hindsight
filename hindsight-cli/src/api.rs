@@ -508,6 +508,7 @@ impl ApiClient {
         limit: Option<i32>,
         offset: Option<i32>,
         cursor: Option<&str>,
+        filter: &PageTagFilter,
         _verbose: bool,
     ) -> Result<types::ListDocumentsResponse> {
         self.runtime.block_on(async {
@@ -521,9 +522,9 @@ impl ApiClient {
                     offset.map(|o| o as u64),
                     q,
                     None, // start_date
-                    None, // tag_groups
-                    None, // tags
-                    None, // tags_match
+                    filter.tag_groups.as_deref(),
+                    filter.tags(),
+                    filter.tags_match.clone(),
                     None, // time_field
                     None, // authorization
                 )
