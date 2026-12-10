@@ -21,7 +21,7 @@ from tests.reflect_script import closing_echo
 class _ScriptedProvider:
     """Answers ``call_with_tools`` from a script; records every call and what the closing call read."""
 
-    def __init__(self, scripted: list[LLMToolCallResult], answer: str = "NONE"):
+    def __init__(self, scripted: list[LLMToolCallResult], answer: str | list[str] = "NONE"):
         self._reply = closing_echo(scripted)
         self.tool_choices: list[str] = []
         self.rewrites = 0
@@ -40,9 +40,8 @@ class _ScriptedProvider:
         if "## Memories" in prompt:  # the abstain answer, written from what was picked (structured)
             self.answer_prompts.append(prompt)
             self.answer_strict.append(strict_schema)
-            reply = (
-                {"applies": False, "answer": ""} if self.answer == "NONE" else {"applies": True, "answer": self.answer}
-            )
+            answer = self.answer.pop(0) if isinstance(self.answer, list) else self.answer
+            reply = {"applies": False, "answer": ""} if answer == "NONE" else {"applies": True, "answer": answer}
             return LLMCallResult(content=json.dumps(reply), usage=TokenUsage(input_tokens=1, output_tokens=1))
         self.rewrites += 1
         return LLMCallResult(content=prompt, usage=TokenUsage(input_tokens=1, output_tokens=1))
@@ -125,6 +124,29 @@ async def test_the_answer_reads_only_what_the_decision_model_picked():
     assert [c.scope for c in result.llm_trace] == ["round_query", "decision_pick", "abstain_answer"]
     (pick_call,) = [c for c in result.llm_trace if c.scope == "decision_pick"]
     assert pick_call.detail == "none=0.20, kept 1 of 2 offered: unsure: the reflect LLM judges"
+
+
+@pytest.mark.asyncio
+async def test_an_answer_cut_at_a_double_quote_is_asked_once_more():
+    """Grammar-enforced JSON ends the string at a raw double quote: "`.csv` must be `" is a cut answer."""
+    provider = _ScriptedProvider([], answer=["Use: `.csv` must be `", "Use: `.csv` must be `text/csv`."])
+    pick = AsyncMock(return_value=EvidencePick(none=0.2, candidates=[0.78, 0.02]))
+
+    result = await _reflect(provider, pick=pick)
+
+    assert result.text == "Use: `.csv` must be `text/csv`."
+    first, second = provider.answer_prompts
+    assert "double quote" not in first and "never inside double quotes" in second
+
+
+@pytest.mark.asyncio
+async def test_an_answer_with_a_code_fence_is_not_asked_again():
+    provider = _ScriptedProvider([], answer=["Run:\n```\nmake test\n```"])
+    pick = AsyncMock(return_value=EvidencePick(none=0.2, candidates=[0.78, 0.02]))
+
+    await _reflect(provider, pick=pick)
+
+    assert len(provider.answer_prompts) == 1
 
 
 @pytest.mark.asyncio
