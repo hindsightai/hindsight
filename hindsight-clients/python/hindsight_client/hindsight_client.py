@@ -90,6 +90,7 @@ from hindsight_client_api.models.knowledge_search_response import KnowledgeSearc
 from hindsight_client_api.models.knowledge_tags_response import KnowledgeTagsResponse
 from hindsight_client_api.models.list_documents_response import ListDocumentsResponse
 from hindsight_client_api.models.list_memory_units_response import ListMemoryUnitsResponse
+from hindsight_client_api.models.memory_unit_response import MemoryUnitResponse
 from hindsight_client_api.models.recall_response import RecallResponse
 from hindsight_client_api.models.reflect_include_options import ReflectIncludeOptions
 from hindsight_client_api.models.reflect_response import ReflectResponse
@@ -981,6 +982,23 @@ class Hindsight:
             document_id=document_id,
             state=state,
             consolidation_state=consolidation_state,
+            _request_timeout=self._timeout,
+        )
+
+    def get_memory(self, bank_id: str, memory_id: str) -> MemoryUnitResponse:
+        """
+        Fetch a single memory unit (sync wrapper — prefer :meth:`aget_memory` in async code).
+
+        See :meth:`aget_memory` for the full argument and return documentation.
+        """
+        return _run_async(self.aget_memory(bank_id=bank_id, memory_id=memory_id))
+
+    async def aget_memory(self, bank_id: str, memory_id: str) -> MemoryUnitResponse:
+        """Fetch a single memory unit: text, metadata, entities, dates and state
+        (async — preferred over :meth:`get_memory`)."""
+        return await self._memory_api.get_memory(
+            bank_id=bank_id,
+            memory_id=memory_id,
             _request_timeout=self._timeout,
         )
 

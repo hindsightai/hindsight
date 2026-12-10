@@ -2281,8 +2281,8 @@ export class HindsightClient {
       /** ISO-8601, exclusive. */
       endDate?: string;
       signal?: AbortSignal;
-      // Tag filter; here the server default `tagsMatch` is "any_strict" (untagged
-      // documents are left out), and `tagGroups` is not combined with `tags`.
+      // The tag filter reuses the page one, but here the server default `tagsMatch` is
+      // "any_strict" (untagged documents are left out); `tagGroups` is not combined with `tags`.
     } & PageTagFilterOptions
   ): Promise<ListDocumentsResponse> {
     const response = await sdk.listDocuments({

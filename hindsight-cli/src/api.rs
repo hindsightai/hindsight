@@ -150,7 +150,8 @@ pub struct FileRetainResult {
     pub operation_ids: Vec<String>,
 }
 
-/// Tag filter for the page tree and page search, with recall's semantics.
+/// Tag filter for the page tree, page search and the document list, with recall's semantics
+/// (the document list's server default `tags_match` is `any_strict`, not `any`).
 #[derive(Debug, Default)]
 pub struct PageTagFilter {
     pub tags: Vec<String>,

@@ -1,4 +1,4 @@
-"""The maintained wrapper threads the list time window through to the request.
+"""The maintained wrapper threads list filters and by-id fetches through to the request.
 
 Kept in step with the TypeScript wrapper's equivalent,
 tests/list_time_window_mapping.test.ts: the wrappers enumerate query parameters
@@ -100,3 +100,19 @@ def test_get_memories_sends_the_ids(monkeypatch):
 
     assert seen["get_memory_units_request"].ids == ["x"]
     assert res.missing == ["x"]
+
+
+def test_get_memory_forwards_the_id(monkeypatch):
+    client = Hindsight(base_url="http://example.invalid")
+    seen: dict[str, object] = {}
+
+    async def fake_get(**kwargs):
+        seen.update(kwargs)
+        return MagicMock(id="m1")
+
+    monkeypatch.setattr(client._memory_api, "get_memory", fake_get)
+
+    client.get_memory("test-bank", "m1")
+
+    assert seen["bank_id"] == "test-bank"
+    assert seen["memory_id"] == "m1"
