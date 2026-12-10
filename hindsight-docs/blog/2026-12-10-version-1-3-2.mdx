@@ -8,6 +8,7 @@ tags: [release]
 ---
 
 import ImageCarousel from "@site/src/components/ImageCarousel";
+import useBaseUrl from "@docusaurus/useBaseUrl";
 
 Hindsight 1.3.2 makes recall **about three times faster** on large banks, adds **search across mental models**, new API calls, and reorganizes the control plane. It also fixes concurrent retains that could deadlock and backups that could run a server out of memory. **Everyone on 1.3.1 should upgrade** — see the [changelog](/changelog) for the full list.
 
@@ -21,7 +22,7 @@ Hindsight 1.3.2 makes recall **about three times faster** on large banks, adds *
 
 ## Faster recall
 
-![Before 1.3.2 recall ranked whole memories and spilled to disk; now it ranks IDs and loads only the kept memories](/img/blog/v1-3-2/faster-recall.svg)
+![EXPLAIN ANALYZE of the same recall step in 1.3.1 and 1.3.2: before, Postgres held 5,153 whole memories while ranking and wrote 9.3 MB to temp files; now it ranks 5,153 IDs and scores in 33 kB and loads full rows only for the 100 it keeps](/img/blog/v1-3-2/faster-recall.png)
 
 Recall follows links between memories to find related ones. That step used to sort whole memories, text and all, before keeping the best few, and on PostgreSQL's default settings it spilled to disk on most calls. It now ranks on IDs and only loads the memories it keeps. On a large test bank:
 
@@ -34,13 +35,33 @@ Results are the same. Consolidation uses the same step, so it gets faster too, a
 
 ## Search mental models
 
-![One query runs a keyword search and a meaning search over every mental model, and merges the rankings](/img/blog/v1-3-2/mental-model-search.svg)
+<video
+  src={useBaseUrl("/img/blog/v1-3-2/mm-search.mp4")}
+  poster={useBaseUrl("/img/blog/v1-3-2/mm-search.jpg")}
+  autoPlay
+  loop
+  muted
+  playsInline
+  width="100%"
+  style={{ borderRadius: "8px" }}
+  aria-label="hindsight mental-model search acme-support for refund policy returns the refund policy, the Acme Logistics account and the open issues mental models, ranked with their scores"
+/>
 
 You can now search every mental model in a bank, standalone ones included. The search matches both keywords and meaning, takes the same filters as page search (query, limit, tags), and returns the best-matching mental models. It is available over HTTP (`GET /v1/default/banks/{bank_id}/mental-models/search`), in the Python and TypeScript clients, as `hindsight mental-model search` in the CLI, and as the `search_mental_models` MCP tool. See [Search Mental Models](/developer/api/mental-models#search-mental-models).
 
 ## API changes
 
-![Fetch many memories by ID, tag groups on the document list, and MCP recall that sends each context once](/img/blog/v1-3-2/api-changes.svg)
+<video
+  src={useBaseUrl("/img/blog/v1-3-2/get-many.mp4")}
+  poster={useBaseUrl("/img/blog/v1-3-2/get-many.jpg")}
+  autoPlay
+  loop
+  muted
+  playsInline
+  width="100%"
+  style={{ borderRadius: "8px" }}
+  aria-label="hindsight memory get-many fetches two memories by ID in one call and lists the third ID as missing"
+/>
 
 You can now fetch up to 100 memories in one call with `POST /v1/default/banks/{bank_id}/memories/get` (or `hindsight memory get-many` in the CLI): it returns the memories it finds and lists the IDs it doesn't. The document list takes tag groups, so a rule like "reviewed or mine, and about topic A or B" is one call instead of one per branch, the same as for entities and observations. And MCP recall replies are smaller: facts from the same document no longer repeat that document's context, each context is sent once.
 
