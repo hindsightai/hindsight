@@ -9,14 +9,14 @@ import {
   Check,
   CheckCheck,
   CircleStop,
-  FileText,
-  Lightbulb,
+  Sparkle,
   Minus,
   Repeat,
   Search,
   SkipForward,
   Wrench,
 } from "lucide-react";
+import { FEATURE_ICONS } from "@/lib/feature-icons";
 import {
   client,
   type SessionMomentRecord,
@@ -415,7 +415,7 @@ export function SessionDetail({
             className="self-start"
             onClick={() => openDocument(session.document_id)}
           >
-            <FileText />
+            <FEATURE_ICONS.documents />
             {t("openDocument")}
           </Button>
         )}
@@ -1268,7 +1268,7 @@ function CycleCard({
         {note ? (
           <>
             <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
-              <Lightbulb className="h-4 w-4 text-primary" aria-hidden />
+              <Sparkle className="h-4 w-4 text-primary" aria-hidden />
               {t("thoughtTitle", { number: note.number })}
               <VerdictBadge note={note} t={t} />
             </div>
@@ -1575,8 +1575,8 @@ function ToolOutput({ text, error, t }: { text: string; error: boolean; t: Trans
   );
 }
 
-const OUTCOME_ICON: Record<Outcome, typeof Lightbulb> = {
-  thought: Lightbulb,
+const OUTCOME_ICON: Record<Outcome, typeof Sparkle> = {
+  thought: Sparkle,
   silent: Minus,
   repeat: Repeat,
   skipped: SkipForward,
@@ -1654,7 +1654,7 @@ function NoteRow({
       )}
     >
       <div className="flex items-center gap-2">
-        <Lightbulb className="h-3.5 w-3.5 shrink-0 text-primary" />
+        <Sparkle className="h-3.5 w-3.5 shrink-0 text-primary" />
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-primary">
           {t("thoughtTitle", { number: note.number })}
         </span>
@@ -1711,7 +1711,7 @@ function MomentRow({
               check.thought_number != null ? "text-primary" : "italic text-muted-foreground"
             )}
           >
-            <Lightbulb className="h-3 w-3 shrink-0" />
+            <Sparkle className="h-3 w-3 shrink-0" />
             <span className="truncate">{wrote}</span>
           </span>
         )}
@@ -2178,7 +2178,7 @@ function MomentView({
                   className="inline-flex min-w-0 max-w-full items-center gap-1 text-primary hover:underline"
                   onClick={() => onOpenDocument(src.document_id)}
                 >
-                  <FileText className="h-3 w-3 shrink-0" />
+                  <FEATURE_ICONS.documents className="h-3 w-3 shrink-0" />
                   <span className="truncate">{src.document_id}</span>
                 </button>
                 {src.mentioned_at && (

@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Coins,
   MessagesSquare,
-  Sparkles,
+  MessageSquareText,
   User,
   Wrench,
 } from "lucide-react";
@@ -100,7 +100,7 @@ function KindIcon({
       : kind === "user"
         ? User
         : kind === "assistant"
-          ? Sparkles
+          ? MessageSquareText
           : Wrench;
   const tone = error ? "error" : kind === "turn" ? "user" : kind;
   return (
