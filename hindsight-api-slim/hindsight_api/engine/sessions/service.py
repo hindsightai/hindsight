@@ -1125,7 +1125,14 @@ class SessionService:
             if W.says_no_problem(text) or W.retells_instructions(text):
                 text = ""
             elif repeat := (
-                W.is_repeat(state, text, memory_ids, aside, [n.text for n in recent_notes])
+                W.is_repeat(
+                    state,
+                    text,
+                    memory_ids,
+                    aside,
+                    [n.text for n in recent_notes],
+                    stuck=m.trigger == "request" or " failed: " in m.text,
+                )
                 or ("own_session" if await self._from_this_session(bank_id, session_id, memory_ids, rc) else None)
             ):
                 outcome = "repeat"

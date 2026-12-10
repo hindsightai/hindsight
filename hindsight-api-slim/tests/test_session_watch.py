@@ -191,6 +191,18 @@ def test_the_same_request_is_judged_once_and_a_note_never_repeats_in_words_or_me
     assert not W.is_repeat(s, "round_cents: half cents still round down.", [])
 
 
+def test_a_stuck_agent_hears_a_new_point_from_memories_already_used():
+    """featflag-001: thought #1 gave the hash fix from a decision and left out its corp override; the
+    agent failed the same test 5 times while the override was held as "same memories"."""
+    s = W.WatchState()
+    W.record_note(s, "Hash `user_id + ':' + flag_name` and compare `bucket < percent`.", ["m1"])
+    override = "Corp ids ending `@corp.example` are in only when the flag name starts with `beta-`."
+    assert W.is_repeat(s, override, ["m1"]) == "same_memories"
+    assert W.is_repeat(s, override, ["m1"], stuck=True) is None
+    # Stuck or not, the same point reworded is still held.
+    assert W.is_repeat(s, "Hash user_id + ':' + flag_name and compare bucket < percent, strictly.", ["m1"], stuck=True)
+
+
 def test_a_request_that_names_no_work_gets_no_heads_up():
     """'/ship-it' searched memory by its own words and got a note about whatever shared them."""
 

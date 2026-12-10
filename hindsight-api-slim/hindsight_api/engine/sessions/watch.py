@@ -560,6 +560,7 @@ def is_repeat(
     memory_ids: list[str],
     set_aside: list[str] | None = None,
     recent: list[str] | None = None,
+    stuck: bool = False,
 ) -> RepeatReason | None:
     """The same words already sent, a note built only from memories earlier notes in this session were
     built from, or the same claim reworded (``rewords``) as a thought the agent set aside or found wrong,
@@ -568,10 +569,18 @@ def is_repeat(
     The memory rule was dropped on 2026-12-08 (the same memory can back a different point) and left to
     reflect, which reads what the agent was already told. Reflect kept rewording them anyway: on
     2026-12-09, 46 of 182 notes rested only on memories an earlier note had used, and the agent used
-    one of them. One stale finding went out 10 times in one run, reworded each time."""
+    one of them. One stale finding went out 10 times in one run, reworded each time.
+
+    ``stuck`` (a call just failed, or the user wrote again): a thought from those memories that is not a
+    rewording of one sent goes out. One memory can hold several rules, and the first thought may name
+    only some: on the coding bench (2026-12-10, featflag-001) thought #1 gave the hash fix from the
+    decision and left out its corp override, the agent failed the same test 5 times, and each time the
+    watcher held the override as "same memories". 10 thoughts were held that way at such moments across
+    four rounds, 5 in that lost task. Elsewhere the rule stays: on the live bank such thoughts at any
+    moment were used 0 times in 17."""
     if text.strip() in state.sent:
         return "same_words"
-    if memory_ids and set(memory_ids) <= set(state.sent_memories):
+    if memory_ids and set(memory_ids) <= set(state.sent_memories) and not (stuck and not rewords(text, state.sent)):
         return "same_memories"
     if set_aside and rewords(text, set_aside):
         return "set_aside"
