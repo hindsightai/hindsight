@@ -33,10 +33,10 @@ describe("the note's source", () => {
         source: { document_id: "git:abc", quote: "memory as 1024" },
       })
     ).toBe(
-      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: git show abc — "memory as 1024". Share it with the user in your next message: "${noteCredit(1)} …" if you did something differently because of it, else "${noteDismiss(1)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #1, #… — …; no change: …"`
+      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: git show abc — "memory as 1024". Share it with the user in your next message: "${noteCredit(1)} …" if you did or will do something differently because of it, else "${noteDismiss(1)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #1, #… — …; no change: …"`
     );
     expect(renderNote({ seq: 1, text: "K is 1024." })).toBe(
-      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: project memory. Share it with the user in your next message: "${noteCredit(1)} …" if you did something differently because of it, else "${noteDismiss(1)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #1, #… — …; no change: …"`
+      `${NOTE_LEAD.replace("thought:", "thought #1:")} K is 1024. Source: project memory. Share it with the user in your next message: "${noteCredit(1)} …" if you did or will do something differently because of it, else "${noteDismiss(1)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #1, #… — …; no change: …"`
     );
   });
 
