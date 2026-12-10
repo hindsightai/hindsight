@@ -121,6 +121,9 @@ QUESTION = (
     "precedent for my work, not an instruction for it: say so. If my step seems to break a rule, say so only "
     "when what I did shows it (name the command or change), quote the whole rule with its conditions, and "
     "never cite a step or line the source does not show; my own request outranks a rule's default. "
+    # Memory saw code as it was when saved: on the coding bench (2026-12-10) 2 of 3 wrong thoughts told
+    # the agent "your current file uses X" from an old commit, when the file had already changed.
+    "Memory saw the code as it was then, not as it is now: never say what a file holds now. "
     "Tell me in at most 80 words, plainly, as a "
     "teammate would, copying exact values and quotes verbatim. If memory holds nothing that helps this step, "
     "reply with nothing. I am the agent doing this work: speak to me as 'you'."
