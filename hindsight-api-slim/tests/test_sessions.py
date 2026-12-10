@@ -1074,6 +1074,14 @@ async def test_a_note_is_sourced_from_the_memory_that_states_it_not_the_first_us
     assert src is not None and src.source.document_id == "chat:1" and src.source.quote.startswith("Keep the record")
 
 
+async def test_a_sentence_sharing_a_word_or_two_with_the_note_is_not_quoted(memory, request_context, monkeypatch):
+    """Coding bench 2026-12-10: a quote about HTML table tags made the agent set aside a right MIME rule."""
+    units = {"m": {"text": "csv files are served as text/csv.", "chunk_id": "k", "document_id": "chat:1"}}
+    _units_and_chunks(monkeypatch, memory, units, {"k": "Tables use thead and tbody for csv exports."})
+    src = await memory.sessions._source_of(_bank(), ["m"], "Serve .csv as text/csv, never octet-stream.", request_context)
+    assert src is not None and (src.source.document_id, src.source.quote) == ("chat:1", "")
+
+
 async def test_a_note_whose_chunks_state_nothing_names_its_document_without_a_quote(
     memory, request_context, monkeypatch
 ):

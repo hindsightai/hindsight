@@ -108,6 +108,8 @@ REFLECT_MAX_TOKENS = 600
 # on. Reflect's own limit is 300 s; in beta checks on a loaded machine took p90 97 s, p99 209 s, and
 # four ran the full 300 s.
 CHECK_TIMEOUT_S = 60
+# A source sentence backing a note this weakly (W.quote_score) is not quoted: see _source_of.
+MIN_QUOTE_SCORE = 3
 # A turn that leaves this many turns unsaved without ending is saved anyway: in beta an agent working
 # for hours in one turn saved nothing until it ended (and the idle timer never fires while messages
 # keep coming), so a crash lost it all and the eventual save was one huge retain. Counted in stored
@@ -1315,6 +1317,12 @@ class SessionService:
                         score=score,
                     )
             if best:
+                # A sentence sharing a word or two with the note backs nothing, and the agent reads it as
+                # the note's evidence: on the coding bench (2026-12-10) a quote about HTML table tags made
+                # the agent set aside a right MIME-type rule. Below 3, 7 of 21 live notes were judged
+                # wrong (8% at 10 and above): name the document, quote nothing.
+                if best.score is not None and best.score < MIN_QUOTE_SCORE:
+                    best.source.quote = ""
                 return best
             first = next((u for u in units if u.get("document_id")), None)
             if first:
