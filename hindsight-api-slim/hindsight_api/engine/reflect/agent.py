@@ -1122,7 +1122,7 @@ async def _run_reflect_agent_inner(
             # Grammar-enforced JSON ends the answer string at the first unescaped double quote, so a
             # model copying `".csv" -> "text/csv"` stopped at "`.csv` must be `": 5 of 160 sde-bench
             # thoughts (2026-12-10), each cut exactly before the value the agent needed. Asked once
-            # more, with the quote it tripped on named; the answer is otherwise unchanged.
+            # more, told to write values in backticks; the prompt is otherwise unchanged.
             reply = _abstain_answer_from(
                 await _tracked_llm_call(
                     answer_prompt + _CUT_AT_QUOTE_NOTE,
