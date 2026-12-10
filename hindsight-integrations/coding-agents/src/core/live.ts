@@ -59,6 +59,10 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * "In your next message" (2026-12-10): a thought gave the dev URL and key, the agent's command used them
  * three seconds later, and its line came 2.5 minutes after, at the end of the turn. The server reads a
  * line from any message, so until then the session showed the thought with no verdict.
+ * "Or will you now" (2026-12-10): with the line asked for in the next message, the agent writes it
+ * before it acts, and "it guides what you do next" sent a thought it was about to follow to "already
+ * had it" ("The running-app rule is the part I missed" was filed there). The next step it changes is
+ * now a credit; "already had it" is only what it knew or was already doing.
  */
 export const LIVE_DECLARATION =
   "Hindsight is this project's long-term memory, and it thinks alongside you. As you work, thoughts " +
@@ -74,10 +78,10 @@ export const LIVE_DECLARATION =
   "next message, as soon as you act on it or see it does not apply, not only at the end of your turn: " +
   "one line each, by its number, so they see memory thinking. Copy the line below exactly, starting " +
   'with the "> " that sets it apart from your answer, and leave an empty line between two thoughts. ' +
-  "Ask one question: did you do " +
-  "anything differently because of it (fix, add, avoid or undo something)? If yes:\n" +
-  `${NOTE_CREDIT} <what you did differently: the change, not "followed it">\n` +
-  "If no, but it is right and bears on your work (you already knew it, were already doing it, or it guides what you do next):\n" +
+  "Ask one question: did you, or will you now, do " +
+  "anything differently because of it (fix, add, avoid or undo something, or take your next step another way)? If yes:\n" +
+  `${NOTE_CREDIT} <what you did or are doing differently: the change, not "followed it">\n` +
+  "If no, but it is right and bears on your work (you already knew it or were already doing it):\n" +
   `${NOTE_DISMISS} <what it said>; already had it: <how you had it>\n` +
   "If no, only because it does not apply to your work or repeats what you just did or said (a right " +
   "thought you had missed is not this: act on it now, and credit it):\n" +
@@ -127,7 +131,7 @@ export function renderNote(n: SessionThought, cwd?: string): string {
   const num = n.number ?? n.seq;
   return (
     `${NOTE_LEAD.replace("thought:", `thought #${num}:`)} ${n.text.trim()} Source: ${whereFor(n.source, cwd)}${quote ? ` — "${quote}"` : ""}` +
-    `. Share it with the user in your next message: "${noteCredit(num)} …" if you did something differently because of it, ` +
+    `. Share it with the user in your next message: "${noteCredit(num)} …" if you did or will do something differently because of it, ` +
     `else "${noteDismiss(num)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is ` +
     `wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #${num}, #… — …; no change: …"`
   );
