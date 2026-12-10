@@ -243,7 +243,6 @@ def build_system_prompt_for_tools(
     answer_as_document: bool = False,
     llm_output_language: str | None = None,
     answer_ready: bool = False,
-    tz: tzinfo = timezone.utc,
     include_recall: bool = True,
     include_expand: bool = True,
 ) -> str:

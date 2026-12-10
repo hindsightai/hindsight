@@ -546,7 +546,6 @@ def _render_reflect(
         budget=None,
         llm_output_language=config.llm_output_language,
         answer_ready=not decision_orchestrated,
-        tz=bank_timezone(config),
     )
     mission = (profile.get("mission") or "").strip()
     user_prompt = build_agent_user_prompt(

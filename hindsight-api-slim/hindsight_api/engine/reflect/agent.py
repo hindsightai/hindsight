@@ -722,7 +722,6 @@ async def _run_reflect_agent_inner(
         answer_as_document=answer_as_document,
         llm_output_language=llm_output_language,
         answer_ready=closing_step_answers,
-        tz=tz,
     )
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt},
