@@ -34,6 +34,7 @@ from urllib.parse import parse_qs, urlparse, urlunparse
 
 import aiohttp
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, LengthFinishReasonError, Timeout
+from pydantic import BaseModel, ValidationError
 
 from hindsight_api.config import get_config
 from hindsight_api.engine.aiohttp_session import LoopLocalSession, UpstreamHTTPError, raise_for_status
@@ -168,6 +169,16 @@ def _outer_json_span(content: str) -> str | None:
         return None
     candidate = content[start : end + 1].strip()
     return candidate if _is_json(candidate) else None
+
+
+def _echoes_schema(data: Any, model: type[BaseModel]) -> bool:
+    """The reply is a JSON schema (``type: object`` with ``properties``), not an instance of ``model``."""
+    return (
+        isinstance(data, dict)
+        and data.get("type") == "object"
+        and isinstance(data.get("properties"), dict)
+        and "properties" not in model.model_fields
+    )
 
 
 def _strip_code_fences(content: str) -> str:
@@ -1574,7 +1585,23 @@ class OpenAICompatibleLLM(LLMInterface):
                     if skip_validation:
                         result = json_data
                     else:
-                        result = validate_reply(response_format, json_data)
+                        try:
+                            result = validate_reply(response_format, json_data)
+                        except ValidationError as val_err:
+                            # A reply that is the schema it was given, not filled in (gemma, now and
+                            # then: ``{"description": ..., "type": "object", "properties": ...}``), is
+                            # drawn again: the next draw fills it. Only that reply: retrying every
+                            # wrong-shaped reply made callers that recover from one on their own (reflect)
+                            # wait through the whole retry budget, and reflect timed out.
+                            if attempt >= max_retries or not _echoes_schema(json_data, response_format):
+                                raise
+                            logger.warning(
+                                f"Reply does not match {response_format.__name__} "
+                                f"(attempt {attempt + 1}/{max_retries + 1}), retrying: {str(json_data)[:200]!r}"
+                            )
+                            await asyncio.sleep(min(initial_backoff * (2**attempt), max_backoff))
+                            last_exception = val_err
+                            continue
                 else:
                     async with attempt_context() if attempt_context is not None else nullcontext():
                         set_stage(f"llm.{self.provider}.{scope}.attempt={attempt + 1}/{max_retries + 1}")

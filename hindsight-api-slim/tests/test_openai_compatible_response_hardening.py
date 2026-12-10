@@ -681,3 +681,45 @@ async def test_ollama_native_retries_only_what_can_succeed(status, expected_requ
                 )
 
     assert len(stub.requests) == expected_requests
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_echoes_the_schema_is_drawn_again():
+    """Valid JSON of the wrong shape (gemma sending back the schema it was given) gets another
+    draw, like JSON that does not parse; with no retries left it still raises."""
+    echo = json.dumps({"description": "A reply.", "type": "object", "properties": {"ok": {"type": "boolean"}}})
+    llm = _llm()
+    create = AsyncMock(side_effect=[_response(content=echo), _response()])
+    llm._client.chat.completions.create = create
+    with (
+        patch("hindsight_api.engine.providers.openai_compatible_llm.get_metrics_collector"),
+        patch("hindsight_api.engine.providers.openai_compatible_llm.asyncio.sleep", AsyncMock()),
+    ):
+        result = (
+            await llm.call(
+                messages=[{"role": "user", "content": "Return whether this worked."}],
+                response_format=SimpleJsonResponse,
+                max_retries=1,
+            )
+        ).content
+        assert result.ok is True
+        assert create.await_count == 2
+
+        # Any other wrong shape still fails at once: callers like reflect recover from it themselves.
+        create.side_effect = [_response(content='{"ok": "maybe", "extra": [1]}')]
+        create.reset_mock()
+        with pytest.raises(ValueError):
+            await llm.call(
+                messages=[{"role": "user", "content": "Return whether this worked."}],
+                response_format=SimpleJsonResponse,
+                max_retries=3,
+            )
+        assert create.await_count == 1
+
+        create.side_effect = [_response(content=echo)]
+        with pytest.raises(ValueError):
+            await llm.call(
+                messages=[{"role": "user", "content": "Return whether this worked."}],
+                response_format=SimpleJsonResponse,
+                max_retries=0,
+            )
