@@ -36,6 +36,14 @@ if [ -n "$MEMORY_ID" ]; then
   curl -s "$HINDSIGHT_URL/v1/default/banks/$BANK_ID/memories/$MEMORY_ID"
   # [/docs:get-memory]
 
+  # [docs:get-memories]
+  # Fetch several memory units by ID in one request (up to 100), keyed by ID;
+  # IDs that do not exist or that you cannot read come back in "missing"
+  curl -s -X POST "$HINDSIGHT_URL/v1/default/banks/$BANK_ID/memories/get" \
+    -H "Content-Type: application/json" \
+    -d "{\"ids\": [\"$MEMORY_ID\"]}"
+  # [/docs:get-memories]
+
   # [docs:edit-memory]
   # Correct the fact's text. Re-embeds, drops derived observations/links,
   # re-consolidates, and recomputes the graph automatically.
