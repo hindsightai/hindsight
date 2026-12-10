@@ -157,6 +157,24 @@ wait_op transfer-bank "$OPERATION_ID"
 STORAGE_KEY=$(curl -s "$HINDSIGHT_URL/v1/default/banks/transfer-bank/operations/$OPERATION_ID" | jq -r '.result_metadata.storage_key | @uri')
 curl -sf "$HINDSIGHT_URL/v1/default/files/download/$STORAGE_KEY" -o transfer-bank.zip
 
+# Split runbook, step 3: export a document subset, then download it (not shown: the export call).
+SOURCE=transfer-bank
+OPERATION_ID=$(curl -s -X POST -H "Authorization: Bearer $API_KEY" \
+  "$HINDSIGHT_URL/v1/default/banks/$SOURCE/transfer/export?document_id=doc-1&include_bank_config=false" \
+  | jq -r .operation_id)
+wait_op "$SOURCE" "$OPERATION_ID"
+# [docs:bank-split-download]
+curl -s -H "Authorization: Bearer $API_KEY" \
+  "$HINDSIGHT_URL/v1/default/banks/$SOURCE/operations/$OPERATION_ID" | jq .status
+
+STORAGE_KEY=$(curl -s -H "Authorization: Bearer $API_KEY" \
+  "$HINDSIGHT_URL/v1/default/banks/$SOURCE/operations/$OPERATION_ID" \
+  | jq -r '.result_metadata.storage_key | @uri')
+curl -sf -H "Authorization: Bearer $API_KEY" \
+  "$HINDSIGHT_URL/v1/default/files/download/$STORAGE_KEY" -o split.zip
+# [/docs:bank-split-download]
+unzip -tq split.zip > /dev/null
+
 # [docs:transfer-import]
 # Restore a bank under a new id
 curl --fail-with-body -H "Authorization: Bearer $API_KEY" -F "file=@transfer-bank.zip" \
@@ -222,7 +240,7 @@ curl -sf "$HINDSIGHT_URL/v1/default/banks/transfer-other-bank/documents/session-
   | jq -e '.memory_unit_count == 1' > /dev/null
 rm -rf external import.zip
 
-rm -f transfer-bank.zip transfer-bank-documents.zip
+rm -f transfer-bank.zip transfer-bank-documents.zip split.zip
 
 # =============================================================================
 # Cleanup (not shown in docs)

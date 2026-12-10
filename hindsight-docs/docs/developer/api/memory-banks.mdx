@@ -1037,16 +1037,7 @@ OPERATION_ID=$(curl -s -X POST -H "Authorization: Bearer $API_KEY" \
 The export is a background operation. Poll it, then download the archive by the
 `storage_key` in its `result_metadata`:
 
-```bash
-curl -s -H "Authorization: Bearer $API_KEY" \
-  "$HINDSIGHT_URL/v1/default/banks/$SOURCE/operations/$OPERATION_ID" | jq .status
-
-STORAGE_KEY=$(curl -s -H "Authorization: Bearer $API_KEY" \
-  "$HINDSIGHT_URL/v1/default/banks/$SOURCE/operations/$OPERATION_ID" \
-  | jq -r '.result_metadata.storage_key | @uri')
-curl -sf -H "Authorization: Bearer $API_KEY" \
-  "$HINDSIGHT_URL/v1/default/files/download/$STORAGE_KEY" -o split.zip
-```
+<CodeSnippet code={memoryBanksSh} section="bank-split-download" language="bash" />
 
 Read-only on the source: nothing has changed yet.
 
