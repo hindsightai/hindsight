@@ -535,6 +535,12 @@ RepeatReason = Literal["same_words", "same_memories", "set_aside", "recent"]
 
 # A thought is a rewording of one the agent set aside when this share of its words was in it.
 SAME_CLAIM = 0.7
+# ...and at this share when it also rests on a memory of one the agent called wrong or not needed in
+# this session. One memory kept coming back in a new mix: the 'amb' diagram style went out 4 times in
+# one session (2026-12-10), each time beside another memory, so "only memories already used" never
+# held it. Measured on 2,042 live thoughts: sharing a memory with a thought set aside in its session and
+# half its words, 214 went out: used 9, wrong 85. Across sessions the same test kept used ones (10%).
+SPENT_CLAIM = 0.5
 # A rewording of any thought sent this recently is a repeat too, whatever its verdict: the agent answers
 # at its turn's end, after the next checks ran. Measured on 1,342 thoughts (2026-12-09): within 10
 # minutes, 229 rewordings were 180 repeats, 27 false, 7 helpful; 20 minutes added 7 more.
@@ -543,7 +549,7 @@ RECENT_REWORD_S = 600
 RECENT_REMINDERS = 1
 
 
-def rewords(text: str, earlier: list[str]) -> bool:
+def rewords(text: str, earlier: list[str], share: float = SAME_CLAIM) -> bool:
     """Most of the thought's words are in one earlier thought: the same claim, reworded.
 
     Measured on the 1,210 thoughts to 2026-12-09: a thought 70% made of the words of one the agent had
@@ -551,7 +557,7 @@ def rewords(text: str, earlier: list[str]) -> bool:
     Against every earlier thought (used ones too) it would also drop a rule raised again when the agent
     broke it again, which the agent used 16 times: those stay."""
     w = words(text)
-    return bool(w) and any(len(w & words(e)) / len(w) >= SAME_CLAIM for e in earlier)
+    return bool(w) and any(len(w & words(e)) / len(w) >= share for e in earlier)
 
 
 def is_repeat(
@@ -561,6 +567,7 @@ def is_repeat(
     set_aside: list[str] | None = None,
     recent: list[str] | None = None,
     stuck: bool = False,
+    spent: list[str] | None = None,
 ) -> RepeatReason | None:
     """The same words already sent, a note built only from memories earlier notes in this session were
     built from, or the same claim reworded (``rewords``) as a thought the agent set aside or found wrong,
@@ -583,6 +590,10 @@ def is_repeat(
     if memory_ids and set(memory_ids) <= set(state.sent_memories) and not (stuck and not rewords(text, state.sent)):
         return "same_memories"
     if set_aside and rewords(text, set_aside):
+        return "set_aside"
+    # ``spent``: thoughts of this session the agent called wrong or not needed that share a memory
+    # with this one (see SPENT_CLAIM).
+    if spent and rewords(text, spent, SPENT_CLAIM):
         return "set_aside"
     # One rewording of a recent thought goes out: it is the reminder that makes the agent apply every
     # part of a rule. The rule held any rewording at first (2026-12-09, c8dc32d35); on the coding bench
