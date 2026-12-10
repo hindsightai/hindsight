@@ -64,24 +64,30 @@ jobs:
           python-version: "3.11"
 
       - name: Fetch GitHub OIDC token (audience api.anthropic.com)
+        id: oidc
         uses: actions/github-script@v8
         with:
           script: |
             const token = await core.getIDToken('https://api.anthropic.com');
             core.setSecret(token);          // mask it in all logs
-            core.exportVariable('JWT', token);
+            // Scope the token to the gate step via a (masked) step output instead of a
+            // job-wide env var, so later steps (e.g. review posting) never see it.
+            core.setOutput('jwt', token);
 
       - name: Run the code-review gate
         env:
           # Default is claude-sonnet-5-5 (set in the script). Override to Opus here:
           # ANTHROPIC_MODEL: claude-opus-5-5
+          JWT: ${{ steps.oidc.outputs.jwt }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: python .github/scripts/ai_review.py
 
       - name: Submit the PR review
-        # always(): even if the gate step errored, it pre-seeds verdict.txt with the
-        # REQUEST_CHANGES fail-safe, and that blocking review must still be posted.
-        if: always()
+        # always() && !cancelled(): even if the gate step errored, it pre-seeds
+        # verdict.txt with the REQUEST_CHANGES fail-safe, and that blocking review must
+        # still be posted. But a superseded (cancelled) run must NOT post a stale review
+        # for an old commit on top of a newer run's verdict.
+        if: always() && !cancelled()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
