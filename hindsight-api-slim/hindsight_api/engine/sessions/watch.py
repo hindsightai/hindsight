@@ -533,6 +533,8 @@ SAME_CLAIM = 0.7
 # at its turn's end, after the next checks ran. Measured on 1,342 thoughts (2026-12-09): within 10
 # minutes, 229 rewordings were 180 repeats, 27 false, 7 helpful; 20 minutes added 7 more.
 RECENT_REWORD_S = 600
+# How many rewordings of a thought sent in that window still go out (see is_repeat).
+RECENT_REMINDERS = 1
 
 
 def rewords(text: str, earlier: list[str]) -> bool:
@@ -555,7 +557,7 @@ def is_repeat(
 ) -> RepeatReason | None:
     """The same words already sent, a note built only from memories earlier notes in this session were
     built from, or the same claim reworded (``rewords``) as a thought the agent set aside or found wrong,
-    or as one sent in the last ``RECENT_REWORD_S`` seconds.
+    or as one sent in the last ``RECENT_REWORD_S`` seconds once ``RECENT_REMINDERS`` rewordings went out.
 
     The memory rule was dropped on 2026-12-08 (the same memory can back a different point) and left to
     reflect, which reads what the agent was already told. Reflect kept rewording them anyway: on
@@ -567,7 +569,12 @@ def is_repeat(
         return "same_memories"
     if set_aside and rewords(text, set_aside):
         return "set_aside"
-    if recent and rewords(text, recent):
+    # One rewording of a recent thought goes out: it is the reminder that makes the agent apply every
+    # part of a rule. The rule held any rewording at first (2026-12-09, c8dc32d35); on the coding bench
+    # (2026-12-10) the second hand-over of a rule list was then held in featflag-001 and hostallow-001,
+    # and both lost their first-try solve, which the round that sent it had. On live thoughts before
+    # the rule, a first rewording was used 9% of the time (wrong 35%), a second or later one 5% (52%).
+    if recent and sum(rewords(text, [e]) for e in recent) > RECENT_REMINDERS:
         return "recent"
     return None
 
