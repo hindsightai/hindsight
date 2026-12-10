@@ -5637,6 +5637,7 @@ def _register_routes(app: FastAPI):
         response_model=GetMemoryUnitsResponse,
         response_model_exclude_unset=True,
         tags=["Memory"],
+        responses=_BANK_NOT_FOUND_RESPONSES,
     )
     async def api_get_memories(
         bank_id: str,

@@ -84,7 +84,7 @@ Fetch a memory unit by ID, including its content, metadata, entities, timestamps
 
 ## Fetch several memory units by ID
 
-Fetch up to 100 memory units in one request, for example the evidence a saved answer cited. `POST` a body of `{"ids": [...]}`; the response has `items`, each found unit keyed by its ID with the same fields as the single fetch, and `missing`, the IDs that do not exist in the bank or that you cannot read. A missing ID does not stop the others. A malformed ID fails the whole request with `400`.
+Fetch up to 100 memory units in one request, for example the evidence a saved answer cited. `POST` a body of `{"ids": [...]}`; the response has `items`, each found unit keyed by its ID with the same fields as the single fetch, and `missing`, the IDs that do not exist in the bank or that you cannot read. A missing ID does not stop the others. A malformed ID fails the whole request with `400`, and a bank that does not exist with `404`.
 
 <Tabs>
 <TabItem value="python" label="Python">

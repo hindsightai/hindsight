@@ -253,3 +253,7 @@ async def test_get_memories_by_id_over_http(api_client, memory):
     assert resp.status_code == 422
     resp = await api_client.post(url, json={"ids": []})
     assert resp.status_code == 422
+
+    # An unknown bank is a 404, like every bank-scoped read (#4175), not a page of "missing" ids.
+    resp = await api_client.post(f"/v1/default/banks/no-such-{bank_id}/memories/get", json={"ids": [first]})
+    assert resp.status_code == 404

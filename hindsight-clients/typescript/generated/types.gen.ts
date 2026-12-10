@@ -10423,6 +10423,10 @@ export type GetMemoriesData = {
 
 export type GetMemoriesErrors = {
   /**
+   * The bank does not exist.
+   */
+  404: unknown;
+  /**
    * Validation Error
    */
   422: HttpValidationError;

@@ -14494,17 +14494,18 @@ class MemoryEngine(MemoryEngineInterface):
         Raises:
             ValueError: If any memory_id is not a valid UUID
         """
-        unit_ids: list[str] = []
+        normalized: list[str] = []
         for memory_id in memory_ids:
             try:
-                unit_id = str(uuid.UUID(memory_id))
+                normalized.append(str(uuid.UUID(memory_id)))
             except ValueError:
                 raise ValueError(f"Invalid memory_id: '{memory_id}' is not a valid UUID")
-            if unit_id not in unit_ids:
-                unit_ids.append(unit_id)
+        unit_ids = list(dict.fromkeys(normalized))
         await self._authenticate_tenant(request_context)
 
         tag_scope = await self._authorize_bank_read(bank_id, BankReadOperation.GET_MEMORY_UNIT, request_context)
+        # An unknown bank is a 404, not a page of "missing" ids that hides a typo'd bank_id (#4175).
+        await self._require_bank_exists(bank_id)
         from .memories import get_memories
 
         items: dict[str, dict[str, Any]] = {}
