@@ -203,6 +203,18 @@ def test_a_stuck_agent_hears_a_new_point_from_memories_already_used():
     assert W.is_repeat(s, "Hash user_id + ':' + flag_name and compare bucket < percent, strictly.", ["m1"], stuck=True)
 
 
+def test_a_point_the_agent_set_aside_is_held_when_it_comes_back_beside_another_memory():
+    """The 'amb' diagram style went out 4 times in one session, each time with one more memory beside
+    the style's, so "only memories already used" never held it."""
+    s = W.WatchState()
+    wrong = "As a precedent, the Giotto diagram style 'amb' uses an orange agent and amber memory."
+    again = "To keep your diagrams consistent, use the 'amb' Giotto style: orange agent, amber memory."
+    assert not W.is_repeat(s, again, ["style", "other"], set_aside=[wrong])
+    assert W.is_repeat(s, again, ["style", "other"], set_aside=[wrong], spent=[wrong]) == "set_aside"
+    # A new point beside that memory still goes out.
+    assert not W.is_repeat(s, "The docs diagrams use the hindsight-docs style.", ["style"], spent=[wrong])
+
+
 def test_a_request_that_names_no_work_gets_no_heads_up():
     """'/ship-it' searched memory by its own words and got a note about whatever shared them."""
 

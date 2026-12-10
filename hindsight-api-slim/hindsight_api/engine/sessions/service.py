@@ -1068,6 +1068,11 @@ class SessionService:
         # words come from the thoughts' rows.
         async with acquire_with_retry(await self._engine._get_backend()) as conn:
             aside_notes = await _thoughts_numbered(conn, bank_id, list(state.set_aside))
+            spent_notes = [
+                n
+                for n in await _thoughts_numbered(conn, bank_id, list(state.set_aside), session_id)
+                if n.feedback is not None and n.feedback.verdict in ("wrong", "not_needed")
+            ]
             recent_notes = await _recent_thoughts(
                 conn, bank_id, session_id, datetime.now(timezone.utc) - timedelta(seconds=W.RECENT_REWORD_S)
             )
@@ -1132,6 +1137,7 @@ class SessionService:
                     aside,
                     [n.text for n in recent_notes],
                     stuck=m.trigger == "request" or " failed: " in m.text,
+                    spent=[n.text for n in spent_notes if set(n.memory_ids) & set(memory_ids)],
                 )
                 or ("own_session" if await self._from_this_session(bank_id, session_id, memory_ids, rc) else None)
             ):
@@ -1181,7 +1187,9 @@ class SessionService:
                     )
                 elif repeat in ("set_aside", "recent"):
                     pool = aside_notes if repeat == "set_aside" else recent_notes
-                    record.repeat_of = next((n.number for n in pool if W.rewords(text, [n.text])), None)
+                    record.repeat_of = next((n.number for n in pool if W.rewords(text, [n.text])), None) or next(
+                        (n.number for n in spent_notes if W.rewords(text, [n.text], W.SPENT_CLAIM)), None
+                    )
                 if outcome == "thought":
                     W.record_note(state, text, memory_ids)
                     # A note's number counts the bank's notes, so "#123" names one note in the bank.
