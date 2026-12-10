@@ -165,9 +165,7 @@ console.log(`Found: ${Object.keys(found.items)}  Missing: ${found.missing}`);
 ```bash
 # Fetch several memory units by ID in one request (up to 100), keyed by ID;
 # IDs that do not exist or that you cannot read come back in "missing"
-curl -s -X POST "$HINDSIGHT_URL/v1/default/banks/$BANK_ID/memories/get" \
-  -H "Content-Type: application/json" \
-  -d "{\"ids\": [\"$MEMORY_ID\"]}"
+hindsight memory get-many "$BANK_ID" "$MEMORY_ID" -o json
 ```
 
 ### Go
