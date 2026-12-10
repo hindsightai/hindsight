@@ -378,3 +378,11 @@ def test_a_rewording_of_a_thought_the_agent_set_aside_is_a_repeat():
     # 2026-12-10: holding it lost the first-try solve); the next is held, before any answer too.
     assert W.is_repeat(state, again, ["m9"], [], [aside[0]]) is None
     assert W.is_repeat(state, again, ["m9"], [], [aside[0], again]) == "recent"
+
+
+def test_a_step_the_watcher_shortened_says_so():
+    # 2026-12-10: a silently cut Edit read as the agent's own truncated edit ("cut mid-word"), three times.
+    s = W.WatchState()
+    W.read_step(s, W.Step(kind="tool", id="t1", tool="Edit", input={"new_string": "x" * (W.ACTION_CAP + 50)}))
+    line = (s.pending.text if s.pending else "\n".join(s.batch)).splitlines()[-1]
+    assert line.endswith(W.CUT_MARK)

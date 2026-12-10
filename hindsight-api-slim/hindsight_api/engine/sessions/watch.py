@@ -211,8 +211,14 @@ class Moment(BaseModel):
     seen_at: str = ""
 
 
+# Where the watcher shortened a step, said in the step itself: a silent cut read as the agent's own.
+# On 2026-12-10 three thoughts told the agent its Edit or command was "truncated mid-word" (5 of 15
+# thoughts about a truncation were judged wrong), when only the watcher's copy was.
+CUT_MARK = " [… shortened by the watcher, not by the agent]"
+
+
 def _clip(s: str, n: int) -> str:
-    return s if len(s) <= n else s[:n]
+    return s if len(s) <= n else s[:n] + CUT_MARK
 
 
 def step_of(kind: str, role: str, event: dict[str, Any]) -> Step | None:
