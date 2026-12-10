@@ -56,6 +56,9 @@ export const NOTE_DISMISS = noteDismiss("<number>");
  * scan anyway… I should have followed the rule" and still answered no change (41 verdicts too harsh), and
  * called a true point wrong because its source was quoted loosely. "The change, not followed it": 7
  * credits named no change at all.
+ * "In your next message" (2026-12-10): a thought gave the dev URL and key, the agent's command used them
+ * three seconds later, and its line came 2.5 minutes after, at the end of the turn. The server reads a
+ * line from any message, so until then the session showed the thought with no verdict.
  */
 export const LIVE_DECLARATION =
   "Hindsight is this project's long-term memory, and it thinks alongside you. As you work, thoughts " +
@@ -68,7 +71,8 @@ export const LIVE_DECLARATION =
   "You can also ask memory yourself whenever you are missing something (a key, a name, where something " +
   "lives, how it was done before, why): hindsight_recall for quick separate facts, hindsight_reflect " +
   "for one complete answer. Share every thought with the user in your " +
-  "reply, one line each, by its number, so they see memory thinking. Copy the line below exactly, starting " +
+  "next message, as soon as you act on it or see it does not apply, not only at the end of your turn: " +
+  "one line each, by its number, so they see memory thinking. Copy the line below exactly, starting " +
   'with the "> " that sets it apart from your answer, and leave an empty line between two thoughts. ' +
   "Ask one question: did you do " +
   "anything differently because of it (fix, add, avoid or undo something)? If yes:\n" +
@@ -123,7 +127,7 @@ export function renderNote(n: SessionThought, cwd?: string): string {
   const num = n.number ?? n.seq;
   return (
     `${NOTE_LEAD.replace("thought:", `thought #${num}:`)} ${n.text.trim()} Source: ${whereFor(n.source, cwd)}${quote ? ` — "${quote}"` : ""}` +
-    `. Share it with the user: "${noteCredit(num)} …" if you did something differently because of it, ` +
+    `. Share it with the user in your next message: "${noteCredit(num)} …" if you did something differently because of it, ` +
     `else "${noteDismiss(num)} …; no change: …" (or "…; already had it: …", or "…; wrong: …" if it is ` +
     `wrong). Thoughts that changed nothing may share one line: "> 🧠 Hindsight thoughts #${num}, #… — …; no change: …"`
   );
