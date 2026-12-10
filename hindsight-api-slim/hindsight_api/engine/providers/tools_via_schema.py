@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..llm_interface import LLMToolChoice, LLMToolChoiceMode
+from ..llm_trace import current_schema_tool_turn
 from ..response_models import LLMToolCall
 
 
@@ -338,8 +339,6 @@ def with_schema_on_turn(messages: list[dict[str, Any]], schema_msg: str) -> list
     request it sits where the next turn's prompt differs anyway. A single-shot call keeps it in
     front (None): its schema is the same on every call, so it rides the cached prefix there.
     """
-    from ..llm_trace import current_schema_tool_turn
-
     last = messages[-1] if messages else None
     if (
         current_schema_tool_turn() is None
