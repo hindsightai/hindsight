@@ -1130,7 +1130,7 @@ class SessionService:
             ):
                 outcome = "repeat"
             else:
-                source = await self._source_of(bank_id, memory_ids, text, rc)
+                source = await self._source_of(bank_id, memory_ids, text, rc, seen=context)
                 outcome = "thought"
         record = MomentRecord(
             at=_now(),
@@ -1270,7 +1270,9 @@ class SessionService:
             logger.warning(f"session own-source check failed for {bank_id}: {e}")
         return False
 
-    async def _source_of(self, bank_id: str, memory_ids: list[str], note: str, rc: RequestContext) -> SourcePick | None:
+    async def _source_of(
+        self, bank_id: str, memory_ids: list[str], note: str, rc: RequestContext, seen: str = ""
+    ) -> SourcePick | None:
         """Where the note comes from, so the reader can check it: the sentence that backs the note best
         (verbatim) among the chunks the note's memories were extracted from; the newest on a tie.
 
@@ -1291,31 +1293,38 @@ class SessionService:
 
             # The memory whose words back the note best, not the first one used: on sdebench
             # dedupe-amended (2026-11-23) the first was "merge_records concatenates disjoint lists", so a
-            # rule from a past chat was cited as the commit that added the module.
-            memory = max(used, key=backing, default=None)
-            if memory is None:
+            # rule from a past chat was cited as the commit that added the module. The next best ones are
+            # tried when its chunks hold nothing the agent does not already see (best_sentence's seen).
+            ranked = sorted(used, key=backing, reverse=True)[:3]
+            if not ranked:
                 return None
-            # An observation has no chunk of its own: its source memories do (up to 12, one per chunk).
-            units = [memory]
-            for sid in (memory.get("source_memory_ids") or [])[:12]:
-                unit = await self._engine.get_memory_unit(bank_id, sid, request_context=rc)
-                if unit and unit.get("chunk_id") and all(u.get("chunk_id") != unit["chunk_id"] for u in units):
-                    units.append(unit)
-            units.sort(key=lambda u: str(u.get("mentioned_at") or ""), reverse=True)
+            seen_words = frozenset(W._words(seen)) if seen else frozenset()
             best: SourcePick | None = None
-            for unit in units:
-                if not unit.get("chunk_id") or not unit.get("document_id"):
-                    continue
-                chunk = await self._engine.get_chunk(unit["chunk_id"], request_context=rc)
-                quote = W.best_sentence(W.readable((chunk or {}).get("chunk_text") or ""), note)
-                score = W.quote_score(quote, note) if quote else None
-                if score is not None and (best is None or best.score is None or score > best.score):
-                    best = SourcePick(
-                        source=SessionThoughtSource(
-                            document_id=unit["document_id"], quote=quote, mentioned_at=unit.get("mentioned_at")
-                        ),
-                        score=score,
-                    )
+            top_units: list[dict[str, Any]] = []
+            for memory in ranked:
+                # An observation has no chunk of its own: its source memories do (up to 12, one per chunk).
+                units = [memory]
+                for sid in (memory.get("source_memory_ids") or [])[:12]:
+                    unit = await self._engine.get_memory_unit(bank_id, sid, request_context=rc)
+                    if unit and unit.get("chunk_id") and all(u.get("chunk_id") != unit["chunk_id"] for u in units):
+                        units.append(unit)
+                units.sort(key=lambda u: str(u.get("mentioned_at") or ""), reverse=True)
+                top_units = top_units or units
+                for unit in units:
+                    if not unit.get("chunk_id") or not unit.get("document_id"):
+                        continue
+                    chunk = await self._engine.get_chunk(unit["chunk_id"], request_context=rc)
+                    quote = W.best_sentence(W.readable((chunk or {}).get("chunk_text") or ""), note, seen_words)
+                    score = W.quote_score(quote, note) if quote else None
+                    if score is not None and (best is None or best.score is None or score > best.score):
+                        best = SourcePick(
+                            source=SessionThoughtSource(
+                                document_id=unit["document_id"], quote=quote, mentioned_at=unit.get("mentioned_at")
+                            ),
+                            score=score,
+                        )
+                if best and best.score is not None and best.score >= MIN_QUOTE_SCORE:
+                    break
             if best:
                 # A sentence sharing a word or two with the note backs nothing, and the agent reads it as
                 # the note's evidence: on the coding bench (2026-12-10) a quote about HTML table tags made
@@ -1324,7 +1333,7 @@ class SessionService:
                 if best.score is not None and best.score < MIN_QUOTE_SCORE:
                     best.source.quote = ""
                 return best
-            first = next((u for u in units if u.get("document_id")), None)
+            first = next((u for u in top_units if u.get("document_id")), None)
             if first:
                 return SourcePick(
                     source=SessionThoughtSource(

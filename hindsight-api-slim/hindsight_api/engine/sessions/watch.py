@@ -613,14 +613,22 @@ def _words(s: str) -> set[str]:
     return set(re.findall(r"[a-z_][a-z0-9_]{2,}|\d+(?:\.\d+)?", s.lower()))
 
 
-def best_sentence(text: str, like: str) -> str:
+def best_sentence(text: str, like: str, seen: frozenset[str] = frozenset()) -> str:
     """The source sentence sharing the most words with the note, less two per number the note does not
     have: verbatim by construction, no model call. By overlap alone the line stating the old value
     ("10 # Current setting") beat the rule (7). On a tie the later sentence wins: a chat settles on its
-    last word ("leave it at 7" after trying 5)."""
+    last word ("leave it at 7" after trying 5).
+
+    A sentence whose words the agent already has in view (``seen``, the words of what the check showed
+    memory) is never the quote: it backs nothing new. Measured to 2026-12-10, a thought quoting such a
+    sentence was judged wrong 29% of the time, 19% otherwise; on the coding bench the quote of a right
+    rule was the buggy line under fix, and the agent set the rule aside as unsupported."""
     best, best_score = "", float("-inf")
     for s in (x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text)):
         if len(s) < 20 or len(s) > 300:
+            continue
+        words = _words(s)
+        if seen and len(words & seen) >= 0.8 * len(words):
             continue
         score = quote_score(s, like)
         if score is not None and score >= best_score:

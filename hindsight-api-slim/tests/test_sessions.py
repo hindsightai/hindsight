@@ -1078,7 +1078,9 @@ async def test_a_sentence_sharing_a_word_or_two_with_the_note_is_not_quoted(memo
     """Coding bench 2026-12-10: a quote about HTML table tags made the agent set aside a right MIME rule."""
     units = {"m": {"text": "csv files are served as text/csv.", "chunk_id": "k", "document_id": "chat:1"}}
     _units_and_chunks(monkeypatch, memory, units, {"k": "Tables use thead and tbody for csv exports."})
-    src = await memory.sessions._source_of(_bank(), ["m"], "Serve .csv as text/csv, never octet-stream.", request_context)
+    src = await memory.sessions._source_of(
+        _bank(), ["m"], "Serve .csv as text/csv, never octet-stream.", request_context
+    )
     assert src is not None and (src.source.document_id, src.source.quote) == ("chat:1", "")
 
 
@@ -1803,3 +1805,29 @@ async def test_thought_numbers_in_the_session_keep_counting_after_old_rows_are_g
     more = {"id": "2", "role": "user", "text": "Now fix the unit sizes in units.py too"}
     await s.append(bank, "s1", _req(more), request_context=request_context)
     assert [n.seq for n in (await s.get(bank, "s1", request_context=request_context)).thoughts] == [2]
+
+
+async def test_a_sentence_the_agent_already_sees_is_not_the_quote(memory, request_context, monkeypatch):
+    """Coding bench dedupe-001 (2026-12-10): the right rule was quoted with the buggy line under fix,
+    which the agent had in view, so it set the rule aside as unsupported. The rule's chat is quoted."""
+    units = {
+        "code": {
+            "text": 'merge_records keys on key = (rec["email"], rec["updated"]).',
+            "chunk_id": "k1",
+            "document_id": "git:abc",
+        },
+        "rule": {
+            "text": "Duplicates are the same email case-insensitively on the same day.",
+            "chunk_id": "k2",
+            "document_id": "chat:1",
+        },
+    }
+    chunks = {
+        "k1": 'def merge_records(primary, incoming):\n    key = (rec["email"], rec["updated"])',
+        "k2": "Duplicates are the same email case-insensitively on the same day, most-filled record wins.",
+    }
+    _units_and_chunks(monkeypatch, memory, units, chunks)
+    note = 'Your code uses key = (rec["email"], rec["updated"]); duplicates are the same email on the same day.'
+    seen = 'MY REQUEST: fix dedupe. FILE crmsync/dedupe.py:\n    key = (rec["email"], rec["updated"])'
+    src = await memory.sessions._source_of(_bank(), ["code", "rule"], note, request_context, seen=seen)
+    assert src is not None and src.source.document_id == "chat:1" and src.source.quote.startswith("Duplicates")
