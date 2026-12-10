@@ -63,7 +63,7 @@ You can now search every mental model in a bank, standalone ones included. The s
   aria-label="hindsight memory get-many fetches two memories by ID in one call and lists the third ID as missing"
 />
 
-You can now fetch up to 100 memories in one call with `POST /v1/default/banks/{bank_id}/memories/get` (or `hindsight memory get-many` in the CLI): it returns the memories it finds and lists the IDs it doesn't. The document list takes tag groups, so a rule like "reviewed or mine, and about topic A or B" is one call instead of one per branch, the same as for entities and observations. And MCP recall replies are smaller: facts from the same document no longer repeat that document's context, each context is sent once.
+You can now fetch up to 100 memories in one call with `POST /v1/default/banks/{bank_id}/memories/get` (`get_memories` / `getMemories` in the Python and TypeScript clients, or `hindsight memory get-many` in the CLI): it returns the memories it finds and lists the IDs it doesn't. The document list takes tag groups, so a rule like "reviewed or mine, and about topic A or B" is one call instead of one per branch, the same as for entities and observations; the clients and `hindsight document list` take tag filters too. And MCP recall replies are smaller: facts from the same document no longer repeat that document's context, each context is sent once.
 
 ## A tidier control plane
 
@@ -106,6 +106,7 @@ You can now fetch up to 100 memories in one call with `POST /v1/default/banks/{b
 - The length rewrite keeps the question, so the shorter answer still answers it.
 - Works with Ollama's context limits and with servers that compile response schemas into grammars.
 - No longer reports searches as empty when they only found items already shown.
+- Keeps its prompt cacheable across tool turns on providers that take the response schema in the prompt, so each turn no longer pays again for the whole conversation.
 
 **Recall**
 
@@ -115,7 +116,9 @@ You can now fetch up to 100 memories in one call with `POST /v1/default/banks/{b
 
 **Retain**
 
+- Every extracted fact names who said it, so a claim the assistant made is no longer stored as something the user said.
 - One person named two ways ("Marta" and "Marta Ruiz") stays one observation in consolidation.
+- Consolidation orders facts by when they were said, not by the date of the event they describe, so news about a moved appointment no longer gets filed as the old state.
 - Concurrent retains no longer deadlock; a retried write does not re-run or re-charge extraction.
 - The extraction prompt no longer gives the model conflicting instructions, and its examples no longer invent details.
 - Appending to a document keeps its existing chunks and only re-chunks the last one.
@@ -128,6 +131,9 @@ You can now fetch up to 100 memories in one call with `POST /v1/default/banks/{b
 - Images reach Ollama in its own format.
 - The default bank template applies however a bank is created.
 - Mental-model pages that ended up empty refresh again instead of failing forever.
+- A full refresh empties a mental model when every fact it cited was deleted, instead of keeping the stale text.
+- Page and mental-model search stop when the client disconnects.
+- Export downloads in the control plane work when exports are stored on S3, GCS or Azure.
 
 ## Try it
 
