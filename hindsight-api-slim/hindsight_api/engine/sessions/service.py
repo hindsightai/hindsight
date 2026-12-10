@@ -1298,7 +1298,7 @@ class SessionService:
             ranked = sorted(used, key=backing, reverse=True)[:3]
             if not ranked:
                 return None
-            seen_words = frozenset(W._words(seen)) if seen else frozenset()
+            seen_words = frozenset(W.words(seen)) if seen else frozenset()
             best: SourcePick | None = None
             top_units: list[dict[str, Any]] = []
             for memory in ranked:

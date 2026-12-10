@@ -527,21 +527,12 @@ def retells_instructions(text: str) -> bool:
 
 RepeatReason = Literal["same_words", "same_memories", "set_aside", "recent"]
 
-_STOP = frozenset(
-    "that this with from your have were what when which their there about into been they them then than will "
-    "would should could also just only before after because while where these those other some such more most "
-    "very each make made does done".split()
-)
 # A thought is a rewording of one the agent set aside when this share of its words was in it.
 SAME_CLAIM = 0.7
 # A rewording of any thought sent this recently is a repeat too, whatever its verdict: the agent answers
 # at its turn's end, after the next checks ran. Measured on 1,342 thoughts (2026-12-09): within 10
 # minutes, 229 rewordings were 180 repeats, 27 false, 7 helpful; 20 minutes added 7 more.
 RECENT_REWORD_S = 600
-
-
-def _words(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z0-9][a-z0-9_.\-/]{3,}", text.lower()) if w not in _STOP}
 
 
 def rewords(text: str, earlier: list[str]) -> bool:
@@ -551,8 +542,8 @@ def rewords(text: str, earlier: list[str]) -> bool:
     already set aside or found wrong in its session was a repeat or false 185 times in 203, helpful 5.
     Against every earlier thought (used ones too) it would also drop a rule raised again when the agent
     broke it again, which the agent used 16 times: those stay."""
-    w = _words(text)
-    return bool(w) and any(len(w & _words(e)) / len(w) >= SAME_CLAIM for e in earlier)
+    w = words(text)
+    return bool(w) and any(len(w & words(e)) / len(w) >= SAME_CLAIM for e in earlier)
 
 
 def is_repeat(
@@ -608,8 +599,11 @@ def readable(text: str) -> str:
     return "\n".join(out)
 
 
-def _words(s: str) -> set[str]:
+def words(s: str) -> set[str]:
     # Numbers of any length count: a changed value ("7", not "10") is often the whole story.
+    # rewords had its own copy above with a stop-word list, shadowed by this one since both landed
+    # (b2a3c62f9), so this is the one every measurement used. Run both on the thoughts from 2026-12-08
+    # to 12-10: 529 rewordings against 490, the same 13 used ones among them. The copy was dropped.
     return set(re.findall(r"[a-z_][a-z0-9_]{2,}|\d+(?:\.\d+)?", s.lower()))
 
 
@@ -627,8 +621,8 @@ def best_sentence(text: str, like: str, seen: frozenset[str] = frozenset()) -> s
     for s in (x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", text)):
         if len(s) < 20 or len(s) > 300:
             continue
-        words = _words(s)
-        if seen and len(words & seen) >= 0.8 * len(words):
+        ws = words(s)
+        if seen and len(ws & seen) >= 0.8 * len(ws):
             continue
         score = quote_score(s, like)
         if score is not None and score >= best_score:
@@ -638,9 +632,9 @@ def best_sentence(text: str, like: str, seen: frozenset[str] = frozenset()) -> s
 
 def quote_score(sentence: str, like: str) -> float | None:
     """How well a source sentence backs the note (see best_sentence), or None when it shares no word."""
-    want = _words(like)
+    want = words(like)
     shared = foreign = 0
-    for w in _words(sentence):
+    for w in words(sentence):
         if w in want:
             shared += 1
         elif w[0].isdigit():
