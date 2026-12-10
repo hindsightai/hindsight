@@ -19265,7 +19265,9 @@ class MemoryEngine(MemoryEngineInterface):
                         conn=conn, fq_table=fq_table, bank_id=bank_id, unit_ids=cited_ids
                     )
                     retracted = partition_retracted(stored_based_on, live_ids)
-                    if retracted:
+                    # A full rebuild drops a partly retracted grounding by itself; only
+                    # a page whose whole source is gone is worth the wait there.
+                    if retracted and (use_delta or retracted.unresolvable):
                         # Re-ingesting a document deletes its facts and re-extracts them
                         # under fresh ids, so the old ones read exactly like a retraction.
                         # The replacements are not observations yet — those are minted by a
