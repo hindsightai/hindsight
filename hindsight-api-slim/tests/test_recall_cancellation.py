@@ -448,19 +448,22 @@ async def _assert_route_answers_499_and_stops(
     method: str = "POST",
     target: object | None = None,
     query_string: bytes = b"",
-) -> dict:
+) -> RequestContext | None:
     """Drive the real app at the ASGI layer (the only level where a disconnect can be
-    delivered), with the engine call stubbed out as one long await, and hang up. Returns the keyword arguments the stubbed engine call received."""
+    delivered), with the engine call stubbed out as one long await, and hang up.
+
+    Returns the ``request_context`` the stubbed engine call received, if any."""
     from hindsight_api.api import create_app
 
     app = create_app(memory, initialize_memory=False)
     started = asyncio.Event()
     unwound = asyncio.Event()
 
-    seen_kwargs: dict = {}
+    seen_context: list[RequestContext] = []
 
     async def never_finishes(*args, **kwargs):
-        seen_kwargs.update(kwargs)
+        if isinstance(kwargs.get("request_context"), RequestContext):
+            seen_context.append(kwargs["request_context"])
         started.set()
         try:
             await asyncio.sleep(3600)
@@ -501,7 +504,7 @@ async def _assert_route_answers_499_and_stops(
     start = next(m for m in messages if m["type"] == "http.response.start")
     assert start["status"] == _CLIENT_CLOSED_REQUEST_STATUS_CODE
     assert unwound.is_set(), "the abandoned operation kept running after the client left"
-    return seen_kwargs
+    return seen_context[0] if seen_context else None
 
 
 async def test_sync_retain_route_answers_499_and_stops_the_work(memory, monkeypatch):
@@ -574,7 +577,7 @@ async def test_kb_search_route_answers_499_and_stops_the_work(memory, monkeypatc
 )
 async def test_page_search_route_answers_499_and_stops_the_work(memory, monkeypatch, engine_method, path):
     """A page or mental-model search whose client hangs up must stop, not finish for nobody (#7213)."""
-    seen = await _assert_route_answers_499_and_stops(
+    request_context = await _assert_route_answers_499_and_stops(
         memory,
         monkeypatch,
         engine_method=engine_method,
@@ -585,5 +588,6 @@ async def test_page_search_route_answers_499_and_stops_the_work(memory, monkeypa
     )
     # The token also reaches the request context, so engine work run under it (an extension
     # wrapping the search with a recall, say) stops at its own checkpoints.
-    token = seen["request_context"].cancellation
+    assert request_context is not None
+    token = request_context.cancellation
     assert token is not None and token.cancelled
