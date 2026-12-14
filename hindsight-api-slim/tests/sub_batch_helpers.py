@@ -64,7 +64,7 @@ def collect_sub_batches(
     ):
         collected.sub_batches.append(raw.contents)
         collected.origin_indices.append(raw.origins)
-        collected.full_document_bodies.append(raw.full_document_body)
+        collected.full_document_bodies.append(raw.item_body)
         collected.chunk_counts.append(raw.chunk_count)
     return collected
 
