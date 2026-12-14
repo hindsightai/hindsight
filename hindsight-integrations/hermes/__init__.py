@@ -529,6 +529,7 @@ class _QueuedRetain:
 # oldest files go first past this many: each holds at most a backlog's worth.
 _UNSENT_RETAINS_DIR = ("hindsight", "unsent-retains")
 _UNSENT_RETAINS_FILE_LIMIT = 200
+_CLAIMED_FILE_MAX_AGE_S = 3600.0
 # Answers that mean the endpoint or its key is wrong, not the retain (#7467): a server that is not a
 # Hindsight API 404s every route (#7466), a bad key gets 401/403. They pass once the config is fixed.
 _ENDPOINT_ERROR_STATUSES = (401, 403, 404)
@@ -1574,7 +1575,7 @@ class HindsightMemoryProvider(MemoryProvider):
     def _park_retains(self, retains: list[_PendingRetain], why: str) -> None:
         """Keep retains the writer gives up on on disk for the next session (#7467): an endpoint
         or key that is wrong for hours otherwise loses every save made meanwhile."""
-        if path := self._write_spool_file(retains, {}):
+        if path := self._write_spool_file(retains, []):
             logger.warning(
                 "Hindsight could not save %d retain(s) to %s because %s; kept them in %s for the next session",
                 len(retains),
@@ -3217,7 +3218,11 @@ class HindsightMemoryProvider(MemoryProvider):
             if job is not _WRITER_SENTINEL:
                 unsent.append(job)
         with self._pending_retain_ops_lock:
-            ops, self._unsettled_retain_ops = self._unsettled_retain_ops, {}
+            ops = [
+                _UnsettledOp(bank_id=bank_id, operation_id=op_id, retries=retries)
+                for (bank_id, op_id), retries in self._unsettled_retain_ops.items()
+            ]
+            self._unsettled_retain_ops = {}
         if not unsent and not ops:
             return
         path = self._write_spool_file(unsent, ops)
@@ -3229,15 +3234,12 @@ class HindsightMemoryProvider(MemoryProvider):
             with contextlib.suppress(Exception):
                 self._warning_callback(msg)
 
-    def _write_spool_file(self, retains: list[_PendingRetain], ops: dict[tuple[str, str], int]) -> Path | None:
+    def _write_spool_file(self, retains: list[_PendingRetain], ops: list[_UnsettledOp]) -> Path | None:
         """Write *retains* and unsettled *ops* to one file the next initialize() sends; None when
         the disk refused it. Owner-only: it holds the user's conversation. Past
         _UNSENT_RETAINS_FILE_LIMIT files the oldest go, so a long outage stays bounded (#7038)."""
         folder = get_hermes_home().joinpath(*_UNSENT_RETAINS_DIR)
-        payload = _SpoolFile(
-            retains=retains,
-            unsettled_ops=[_UnsettledOp(bank_id=b, operation_id=o, retries=n) for (b, o), n in ops.items()],
-        )
+        payload = _SpoolFile(retains=retains, unsettled_ops=ops)
         try:
             folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             with contextlib.suppress(OSError):
@@ -3250,8 +3252,15 @@ class HindsightMemoryProvider(MemoryProvider):
         except OSError as exc:
             logger.warning("Hindsight could not save %d unsent retain(s), they are lost: %s", len(retains), exc)
             return None
-        # Names start with the write time, so sorted is oldest first; unreadable claimed files count too.
-        files = sorted(f for f in folder.iterdir() if f.suffix != ".tmp")
+        # Names start with the write time, so sorted is oldest first. A claimed file counts only once it
+        # has sat for an hour (one a session could not read, kept for inspection): a fresh one is being
+        # read by the session that just claimed it. Renaming sets ctime, so ctime is the claim time.
+        now = time.time()
+        files = sorted(
+            f
+            for f in folder.iterdir()
+            if f.suffix == ".json" or (".claimed-" in f.name and now - f.stat().st_ctime > _CLAIMED_FILE_MAX_AGE_S)
+        )
         if excess := files[:-_UNSENT_RETAINS_FILE_LIMIT]:
             for old in excess:
                 old.unlink(missing_ok=True)

@@ -496,6 +496,28 @@ def test_spool_files_are_private_and_bounded(provider, hermes_env, monkeypatch):
     assert all(f.stat().st_mode & 0o777 == 0o600 for f in files)
 
 
+def test_a_file_another_session_just_claimed_is_not_pruned(provider, hermes_env, monkeypatch):
+    """The cap prunes leftovers a session could not read, not a file a session is reading right now."""
+    monkeypatch.setattr(plugin, "_UNSENT_RETAINS_FILE_LIMIT", 1)
+    monkeypatch.setattr(plugin.HindsightMemoryProvider, "_resend_unsent_retains", lambda self: None)
+    folder = hermes_env / "hindsight" / "unsent-retains"
+    folder.mkdir(parents=True)
+    claimed = folder / "1-aaaaaaaa.claimed-123-bbbbbbbb"  # sorts before any file written now
+    claimed.write_text("[]")
+
+    def spool_one() -> None:
+        instance, _ = provider({"prefetch_waits_for_retain": False}, client=FlakyClient(failures=10_000))
+        instance.sync_turn("left over", "reply")
+        instance._retain_queue.join()
+        instance.shutdown()
+
+    spool_one()
+    assert claimed.exists()
+    monkeypatch.setattr(plugin, "_CLAIMED_FILE_MAX_AGE_S", -1.0)  # now it has sat long enough
+    spool_one()
+    assert not claimed.exists()
+
+
 def test_a_spool_file_from_before_this_version_is_still_sent(provider, hermes_env):
     (spooled,) = _spool_one(provider, hermes_env)
     spooled.write_text(json.dumps(json.loads(spooled.read_text())["retains"]))  # the old list form
