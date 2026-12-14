@@ -42,6 +42,12 @@ class FlakyClient(FakeClient):
         return types.SimpleNamespace(success=True)
 
 
+@pytest.fixture(autouse=True)
+def _fresh_failure_streak(monkeypatch):
+    """The failure streak is process-wide: give each test its own, so none inherits a count."""
+    monkeypatch.setattr(plugin, "_retain_failure_streak", plugin._FailureStreak())
+
+
 def _contents(calls: list[dict]) -> list[list[str]]:
     return [[m["content"] for m in json.loads(call["items"][0]["content"])] for call in calls]
 

@@ -499,6 +499,8 @@ class _PendingRetain(BaseModel):
     # Where turns go when the bank refuses append (#5599); fixed so a resend reuses it.
     own_document_id: str | None = None
     track_ops: bool = True
+    # A single-bank copy for an extra bank that missed the fan-out write (#7038).
+    extra_bank: bool = False
 
 
 class _UnsettledOp(BaseModel):
@@ -1575,10 +1577,8 @@ class HindsightMemoryProvider(MemoryProvider):
 
     def _extra_bank_of(self, retain: _PendingRetain) -> str:
         """The extra bank a re-queued single-bank entry is for (#7038), else ''. Its writes go
-        through the same cooldown bookkeeping as the fan-out write that missed it. Relies on
-        ``_bank_id`` being this session's resolved primary, the first bank of every fan-out write."""
-        bank_ids = retain.bank_ids
-        return bank_ids[0] if len(bank_ids) == 1 and bank_ids[0] != self._bank_id else ""
+        through the same cooldown bookkeeping as the fan-out write that missed it."""
+        return retain.bank_ids[0] if retain.extra_bank else ""
 
     def _take_backlog_overflow(self) -> list[_PendingRetain]:
         """Remove and return the oldest backlog entries past the limit (caller holds the lock). From
@@ -2808,7 +2808,8 @@ class HindsightMemoryProvider(MemoryProvider):
             # stalling other banks' entries.
             with self._retain_backlog_lock:
                 self._retain_backlog.extend(
-                    _QueuedRetain(retain.model_copy(update={"bank_ids": [bank_id]})) for bank_id in missed
+                    _QueuedRetain(retain.model_copy(update={"bank_ids": [bank_id], "extra_bank": True}))
+                    for bank_id in missed
                 )
                 overflow = self._take_backlog_overflow()
             if overflow:
@@ -3273,7 +3274,7 @@ class HindsightMemoryProvider(MemoryProvider):
                 folder.chmod(0o700)  # one an older version made with the umask
             path = folder / f"{time.time_ns()}-{uuid.uuid4().hex[:8]}.json"
             tmp = path.with_suffix(".tmp")
-            with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            with open(tmp, "w", encoding="utf-8", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
                 f.write(payload.model_dump_json())
             tmp.replace(path)  # a half-written file is never picked up
         except OSError as exc:
