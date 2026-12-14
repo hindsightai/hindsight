@@ -261,7 +261,7 @@ def _hermes_session_cwd(session_id: str) -> str:
     except Exception:
         logger.debug("Hindsight: no session cwd from Hermes", exc_info=True)
         return ""
-    return cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
+    return cwd if os.path.isabs(cwd) else ""
 
 
 def _cloud_api_key(config: dict) -> str:
