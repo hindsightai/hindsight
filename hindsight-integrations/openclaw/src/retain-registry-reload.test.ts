@@ -79,21 +79,83 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  // A copy left ready here would keep the handle in the next test.
+  delete (globalThis as { __hindsightClient?: unknown }).__hindsightClient;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   rmSync(directory, { recursive: true, force: true });
 });
 
-it("retains through a reloaded copy that was never started", async () => {
+interface ClientHandle {
+  isReady(): boolean;
+  waitForReady(): Promise<void>;
+  getClient(): unknown;
+}
+const handle = () =>
+  (globalThis as unknown as { __hindsightClient: ClientHandle }).__hindsightClient;
+
+it("routes a reloaded, never-started copy's hooks through the started copy (#7392)", async () => {
   const started = await loadCopy();
   await started.service.start();
+  await handle().waitForReady();
+  const startedHandle = handle();
+  expect(startedHandle.isReady()).toBe(true);
+
+  const reloaded = await loadCopy();
+  // The new copy must not take the handle from a copy that already has a client.
+  expect(handle()).toBe(startedHandle);
+
+  await reloaded.agentEnd(turn, ctx);
+
+  // Both copies share the client class (and its spy); the started copy's client
+  // instance is what tells them apart.
+  await vi.waitFor(() => expect(reloaded.retain).toHaveBeenCalledTimes(1));
+  expect(reloaded.retain.mock.calls[0][1]).toContain("persimmon");
+  expect(reloaded.retain.mock.contexts[0]).toBe(startedHandle.getClient());
+  await started.service.stop();
+});
+
+it("reconnects through the stopped copy's handle when later copies still use it", async () => {
+  const started = await loadCopy();
+  await started.service.start();
+  await handle().waitForReady();
+  const startedHandle = handle();
+  const reloaded = await loadCopy();
+  await started.service.stop();
+  expect(handle()).toBe(startedHandle);
+
+  await reloaded.agentEnd(turn, ctx);
+
+  await vi.waitFor(() => expect(reloaded.retain).toHaveBeenCalledTimes(1));
+  expect(reloaded.retain.mock.contexts[0]).toBe(startedHandle.getClient());
+});
+
+it("retains through a never-started copy when no copy is ready", async () => {
   const reloaded = await loadCopy();
 
   await reloaded.agentEnd(turn, ctx);
 
   await vi.waitFor(() => expect(reloaded.retain).toHaveBeenCalledTimes(1));
   expect(reloaded.retain.mock.calls[0][1]).toContain("persimmon");
-  await started.service.stop();
+});
+
+it("gives every concurrent caller the client while lazy init is running (#7023)", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return new Response(JSON.stringify({ api_version: "0.10.0", features: {} }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    })
+  );
+  await loadCopy();
+
+  const first = handle().waitForReady();
+  await handle().waitForReady();
+
+  expect(handle().getClient()).not.toBeNull();
+  await first;
 });
 
 it("queues a failed retain from a never-started copy instead of dropping it", async () => {
