@@ -2811,8 +2811,9 @@ jobs:
       working-directory: ./hindsight-clients/python
       # -n0 overrides the "-n auto" default in pyproject.toml. Oracle's
       # row-level locking deadlocks (ORA-00060) under concurrent retain
-      # cleanup — same reason test-api-oracle runs sequentially.
-      run: uv run pytest tests -v -n0
+      # cleanup — same reason test-api-oracle runs sequentially. --timeout 960: see
+      # test-python-client (#7333, #7344).
+      run: uv run pytest tests -v -n0 --timeout 960
 
     - name: Show API server logs
       if: always()
