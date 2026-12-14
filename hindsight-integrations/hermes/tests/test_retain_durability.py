@@ -385,8 +385,11 @@ def test_saves_that_keep_failing_log_one_error_with_the_url(provider, monkeypatc
     assert f"failing: {plugin._RETAIN_ESCALATE_AFTER} in a row to http://wrong:9178" in errors[0]
 
 
-def test_repeated_404s_make_the_plugin_find_the_endpoint_again(provider, hermes_env, monkeypatch):
+def test_repeated_404s_make_the_plugin_find_the_endpoint_again(provider, hermes_env, monkeypatch, caplog):
     """#7468: the URL was resolved once, so fixing the config did not help a running process."""
+    import logging
+
+    caplog.set_level(logging.WARNING)
     monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", lambda url, key=None, timeout=5.0: None)
     wrong, right = FlakyClient(failures=10_000, error=_not_found()), FlakyClient()
     instance, _ = provider({"prefetch_waits_for_retain": False, "api_url": "http://wrong:9178"}, client=wrong)
@@ -403,6 +406,9 @@ def test_repeated_404s_make_the_plugin_find_the_endpoint_again(provider, hermes_
 
     assert instance._api_url == "http://right:9177"
     assert wrong.retains == []
+    # Each failure names the endpoint it happened on, even the one that triggered the switch.
+    assert "retain to http://right:9177 failed" not in caplog.text
+    assert "now using http://right:9177" in caplog.text
     assert {c[0] for c in _contents(right.retains)} == {
         *(f"User: turn {n}" for n in range(plugin._ENDPOINT_RECHECK_AFTER)),
         "User: after the fix",
