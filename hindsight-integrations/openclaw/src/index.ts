@@ -666,7 +666,12 @@ export async function readResetWindow(
   const target = { agentId, sessionKey, sessionId, maxBytes: ENDED_TRANSCRIPT_MAX_BYTES };
   try {
     const [window, transcript] = await Promise.all([
-      read({ ...target, start: "reset-window", maxMessages: Math.max(1, maxMessages) }),
+      read({
+        ...target,
+        start: "reset-window",
+        // The host rejects a page above 10,000 messages; a bigger window just stays uncounted.
+        maxMessages: Math.min(Math.max(1, maxMessages), ENDED_TRANSCRIPT_MAX_MESSAGES),
+      }),
       read({ ...target, start: "transcript", maxMessages: 1 }),
     ]);
     if (window.kind !== "page" || transcript.kind !== "page") return undefined;
