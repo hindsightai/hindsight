@@ -1667,6 +1667,8 @@ class HindsightMemoryProvider(MemoryProvider):
             return
         # The one loud line for the switch, either way it goes: a fixed config or a newly broken one.
         logger.error("Hindsight at %s is not a Hindsight API (every save got 404); now using %s", old, new)
+        # Runs on the writer thread and queues onto the queue it drains: fine because _retain_queue
+        # is unbounded, so the put never blocks. A maxsize there would deadlock this.
         self._resend_unsent_retains()
 
     def _atexit_shutdown(self) -> None:
@@ -2778,7 +2780,10 @@ class HindsightMemoryProvider(MemoryProvider):
 
         if missed := self._write_to_banks(retain.bank_ids, _write):
             # Each missed extra bank gets its own entry, sent once that bank answers again. Same
-            # operation_id, so a write the bank did get before failing is a replay (#7038).
+            # operation_id, so a write the bank did get before failing is a replay (#7038). In that
+            # entry the extra bank is bank_ids[0], so a failure raises like a primary's and counts
+            # toward the entry's attempts; _run_retains' held set and cooldown check keep it from
+            # stalling other banks' entries.
             with self._retain_backlog_lock:
                 self._retain_backlog.extend(
                     _QueuedRetain(retain.model_copy(update={"bank_ids": [bank_id]})) for bank_id in missed
@@ -3256,14 +3261,21 @@ class HindsightMemoryProvider(MemoryProvider):
         # has sat for an hour (one a session could not read, kept for inspection): a fresh one is being
         # read by the session that just claimed it. Renaming sets ctime, so ctime is the claim time.
         now = time.time()
-        files = sorted(
-            f
-            for f in folder.iterdir()
-            if f.suffix == ".json" or (".claimed-" in f.name and now - f.stat().st_ctime > _CLAIMED_FILE_MAX_AGE_S)
-        )
-        if excess := files[:-_UNSENT_RETAINS_FILE_LIMIT]:
+        try:
+            files = sorted(
+                f
+                for f in folder.iterdir()
+                if f.suffix == ".json" or (".claimed-" in f.name and now - f.stat().st_ctime > _CLAIMED_FILE_MAX_AGE_S)
+            )
+            excess = files[:-_UNSENT_RETAINS_FILE_LIMIT]
             for old in excess:
                 old.unlink(missing_ok=True)
+        except OSError as exc:
+            # Another session claimed or sent a file while we looked: the file above is written,
+            # so skip pruning this time rather than fail the save that got us here.
+            logger.debug("Hindsight skipped pruning unsent retains: %s", exc)
+            return path
+        if excess:
             logger.warning("Hindsight unsent-retains folder is full; deleted the %d oldest file(s)", len(excess))
         return path
 

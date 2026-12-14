@@ -518,6 +518,20 @@ def test_a_file_another_session_just_claimed_is_not_pruned(provider, hermes_env,
     assert not claimed.exists()
 
 
+def test_a_file_that_vanishes_while_pruning_does_not_fail_the_save(provider, hermes_env, monkeypatch):
+    """Another session can claim (rename) a file between listing the folder and reading its age."""
+    monkeypatch.setattr(plugin.HindsightMemoryProvider, "_resend_unsent_retains", lambda self: None)
+    folder = hermes_env / "hindsight" / "unsent-retains"
+    folder.mkdir(parents=True)
+    (folder / "1-aaaaaaaa.claimed-123-bbbbbbbb").symlink_to(folder / "gone")  # stat() raises, like a vanished file
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=FlakyClient(failures=10_000))
+    instance.sync_turn("left over", "reply")
+    instance._retain_queue.join()
+    instance.shutdown()
+
+    assert len(list(folder.glob("*.json"))) == 1  # the save is on disk all the same
+
+
 def test_a_spool_file_from_before_this_version_is_still_sent(provider, hermes_env):
     (spooled,) = _spool_one(provider, hermes_env)
     spooled.write_text(json.dumps(json.loads(spooled.read_text())["retains"]))  # the old list form
