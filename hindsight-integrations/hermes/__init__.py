@@ -3296,10 +3296,7 @@ class HindsightMemoryProvider(MemoryProvider):
                 f
                 for f in folder.iterdir()
                 if f.suffix == ".json"
-                or (
-                    (".claimed-" in f.name or f.suffix == ".tmp")
-                    and now - f.stat().st_ctime > _CLAIMED_FILE_MAX_AGE_S
-                )
+                or ((".claimed-" in f.name or f.suffix == ".tmp") and now - f.stat().st_ctime > _CLAIMED_FILE_MAX_AGE_S)
             )
             excess = files[:-_UNSENT_RETAINS_FILE_LIMIT]
             for old in excess:
