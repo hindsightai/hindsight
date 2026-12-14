@@ -244,6 +244,26 @@ describe("plugin steering messages are not user turns (#6918)", () => {
     expect(retained[0]).not.toContain("ADVISOR");
   });
 
+  it("does not hide where the next run starts", async () => {
+    const { hooks, retained } = await loadPlugin({ retainFormat: "text" });
+    // The previous run ended on a steering message; the run start marker must be a
+    // message retain still sees, or the run's first request is cut off.
+    const before = [...earlier, advisor];
+    await hooks.get("before_prompt_build")!(
+      { messages: before, currentUserMessage: first.content },
+      ctx
+    );
+    await hooks.get("agent_end")!(
+      { success: true, messages: [...before, first, progress, steer, answer] },
+      ctx
+    );
+
+    expect(retained).toHaveLength(1);
+    expect(retained[0]).toContain("Research flights to Lisbon");
+    expect(retained[0]).toContain("Only direct flights please");
+    expect(retained[0]).not.toContain("Old question");
+  });
+
   it("is left out of the recall query's prior context", async () => {
     const { hooks, recalled } = await loadPlugin({ autoRecall: true, recallContextTurns: 2 });
     await hooks.get("before_prompt_build")!(
