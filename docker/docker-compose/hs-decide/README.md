@@ -21,8 +21,8 @@ export HINDSIGHT_API_LLM_API_KEY=sk-xxx
 docker compose -f docker/docker-compose/hs-decide/docker-compose.yaml up
 ```
 
-Without a GPU, use [Hindsight Inference](https://inference.hindsight.ai) instead: the image
-runs on vLLM's CPU build too, but a request takes minutes there.
+Without a GPU, use [Hindsight Inference](https://inference.hindsight.ai) instead: on CPU a
+request takes minutes.
 
 - API: http://localhost:8888
 - Control Plane: http://localhost:9999

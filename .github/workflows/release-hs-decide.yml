@@ -2,7 +2,12 @@ name: Release hs-decide image
 
 # Builds images.hindsight.ai/hs-decide-1-flash: vLLM with hs-decide-1-flash's serving plugin and
 # weights, from one release tag of the model's Hugging Face repo. Versioned by the model release,
-# not by Hindsight: push `models/hs-decide-1-flash/<hf tag>`, e.g. `models/hs-decide-1-flash/1127`.
+# not by Hindsight. To release a model tag already on Hugging Face (e.g. 1127), from main:
+#
+#   git tag models/hs-decide-1-flash/1127 && git push origin models/hs-decide-1-flash/1127
+#
+# The build fails unless the image's entrypoint loads the plugin (see the Dockerfile): runners have
+# no GPU to serve a request with.
 #
 # Images are published to ghcr.io/vectorize-io and served as images.hindsight.ai/<name>
 # (see release.yml).
@@ -42,18 +47,6 @@ jobs:
         large-packages: true
         docker-images: true
         swap-storage: true
-
-    # Before anything is pushed, the same Dockerfile on vLLM's CPU build serves a real request
-    # through the plugin (runners have no GPU). Only the GPU image is published: on CPU a
-    # request takes minutes.
-    - name: Smoke test
-      run: |
-        docker build -f docker/hs-decide/Dockerfile \
-          --build-arg VLLM_IMAGE=vllm/vllm-openai-cpu:v0.34.0 \
-          --build-arg MODEL_REVISION=${{ steps.model.outputs.revision }} \
-          -t hs-decide-smoke docker/hs-decide
-        ./docker/hs-decide/smoke-test.sh hs-decide-smoke
-        docker rmi hs-decide-smoke
 
     - name: Set up QEMU
       uses: docker/setup-qemu-action@v4

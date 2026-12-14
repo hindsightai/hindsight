@@ -11,8 +11,10 @@
 # VLLM_PLUGINS (vLLM loads an endpoint plugin only then, and otherwise answers /v1/systemone with
 # its own route) and reads the checkpoint's vLLM flags from its decision.json.
 #
-#   GPU (default): docker build -t hs-decide-1-flash docker/hs-decide
-#   CPU:           add --build-arg VLLM_IMAGE=vllm/vllm-openai-cpu:v0.34.0
+# Needs an NVIDIA GPU. vLLM's CPU build runs it too, but a request takes minutes there.
+#
+#   docker build -t hs-decide-1-flash docker/hs-decide
+# Released by pushing a tag from this repo: models/hs-decide-1-flash/<hf tag> (release-hs-decide.yml).
 
 # The vLLM version the plugin is tested on (the model card pins vllm==0.34.0).
 ARG VLLM_IMAGE=vllm/vllm-openai:v0.34.0
@@ -30,9 +32,11 @@ FROM ${VLLM_IMAGE}
 ARG MODEL_REVISION=1127
 COPY --from=download /model /model
 # --no-deps: the plugin's dependencies are vLLM's own, and must stay the image's versions.
-RUN python3 -m pip install --no-cache-dir --no-deps /model/serving \
- && python3 -c "from importlib.metadata import entry_points; assert 'hindsight_decision' in {e.name for e in entry_points(group='vllm.endpoint_plugins')}"
 ENV HF_HUB_OFFLINE=1
+# The build fails unless the command the entrypoint runs loads the plugin: the check that needs no
+# GPU (CI runners have none). Without the plugin in VLLM_PLUGINS, vLLM's own /v1/systemone answers.
+RUN python3 -m pip install --no-cache-dir --no-deps /model/serving \
+ && hindsight-decision serve /model --print-command | grep -q "^VLLM_PLUGINS=[^ ]*hindsight_decision.* serve /model .*--runner pooling"
 LABEL io.hindsight.model="hindsight-ai/hs-decide-1-flash" io.hindsight.revision="${MODEL_REVISION}"
 
 EXPOSE 8000

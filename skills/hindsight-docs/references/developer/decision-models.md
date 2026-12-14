@@ -137,7 +137,7 @@ All three Hindsight models are open weights on [Hugging Face](https://huggingfac
 docker run --gpus all --ipc=host -p 8000:8000 images.hindsight.ai/hs-decide-1-flash:1127 --api-key <your key>
 ```
 
-The tag is the model release (`1127`); flags after the image go to `vllm serve`. On an Ada or Hopper GPU (L4, L40S, H100), add `--quantization fp8_per_tensor` for about 22% more requests a second at the same quality. vLLM's CPU build runs the image too, but a request takes minutes there; without a GPU, use [Hindsight Inference](https://inference.hindsight.ai). Then point the `hindsight` provider at your server:
+The tag is the model release (`1127`); flags after the image go to `vllm serve`. On an Ada or Hopper GPU (L4, L40S, H100), add `--quantization fp8_per_tensor` for about 22% more requests a second at the same quality. Without a GPU, use [Hindsight Inference](https://inference.hindsight.ai): on CPU a request takes minutes. Then point the `hindsight` provider at your server:
 
 ```bash
 export HINDSIGHT_API_DECISION_MODEL_PROVIDER=hindsight
