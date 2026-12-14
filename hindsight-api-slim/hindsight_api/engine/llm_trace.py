@@ -735,6 +735,14 @@ class _BufferedRow:
     record: LLMRequestRecord
 
 
+def _error_text(error: BaseException | None, metadata_only: bool) -> str | None:
+    """A failed call's stored error: just its type in metadata-only mode, where the message
+    (which can quote the request or the reply) is left out."""
+    if error is None:
+        return None
+    return type(error).__name__ if metadata_only else f"{type(error).__name__}: {error}"
+
+
 class LLMTraceRecorder:
     """GenAI span recorder that writes per-bank model-call traces to ``llm_requests``.
 
@@ -759,6 +767,7 @@ class LLMTraceRecorder:
         allowed_scopes: list[str],
         max_chars: int = 50000,
         excluded_scopes: list[str] | None = None,
+        metadata_only: bool = False,
     ) -> None:
         self._pool_getter = pool_getter
         self._schema_getter = schema_getter
@@ -766,6 +775,10 @@ class LLMTraceRecorder:
         self._allowed_scopes: frozenset[str] | None = frozenset(allowed_scopes) if allowed_scopes else None
         self._excluded_scopes = frozenset(excluded_scopes or ())
         self._max_chars = max_chars
+        # HINDSIGHT_API_LLM_TRACE_DETAIL=metadata: rows keep usage, timing, model and status, but
+        # no prompt, reply, request details, tool names or error message -- any of them can quote
+        # memory content.
+        self._metadata_only = metadata_only
         # Rows waiting to be written, each with the tenant schema it was recorded under: the
         # write runs on a background task, outside the request that knew the schema. A thread
         # lock, not an asyncio one: worker threads run their own event loops and record here too.
@@ -849,12 +862,12 @@ class LLMTraceRecorder:
         metadata = traced_call_metadata(ctx)
 
         llm_info: dict[str, Any] = {}
-        request_params = current_request_context()
+        request_params = None if self._metadata_only else current_request_context()
         if request_params:
             llm_info["request"] = dict(request_params)
         if finish_reason:
             llm_info["finish_reason"] = finish_reason
-        if tool_calls:
+        if tool_calls and not self._metadata_only:
             llm_info["tool_calls"] = [tc.get("name", "") for tc in tool_calls]
         if input_count is not None:
             llm_info["input_count"] = input_count
@@ -883,14 +896,16 @@ class LLMTraceRecorder:
             # A call that is not a chat (decision, embedding, rerank) hands its request as a
             # structure; ``messages`` then only carries the string form other recorders need.
             input=(
-                structured_input
+                None
+                if self._metadata_only
+                else structured_input
                 if structured_input is not None
                 else list(messages)
                 if isinstance(messages, list)
                 else messages
             ),
-            output=None if error is not None else response_content,
-            error=f"{type(error).__name__}: {error}" if error is not None else None,
+            output=None if error is not None or self._metadata_only else response_content,
+            error=_error_text(error, self._metadata_only),
             input_tokens=input_tokens or None,
             output_tokens=output_tokens or None,
             cached_tokens=cached_tokens or None,

@@ -3653,6 +3653,7 @@ class MemoryEngine(MemoryEngineInterface):
             allowed_scopes=config.llm_trace_scopes,
             excluded_scopes=config.llm_trace_exclude_scopes,
             max_chars=config.llm_trace_max_chars,
+            metadata_only=config.llm_trace_detail == "metadata",
         )
         from ..tracing import register_span_recorder
 
