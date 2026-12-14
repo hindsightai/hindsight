@@ -1538,13 +1538,13 @@ class HindsightMemoryProvider(MemoryProvider):
                 self._send_retain(entry.retain)
             except Exception as exc:
                 entry.failures += 1
-                self._note_retain_failure(exc)
+                keep = not _retain_error_is_permanent(exc) and entry.failures < _RETAIN_MAX_ATTEMPTS
                 if _retain_error_is_permanent(exc):
                     logger.warning(
                         "Hindsight refused a retain to %s, dropping it: %s", self._endpoint(), exc, exc_info=True
                     )
                     self._retains_dropped += 1
-                elif entry.failures >= _RETAIN_MAX_ATTEMPTS:
+                elif not keep:
                     self._park_retains([entry.retain], f"it failed {entry.failures} times ({exc})")
                 else:
                     logger.warning(
@@ -1554,6 +1554,9 @@ class HindsightMemoryProvider(MemoryProvider):
                         exc,
                     )
                     held.add(entry.retain.bank_ids[0])
+                # Last: it may switch the endpoint, and the lines above name the one that failed.
+                self._note_retain_failure(exc)
+                if keep:
                     continue
             else:
                 self._note_retain_success()
