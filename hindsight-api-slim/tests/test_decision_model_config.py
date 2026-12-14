@@ -285,6 +285,41 @@ async def test_extra_headers_go_on_that_request(provider):
     assert upstream.auth == ["Bearer k", "Bearer k"]
 
 
+@pytest.mark.parametrize("flag", ["HINDSIGHT_API_LLM_SEND_BANK_AS_USER", "HINDSIGHT_API_RERANKER_SEND_BANK_AS_HEADER"])
+@pytest.mark.parametrize("provider", ["typesafe", "cloudflare", "openai"])
+async def test_every_decision_request_names_its_bank_when_attribution_is_on(monkeypatch, provider, flag):
+    """A gateway books decision-model spend per bank like the LLM's and the reranker's (#6554):
+    any request (here a plain ask, as triage and the page gate send) carries the bank header
+    under either attribution switch, and none without a bank in context or with both off."""
+    from hindsight_api.config import clear_config_cache
+    from hindsight_api.schema_context import _current_bank_id
+
+    reply = {"answers": []} if provider == "openai" else _SYSTEM_ONE_ANSWERS
+    upstream = _Upstream(reply={"result": reply} if provider == "cloudflare" else reply)
+    monkeypatch.setenv(flag, "true")
+    clear_config_cache()
+    try:
+        async with stub_server(upstream.handle) as base_url:
+            client = _client(provider, base_url, "m")
+            token = _current_bank_id.set("bank-7")
+            try:
+                await client.ask("x", _QUESTIONS, scope="decision_test")
+            finally:
+                _current_bank_id.reset(token)
+            await client.ask("x", _QUESTIONS, scope="decision_test")
+            monkeypatch.delenv(flag)
+            clear_config_cache()
+            token = _current_bank_id.set("bank-7")
+            try:
+                await client.ask("x", _QUESTIONS, scope="decision_test")
+            finally:
+                _current_bank_id.reset(token)
+    finally:
+        clear_config_cache()
+
+    assert [h.get("X-Hindsight-Bank-Id") for h in upstream.headers] == ["bank-7", None, None]
+
+
 async def test_extra_headers_and_the_image_header_go_together():
     upstream = _Upstream(reply=_SYSTEM_ONE_ANSWERS)
     async with stub_server(upstream.handle) as base_url:

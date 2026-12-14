@@ -42,7 +42,7 @@ from .._cross_loop import CrossLoopSemaphore
 from ..config import HINDSIGHT_INFERENCE_URL, DecisionModelConfig, DecisionModelOperation
 from ..tracing import get_span_recorder
 from .aiohttp_session import LoopLocalSession, UpstreamHTTPError, per_phase_timeout, raise_for_status
-from .bank_attribution import reranker_bank_attribution_headers
+from .bank_attribution import decision_bank_attribution_headers
 from .decision_rerank_interface import MAX_QUERY_TOKENS, DecisionRerank, EvidenceImage
 from .remote_retry import RetryPolicy, acall_with_retry, is_transient_remote_error, status_code_of
 from .token_encoding import count_tokens, truncate_to_tokens
@@ -761,10 +761,8 @@ class DecisionModel:
         scope: str,
         assets: dict[str, DecisionAsset] | None = None,
     ) -> DecisionAnswer:
-        """One listwise question in its own request, carrying the bank attribution header."""
-        response = await self.ask(
-            state, {key: question}, scope=scope, assets=assets or None, headers=reranker_bank_attribution_headers()
-        )
+        """One listwise question in its own request."""
+        response = await self.ask(state, {key: question}, scope=scope, assets=assets or None)
         return response.answers[key]
 
     async def _within_window(self, build: Callable[[int], Awaitable[_T]]) -> _T:
@@ -950,6 +948,8 @@ class DecisionModel:
         assets: dict[str, DecisionAsset] | None = None,
         extra_headers: Mapping[str, str] | None = None,
     ) -> DecisionResponse:
+        # Every request names its bank when attribution is on, whatever operation sent it (#6554).
+        headers = {**decision_bank_attribution_headers(), **(extra_headers or {})}
         if self.provider == "openai":
             if assets:
                 raise ValueError("the openai decision model takes no images; use a System One provider")
@@ -960,7 +960,7 @@ class DecisionModel:
                 "input": text,
                 "questions": [_openai_question(name, q).model_dump(exclude_none=True) for name, q in questions.items()],
             }
-            raw = await self._post("/v1/decisions", body, dict(extra_headers) if extra_headers else None)
+            raw = await self._post("/v1/decisions", body, headers or None)
             return _from_openai(_OpenAIResponse.model_validate(raw))
 
         body: dict[str, Any] = {
@@ -968,7 +968,6 @@ class DecisionModel:
             "state": state,
             "questions": {name: q.system_one() for name, q in questions.items()},
         }
-        headers: dict[str, str] = dict(extra_headers or {})
         if assets:
             body["assets"] = {name: asset.model_dump() for name, asset in assets.items()}
             headers.update(JEV_IMAGES_HEADER)
