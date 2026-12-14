@@ -334,15 +334,16 @@ export function buildBackfillPlan(
   discoveredSessions: number;
   skippedEmpty: number;
   skippedFiltered: number;
-  skippedIdentity: BackfillSkip[];
+  skippedNoBank: BackfillSkip[];
 } {
   const entries: BackfillPlanEntry[] = [];
-  const skippedIdentity: BackfillSkip[] = [];
+  const skippedNoBank: BackfillSkip[] = [];
   let discoveredSessions = 0;
   let skippedEmpty = 0;
   let skippedFiltered = 0;
   // The live hooks skip these sessions, so backfill does too: without this it
-  // imported every cron, heartbeat and subagent run (#5569).
+  // imported every cron, heartbeat and subagent run (#5569). Stateless sessions
+  // recall but never retain, so they are left out too.
   const skipOperational = pluginConfig.skipOperationalSessions !== false;
   const ignorePatterns = compileSessionPatterns([
     ...(pluginConfig.ignoreSessionPatterns ?? []),
@@ -372,7 +373,7 @@ export function buildBackfillPlan(
     }
     const target = deriveTargetBank(parsed, pluginConfig, opts.bankStrategy, opts.fixedBank);
     if ("skipReason" in target) {
-      skippedIdentity.push({
+      skippedNoBank.push({
         agentId: parsed.agentId,
         sessionId: parsed.sessionId,
         reason: target.skipReason,
@@ -395,7 +396,7 @@ export function buildBackfillPlan(
     }
   }
 
-  return { entries, discoveredSessions, skippedEmpty, skippedFiltered, skippedIdentity };
+  return { entries, discoveredSessions, skippedEmpty, skippedFiltered, skippedNoBank };
 }
 
 export function loadCheckpoint(checkpointPath: string): BackfillCheckpoint {

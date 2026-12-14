@@ -220,6 +220,15 @@ describe("backfill planning", () => {
 
     const optedIn = buildBackfillPlan({ ...base, skipOperationalSessions: false }, opts, sessions);
     expect(optedIn.entries).toHaveLength(5);
+
+    // Live saving never retains a stateless session either.
+    const stateless = buildBackfillPlan(
+      { ...base, statelessSessionPatterns: ["agent:main:telegram:**"] },
+      opts,
+      sessions
+    );
+    expect(stateless.entries.map((e) => e.sessionId)).toEqual(["agent:main:secret:1"]);
+    expect(stateless.skippedFiltered).toBe(4);
   });
 
   describe("puts each session in the bank live saving uses (#6892)", () => {
@@ -278,7 +287,7 @@ describe("backfill planning", () => {
         "agent:main:telegram:direct:42": "main::direct%3A42::42",
       });
       expect(plan.entries.map((e) => e.bankId).join()).not.toContain("anonymous");
-      expect(Object.fromEntries(plan.skippedIdentity.map((s) => [s.sessionId, s.reason]))).toEqual({
+      expect(Object.fromEntries(plan.skippedNoBank.map((s) => [s.sessionId, s.reason]))).toEqual({
         // Live saving skips CLI runs: they have no provider.
         "agent:main:sweep1": "missing stable message provider",
         // A group has many senders and history doesn't say which turn was whose.
@@ -319,7 +328,14 @@ describe("backfill planning", () => {
         "main::direct%3A42",
         "main::group%3A-100",
       ]);
-      expect(plan.skippedIdentity.map((s) => s.sessionId)).toEqual(["agent:main:sweep1"]);
+      expect(plan.skippedNoBank.map((s) => s.sessionId)).toEqual(["agent:main:sweep1"]);
+    });
+
+    it("skips sessions from an excluded provider", async () => {
+      const sessions = await readGatewaySessions(gateway);
+      const plan = buildBackfillPlan({ ...base, excludeProviders: ["webchat"] }, opts, sessions);
+      expect(plan.entries.map((e) => e.sessionId)).toEqual(["agent:main:telegram:direct:42"]);
+      expect(plan.skippedNoBank.map((s) => s.reason)).toContain("excluded provider webchat");
     });
   });
 });
