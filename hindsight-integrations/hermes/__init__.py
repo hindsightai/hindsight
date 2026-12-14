@@ -1564,7 +1564,9 @@ class HindsightMemoryProvider(MemoryProvider):
                     self._log_bank_failure("retain", extra_bank, exc)  # cooldown, as for a fan-out write
                 # Last: it may switch the endpoint, and the lines above name the one that failed. A save
                 # the server refused is dropped, so it is not one the streak's ERROR says is kept.
-                if not _retain_error_is_permanent(exc):
+                # An extra bank's resend stays out of the streak, so a flapping mirror never resets or
+                # inflates the count the primary's ERROR is based on.
+                if not _retain_error_is_permanent(exc) and not entry.retain.extra_bank:
                     self._note_retain_failure(exc)
                 if keep:
                     continue
@@ -1659,6 +1661,8 @@ class HindsightMemoryProvider(MemoryProvider):
         the endpoint is resolved again: the profile env's port for local_embedded, else the
         config's api_url. Retains kept on disk meanwhile are sent once it changed."""
         old = self._endpoint()
+        # A blocking probe (up to 5s) on the writer thread, so saves queued behind it wait: accepted,
+        # as for the append probe, because it runs at most once a minute and only after 404s in a row.
         try:
             if _fetch_hindsight_api_version(old, self._api_key):
                 return  # a real Hindsight API: these 404s mean something else
@@ -3283,15 +3287,19 @@ class HindsightMemoryProvider(MemoryProvider):
         except OSError as exc:
             logger.warning("Hindsight could not save %d unsent retain(s), they are lost: %s", len(retains), exc)
             return None
-        # Names start with the write time, so sorted is oldest first. A claimed file counts only once it
-        # has sat for an hour (one a session could not read, kept for inspection): a fresh one is being
-        # read by the session that just claimed it. Renaming sets ctime, so ctime is the claim time.
+        # Names start with the write time, so sorted is oldest first. A claimed file (one a session
+        # could not read, kept for inspection) or a .tmp a crash left behind counts only once it has
+        # sat for an hour: a fresh one is being read or written right now. Renaming sets ctime.
         now = time.time()
         try:
             files = sorted(
                 f
                 for f in folder.iterdir()
-                if f.suffix == ".json" or (".claimed-" in f.name and now - f.stat().st_ctime > _CLAIMED_FILE_MAX_AGE_S)
+                if f.suffix == ".json"
+                or (
+                    (".claimed-" in f.name or f.suffix == ".tmp")
+                    and now - f.stat().st_ctime > _CLAIMED_FILE_MAX_AGE_S
+                )
             )
             excess = files[:-_UNSENT_RETAINS_FILE_LIMIT]
             for old in excess:
