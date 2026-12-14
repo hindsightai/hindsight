@@ -526,13 +526,13 @@ def _render_reflect(
     # The same rule the engine applies: a System One decision model the bank keeps on takes the
     # free turn's done as the answer; otherwise the closing step writes it, and the model
     # signals it is ready with answer_ready (#5832).
-    from ..config import SYSTEM_ONE_DECISION_MODEL_PROVIDERS
+    from ..config import REFLECT_DECISION_MODEL_PROVIDERS
 
     decision_setup = config.decision_model_config("reflect")
     decision_orchestrated = (
         config.reflect_use_decision_model
         and decision_setup is not None
-        and decision_setup.provider in SYSTEM_ONE_DECISION_MODEL_PROVIDERS
+        and decision_setup.provider in REFLECT_DECISION_MODEL_PROVIDERS
     )
     system_prompt = build_system_prompt_for_tools(
         profile,
