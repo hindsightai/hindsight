@@ -369,7 +369,7 @@ class DecisionModel:
     ):
         self.provider = provider
         # None: the System One default, MAX_QUESTIONS.
-        self.max_questions = max_questions or MAX_QUESTIONS
+        self.max_questions = MAX_QUESTIONS if max_questions is None else max_questions
         # Whether it is shown pictures (HINDSIGHT_API_DECISION_MODEL_VISION); see shown().
         self.vision = vision
         self.max_request_tokens = max_request_tokens
