@@ -70,7 +70,18 @@ jobs:
         #      its env; pinning it to main stops a PR editing it to exfiltrate the key.
         # We still review the PR's *code*: the diff is origin/main...HEAD; only the
         # tooling is pinned to main.
-        run: git checkout origin/main -- .github/scripts/ai_review.py .github/scripts/ai_review_feedback.py .claude/skills/code-review/SKILL.md
+        run: |
+          # ai_review.py + SKILL.md already live on main: a failure here is real, so
+          # let `bash -e` abort (a missing rubric must not silently skip the pin).
+          git checkout origin/main -- .github/scripts/ai_review.py .claude/skills/code-review/SKILL.md
+          # ai_review_feedback.py is pinned best-effort: on the PR that first introduces
+          # it, the file isn't on main yet, so git can't check it out. For that one
+          # bootstrap PR we fall back to the PR's copy (which is the code about to become
+          # main); every later PR gets main's pinned copy. `git checkout` is all-or-nothing
+          # per invocation, so this must be a SEPARATE command from the strict one above —
+          # otherwise one missing pathspec would skip pinning ai_review.py too.
+          git checkout origin/main -- .github/scripts/ai_review_feedback.py \
+            || echo "note: ai_review_feedback.py not on main yet (bootstrap PR); using the PR copy"
 
       - name: Set up Python
         uses: actions/setup-python@v5
