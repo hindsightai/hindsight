@@ -7,8 +7,9 @@ and `memory_links` (memory-to-memory temporal/semantic/causal edges).
 Two groups of callers:
 
 * **The graph view.** :func:`graph_units`, :func:`graph_entity_rows` and
-  :func:`graph_direct_links` return raw rows; the engine still owns the
-  filtering, the observation inheritance, the derived entity edges, the
+  :func:`graph_direct_links` return raw rows (an observation's entity rows
+  already inherited); the engine still owns the
+  filtering, the observation link inheritance, the derived entity edges, the
   colouring and the response assembly. These functions answer only "which
   memories", "which entity postings" and "which stored edges".
 * **The graph-maintenance job.** :func:`enqueue_relink_victims` and
@@ -269,9 +270,10 @@ async def graph_entity_rows(
 ) -> list[dict[str, Any]]:
     """``(unit_id, entity_id, canonical_name)`` rows for the graph view's entity edges.
 
-    Direct `unit_entities` postings only. An observation's entities are inherited
-    from its source memories by the caller, which is why the ids it passes here
-    are the visible units *plus* their source memories.
+    Direct `unit_entities` postings, and for an observation without any, the ones it
+    inherits from its sources in scope (:func:`_entity_rows_for_units_sql`, #7380). The
+    engine used to do that inheritance itself from the sources' direct rows, which can't
+    tell an in-scope source from a private one.
 
     Scoped by unit id rather than by bank: the ids already came from a
     bank-scoped :func:`graph_units`, and `unit_entities` carries no bank column.
@@ -280,13 +282,7 @@ async def graph_entity_rows(
         return []
 
     rows = await conn.fetch(
-        f"""
-        SELECT ue.unit_id, e.id AS entity_id, e.canonical_name
-        FROM {fq_table("unit_entities")} ue
-        JOIN {fq_table("entities")} e ON ue.entity_id = e.id
-        WHERE ue.unit_id = ANY($1::uuid[])
-        ORDER BY ue.unit_id
-        """,
+        _entity_rows_for_units_sql(fq_table, _ops_for(conn), unit_ids_placeholder=1) + " ORDER BY unit_id",
         _as_uuids(unit_ids),
     )
     return [dict(row) for row in rows]

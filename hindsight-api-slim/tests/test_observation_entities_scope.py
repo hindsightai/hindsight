@@ -141,6 +141,17 @@ async def test_recall_and_the_memory_view_carry_only_in_scope_entities(scoped):
 
 
 @pytest.mark.asyncio
+async def test_the_graph_view_carries_only_in_scope_entities(scoped):
+    engine, bank_id, obs_ids = scoped
+
+    graph = await engine.get_graph_data(bank_id, "observation", tags=COMPANY, request_context=RC)
+
+    rows = {r["id"]: sorted(r["entities"].split(", ")) for r in graph["table_rows"]}
+    assert rows == {oid: ["Marta", "Paolo"] for oid in obs_ids}
+    assert not any("Bianchi" in n["data"]["entities"] for n in graph["nodes"])
+
+
+@pytest.mark.asyncio
 async def test_the_scope_entity_list_holds_no_entity_only_a_private_source_carries(scoped):
     engine, bank_id, _ = scoped
 

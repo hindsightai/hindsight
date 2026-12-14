@@ -2898,7 +2898,10 @@ class MemoriesExtension(Extension, ABC):
 
     @abstractmethod
     async def graph_entity_rows(self, *, conn, fq_table, bank_id: str, unit_ids: list[str]) -> list[dict[str, Any]]:
-        """``(unit_id, entity_id, canonical_name)`` rows for the graph view's entity edges."""
+        """``(unit_id, entity_id, canonical_name)`` rows for the graph view's entity edges.
+
+        An observation's rows are the ones it inherits, under the same scope rule as
+        :meth:`entity_map_for_units`: the engine no longer copies its sources' rows onto it."""
 
     @abstractmethod
     async def graph_direct_links(self, *, conn, fq_table, bank_id: str, unit_ids: list[str]) -> list[dict[str, Any]]:

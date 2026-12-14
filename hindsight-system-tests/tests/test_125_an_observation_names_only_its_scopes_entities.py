@@ -6,16 +6,17 @@ Marta is away on Mondays. The bank's mission keeps the doctor out of the company
 and the stubbed consolidation here writes it that way. But an observation has no
 entities of its own; it is labelled with its sources'. It used to take every source's,
 so "Dr. Bianchi" came back as a label everywhere the company scope reads the
-observation: its recall entities, its memory view, the scope's entity list and the
-topic labels of the scope's observation tree. (The tree groups by those same entities;
-a single observation makes no topic, so the tree half is pinned in api-slim's
-`test_observation_entities_scope.py`, where the tree's own observations are checked.)
+observation: its recall entities, its memory view, the scope's entity list, the graph
+view and the topic labels of the scope's observation tree. (The tree groups by those
+same entities; a single observation makes no topic, so the tree half is pinned in
+api-slim's `test_observation_entities_scope.py`, where the tree's own observations are
+checked.)
 
 Now a source lends its entities only when its tags contain the observation's or are
 contained by them; the private fact shares no tag with the company scope. The company
-fact here carries one more (`user:marta`) and still lends Marta
-and Paolo, so the labels the company text deserves stay. The private fact keeps its
-own entities; only the company observation stops borrowing them.
+fact here carries one more (`user:marta`) and still lends Marta and Paolo, so the
+labels the company text deserves stay. The private fact keeps its own entities; only
+the company observation stops borrowing them.
 """
 
 from __future__ import annotations
@@ -87,6 +88,11 @@ async def test_the_company_scope_reads_no_label_only_the_private_fact_carries(cl
     listing = await client.entities.list_entities(bank_id, tags=[COMPANY], tags_match="any_strict")
     # Marta and Paolo: the company fact, plus the observation through it.
     assert {e.canonical_name: e.mention_count for e in listing.items} == {"Marta": 2, "Paolo": 2}
+
+    graph = await client.memory.get_graph(bank_id, type="observation", tags=[COMPANY])
+    assert [(r.id, sorted(r.entities.split(", "))) for r in graph.table_rows] == [
+        (company_observation, ["Marta", "Paolo"])
+    ]
 
 
 async def test_the_private_fact_keeps_its_own_entities(client, bank_id, company_observation):
