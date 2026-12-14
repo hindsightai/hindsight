@@ -557,7 +557,7 @@ _ENDPOINT_RECHECK_AFTER = 3
 
 
 def _retain_error_is_permanent(exc: BaseException) -> bool:
-    """A 4xx the retain itself causes (400, 409, 413, 422): the same request fails the same way every
+    """A 4xx the retain itself causes (any 4xx not listed below: a 400 or 422, say): the same request fails the same way every
     time. Timeouts, rate limits and endpoint/key errors are not: they pass once the server or the
     config is fixed."""
     status = getattr(exc, "status", None)
@@ -1555,14 +1555,24 @@ class HindsightMemoryProvider(MemoryProvider):
                         exc,
                     )
                     held.add(entry.retain.bank_ids[0])
+                    if extra_bank := self._extra_bank_of(entry.retain):
+                        self._log_bank_failure("retain", extra_bank, exc)  # cooldown, as for a fan-out write
                 # Last: it may switch the endpoint, and the lines above name the one that failed.
                 self._note_retain_failure(exc)
                 if keep:
                     continue
             else:
                 self._note_retain_success()
+                if extra_bank := self._extra_bank_of(entry.retain):
+                    self._mark_bank_ok("retain", extra_bank)
             with self._retain_backlog_lock:
                 self._retain_backlog = [e for e in self._retain_backlog if e is not entry]
+
+    def _extra_bank_of(self, retain: _PendingRetain) -> str:
+        """The extra bank a re-queued single-bank entry is for (#7038), else ''. Its writes go
+        through the same cooldown bookkeeping as the fan-out write that missed it."""
+        bank_ids = retain.bank_ids
+        return bank_ids[0] if len(bank_ids) == 1 and bank_ids[0] != self._bank_id else ""
 
     def _take_backlog_overflow(self) -> list[_PendingRetain]:
         """Remove and return the oldest backlog entries past the limit (caller holds the lock)."""

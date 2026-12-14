@@ -441,8 +441,11 @@ class BankFlakyClient(FlakyClient):
         return types.SimpleNamespace(operation_id=kwargs.get("operation_id"), operation_ids=None)
 
 
-def test_a_turn_an_extra_bank_missed_is_sent_to_it_once_it_is_back(provider, monkeypatch):
+def test_a_turn_an_extra_bank_missed_is_sent_to_it_once_it_is_back(provider, monkeypatch, caplog):
     """#7038: an extra bank's failed write was logged and gone, and so was every write in its cooldown."""
+    import logging
+
+    caplog.set_level(logging.INFO)
     monkeypatch.setattr(plugin, "_EXTRA_BANK_COOLDOWN", 0.0)
     client = BankFlakyClient(down={"mirror"})
     instance, _ = provider(
@@ -463,6 +466,7 @@ def test_a_turn_an_extra_bank_missed_is_sent_to_it_once_it_is_back(provider, mon
     # Same operation id as the failed attempt: a write the mirror did get is a replay.
     first_try = next(c for c in client.attempts if c["bank_id"] == "mirror")
     assert first_try["operation_id"] in {c["operation_id"] for c in mirrored}
+    assert "bank mirror is answering again" in caplog.text  # the resend ends its outage too
 
 
 def test_an_operation_still_running_at_exit_is_retried_by_the_next_session(provider):
