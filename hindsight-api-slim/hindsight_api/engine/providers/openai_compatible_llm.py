@@ -416,7 +416,9 @@ def record_retried_attempt(
     error: BaseException,
     started: float,
 ) -> None:
-    """Trace an attempt that failed (an unusable or unparsable reply, a 429/5xx, a timeout, a dropped connection) and is about to be retried.
+    """Trace a failed attempt that is about to be retried.
+
+    Any retried failure: an unusable or unparsable reply, a 429/5xx, a timeout, a dropped connection (#6630).
 
     The final failure is traced by the wrapper, but a retried attempt otherwise leaves
     only a log line: it was still billed (often for reasoning tokens), and counting
