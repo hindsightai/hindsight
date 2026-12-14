@@ -1082,13 +1082,12 @@ async def test_append_under_redaction_keeps_the_stored_body(api_client, monkeypa
     path used to redact the whole predicted body — stored part included — so the body no longer
     extended the stored one, the append guard refused it, and the new content was lost.
     """
-    from hindsight_api.config import clear_config_cache
-
+    # The autouse config-cache reset makes this env var reach the retain.
     if batch_tokens is not None:
         monkeypatch.setenv("HINDSIGHT_API_RETAIN_BATCH_TOKENS", batch_tokens)
-    clear_config_cache()
 
-    bank = f"md-append-{shape}-{batch_tokens or 'unsplit'}"
+    # Unique per run: a rerun on the same database must start without the policy.
+    bank = f"md-append-{uuid.uuid4().hex[:8]}"
     doc_id = "append-under-redaction"
     old_secret = "ghp_" + "O" * 36
     new_secret = "xoxb-" + "N" * 20
@@ -1099,31 +1098,28 @@ async def test_append_under_redaction_keeps_the_stored_body(api_client, monkeypa
             return json.dumps([{"role": "user", "content": t} for t in texts])
         return "\n".join(texts)
 
-    try:
-        await api_client.put(f"/v1/default/banks/{bank}", json={})
-        r = await api_client.post(
-            f"/v1/default/banks/{bank}/memories",
-            json={"items": [{"content": _part([f"old token {old_secret}"]), "document_id": doc_id}]},
-        )
-        assert r.status_code == 200, r.text
+    await api_client.put(f"/v1/default/banks/{bank}", json={})
+    r = await api_client.post(
+        f"/v1/default/banks/{bank}/memories",
+        json={"items": [{"content": _part([f"old token {old_secret}"]), "document_id": doc_id}]},
+    )
+    assert r.status_code == 200, r.text
 
-        await _set_policy(api_client, bank, _REDACT_POLICY)
-        tail = _part([f"new token {new_secret}", padding, padding])
-        r = await api_client.post(
-            f"/v1/default/banks/{bank}/memories",
-            json={"items": [{"content": tail, "document_id": doc_id, "update_mode": "append"}]},
-        )
-        assert r.status_code == 200, r.text
+    await _set_policy(api_client, bank, _REDACT_POLICY)
+    tail = _part([f"new token {new_secret}", padding, padding])
+    r = await api_client.post(
+        f"/v1/default/banks/{bank}/memories",
+        json={"items": [{"content": tail, "document_id": doc_id, "update_mode": "append"}]},
+    )
+    assert r.status_code == 200, r.text
 
-        r = await api_client.get(f"/v1/default/banks/{bank}/documents/{doc_id}")
-        assert r.status_code == 200, r.text
-        original_text = r.json()["original_text"]
-        assert old_secret in original_text, "the stored part of the document was rewritten"
-        assert new_secret not in original_text, "the appended part leaked the new token"
-        assert "[REDACTED:slack_token]" in original_text
-        assert original_text.count("The quick brown fox") == 200, "the appended content was lost"
-    finally:
-        clear_config_cache()
+    r = await api_client.get(f"/v1/default/banks/{bank}/documents/{doc_id}")
+    assert r.status_code == 200, r.text
+    original_text = r.json()["original_text"]
+    assert old_secret in original_text, "the stored part of the document was rewritten"
+    assert new_secret not in original_text, "the appended part leaked the new token"
+    assert "[REDACTED:slack_token]" in original_text
+    assert original_text.count("The quick brown fox") == 200, "the appended content was lost"
 
 
 # ---------------------------------------------------------------------------
