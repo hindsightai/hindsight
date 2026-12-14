@@ -1009,7 +1009,8 @@ class DecisionModel:
             "vLLM's own /v1/systemone answered, which refuses most of Hindsight's requests and "
             "answers in a format the model was not trained on. Start it with "
             "`hindsight-decision serve <model folder>` (not plain `vllm serve`), or run the "
-            "images.hindsight.ai/hs-decide-1-flash image."
+            "images.hindsight.ai/hs-decide-1-flash image. A proxy in front of the plugin must pass "
+            f"its {PLUGIN_IDENTITY_HEADER} response header through."
         )
         if not self._warned_not_plugin:
             self._warned_not_plugin = True

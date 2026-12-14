@@ -165,7 +165,7 @@ hindsight-decision serve hs-decide-1-flash --served-model-name hs-decide-1-flash
 
 > **⚠️ Don't start it with plain `vllm serve`**
 >
-vLLM loads the plugin only when `VLLM_PLUGINS` names it, which `hindsight-decision serve` and the image do for you. With plain `vllm serve`, vLLM's own `/v1/systemone` answers instead: it refuses most of Hindsight's requests ("at most 64 for this model", "at most 26 options for this model") and asks the model in a format it was not trained on. Hindsight checks every answer for the plugin's `x-hindsight-decision-*` headers and refuses one without them, with an error that names the fix, rather than use answers the model did not give.
+vLLM loads the plugin only when `VLLM_PLUGINS` names it, which `hindsight-decision serve` and the image do for you. With plain `vllm serve`, vLLM's own `/v1/systemone` answers instead: it refuses most of Hindsight's requests ("at most 64 for this model", "at most 26 options for this model") and asks the model in a format it was not trained on. Hindsight checks every answer for the plugin's `x-hindsight-decision-*` headers and refuses one without them, with an error that names the fix, rather than use answers the model did not give. A proxy between Hindsight and the server must pass those headers through.
 Your server has no gateway to fit each request to the model's window, so Hindsight splits large asks into requests of up to 54,000 tokens. Set `HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS` if you serve it with a smaller `--max-model-len`.
 
 **Reranker and embeddings.** These are small enough to run inside the Hindsight API process, on CPU, with no extra server. They download from Hugging Face on first start:

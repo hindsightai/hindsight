@@ -4,7 +4,7 @@ name: hindsight-hs-decide
 # The model runs from the hs-decide-1-flash image: vLLM with the model's serving plugin, started
 # with `hindsight-decision serve`. Don't swap it for plain `vllm serve`: vLLM then answers
 # /v1/systemone with its own built-in route, which refuses most of Hindsight's requests, and
-# Hindsight stops using the decision model (it logs why).
+# Hindsight refuses its answers (it logs why).
 #
 # Embeddings and reranking use Hindsight's own open models (hs-embed-1, hs-rerank-1) inside the
 # API process. The LLM still needs a provider and key.
@@ -63,8 +63,8 @@ services:
       HINDSIGHT_API_DECISION_MODEL_BASE_URL: http://hs-decide:8000
       HINDSIGHT_API_DECISION_MODEL_MODEL: hs-decide-1-flash
       HINDSIGHT_API_DECISION_MODEL_API_KEY: ${HS_DECIDE_API_KEY:-hs-decide-local}
-      # Recall keeps the reranker below unless it is told to rank with the decision model too.
-      HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER: hindsight
+      # Recall ranks with the reranker below; set HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER=hindsight
+      # to rank with the decision model instead (slower, and better on hard queries).
 
       # Hindsight's open embedding and reranking models, in the API process.
       HINDSIGHT_API_EMBEDDINGS_PROVIDER: local
