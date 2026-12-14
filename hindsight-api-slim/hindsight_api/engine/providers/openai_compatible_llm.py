@@ -352,8 +352,8 @@ def _summarize_provider_error_payload(error: Any, max_len: int = 400) -> str:
 # loud failure into a short answer reported as a complete one. A missing or
 # unrecognised reason is not evidence of completion.
 #
-# This is deliberately stricter than litellm_llm.py:367, which repairs whatever it
-# has left once the retry budget is spent. An explicit "length" raises before either
+# This is deliberately stricter than litellm_llm.py, which repairs any reply that was
+# not cut at "length". An explicit "length" raises before either
 # path reaches repair, so the gate's only remaining effect is to withhold repair from
 # a provider that omits or renames finish_reason — and those are exactly the proxies
 # and gateways this provider fronts. Losing the repair there is the cheaper mistake:
