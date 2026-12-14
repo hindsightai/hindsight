@@ -269,6 +269,7 @@ def test_with_vision_a_model_that_takes_images_is_shown_the_ones_system_one_acce
 def test_no_picture_is_shown_without_vision_or_to_a_model_that_takes_none():
     assert _client("typesafe", "https://example.invalid", "m").shown([_png()]) == {}
     assert _client("openai", "https://example.invalid", "m", vision=True).shown([_png()]) == {}
+    assert _client("gemini", "https://example.invalid", "m", vision=True).shown([_png()]) == {}
 
 
 @pytest.mark.parametrize("flag", ["HINDSIGHT_API_LLM_SEND_BANK_AS_USER", "HINDSIGHT_API_RERANKER_SEND_BANK_AS_HEADER"])
@@ -379,7 +380,7 @@ async def test_a_question_looking_at_an_image_goes_alone_with_its_image():
 
 
 @pytest.mark.parametrize("provider", ["openai", "gemini"])
-async def test_openai_takes_no_images(provider):
+async def test_openai_and_gemini_take_no_images(provider):
     with pytest.raises(ValueError, match="no images"):
         await _client(provider, "http://unused", "m").ask(
             "q",
