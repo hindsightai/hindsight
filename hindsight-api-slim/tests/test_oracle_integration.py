@@ -1452,6 +1452,10 @@ class TestAdvancedFeatures:
                 bank_id, tags=["audience:company"], tags_match="all_strict", request_context=request_context
             )
             assert {e["canonical_name"]: e["mention_count"] for e in listing["items"]} == {"Marta": 2}
+            graph = await oracle_memory.get_graph_data(
+                bank_id, "observation", tags=["audience:company"], request_context=request_context
+            )
+            assert [(r["id"], r["entities"]) for r in graph["table_rows"]] == [(str(obs), "Marta")]
         finally:
             await _safe_cleanup(oracle_memory, bank_id, request_context)
 

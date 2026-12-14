@@ -2933,8 +2933,11 @@ class MemoriesExtension(Extension, ABC):
         This default composes the parts, which is right where they really are different queries
         (SQL joins different tables per question). A store that would re-read overrides it.
 
-        ``entity_rows`` covers the units AND their source memories, because an observation borrows
-        its sources' entities for the render.
+        The ids asked about are the units AND their source memories: an observation borrows its
+        sources' links for the render. ``entity_rows`` comes back for the same ids, so it holds the
+        sources' rows too, unused: an observation's own rows already carry what it inherits
+        (:meth:`graph_entity_rows`, #7380), and splitting the ids would change the one-pass
+        :meth:`graph_links_and_entities` every store overrides.
         """
         page = await self.graph_units(
             conn=conn,
