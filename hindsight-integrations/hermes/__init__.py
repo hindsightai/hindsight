@@ -2731,7 +2731,7 @@ class HindsightMemoryProvider(MemoryProvider):
         def _tree(client: Any) -> Any:
             method = _pages_method(client, "aget_page_tree", "aget_knowledge_base_tree")
             # detail="basic" skips the server's per-page staleness scan the list never shows (#7002);
-            # clients before 1.3.1 take no detail.
+            # clients before 1.3.1 take no detail. No tag filters: the pre-1.2.1 method takes none.
             if "detail" in inspect.signature(method).parameters:
                 return method(bank_id=self._bank_id, detail="basic")
             return method(bank_id=self._bank_id)
