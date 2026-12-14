@@ -435,6 +435,54 @@ def test_a_wrong_endpoint_is_probed_at_most_once_a_minute(provider, monkeypatch)
     assert len(probes) == 1
 
 
+def test_an_unreachable_endpoint_keeps_its_client(provider, monkeypatch):
+    """Down, not wrong: the version probe got no answer, so nothing is re-resolved."""
+
+    def unreachable(url, key=None, timeout=5.0):
+        raise plugin._VersionProbeUnreachable(url)
+
+    monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", unreachable)
+    client = FlakyClient(failures=10_000, error=_not_found())
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=client)
+    for n in range(plugin._ENDPOINT_RECHECK_AFTER):
+        instance.sync_turn(f"turn {n}", "reply")
+        instance._retain_queue.join()
+    assert instance._client is client
+    instance.shutdown()
+
+
+def test_local_embedded_finds_the_daemon_url_again(provider, monkeypatch):
+    """#7468 in local_embedded: dropping the client makes _get_client resolve the daemon's port again."""
+    monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", lambda url, key=None, timeout=5.0: None)
+    instance, _ = provider({"prefetch_waits_for_retain": False})
+    instance._mode, instance._embedded_url = "local_embedded", "http://127.0.0.1:9178"
+    resent: list[bool] = []
+    monkeypatch.setattr(instance, "_resend_unsent_retains", lambda: resent.append(True))
+
+    def resolve():
+        instance._embedded_url = "http://127.0.0.1:9177"  # what get_url() reads from the fixed profile env
+        return FlakyClient()
+
+    monkeypatch.setattr(instance, "_new_embedded_client", resolve)
+    instance._recheck_endpoint()
+    assert instance._endpoint() == "http://127.0.0.1:9177"
+    assert resent == [True]
+    instance._mode = "cloud"
+    instance.shutdown()
+
+
+def test_a_full_backlog_parks_its_oldest_saves_on_disk(provider, hermes_env, monkeypatch):
+    monkeypatch.setattr(plugin, "_RETAIN_BACKLOG_LIMIT", 1)
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=FlakyClient(failures=10_000))
+    for n in range(3):
+        instance.sync_turn(f"turn {n}", "reply")
+        instance._retain_queue.join()
+    assert instance._retains_parked == 2
+    assert instance._retains_dropped == 0
+    assert len(list((hermes_env / "hindsight" / "unsent-retains").glob("*.json"))) == 2  # before any exit
+    instance.shutdown()
+
+
 def test_a_real_hindsight_api_keeps_its_client_on_404s(provider, monkeypatch):
     monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", lambda url, key=None, timeout=5.0: "1.3.2")
     client = FlakyClient(failures=10_000, error=_not_found())

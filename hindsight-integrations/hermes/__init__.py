@@ -1669,6 +1669,9 @@ class HindsightMemoryProvider(MemoryProvider):
         if stale is not None:
             with contextlib.suppress(Exception):
                 self._run_sync(stale.aclose())
+        # Key and URL are swapped without a lock: a recall on another thread may pair them wrong for
+        # one call, or hold the old client as it closes, and fail once. Accepted: this runs only
+        # after the endpoint was found wrong, where every call was failing anyway.
         if self._mode != "local_embedded":
             cfg = resolve_chat_config(_load_config(), ChatScope(self._platform, self._chat_id, self._thread_id)).values
             self._api_key = _cloud_api_key(cfg)
