@@ -3643,7 +3643,7 @@ class MemoryEngine(MemoryEngineInterface):
             bank_enabled_resolver=self._resolve_bank_audit_enabled,
         )
 
-        # Per-bank LLM request tracer (disabled by default). Registered as a
+        # Per-bank LLM request tracer (on by default). Registered as a
         # GenAI span recorder so it captures the same record_llm_call(...) events
         # providers already emit, alongside the OpenTelemetry exporter.
         self._llm_recorder = LLMTraceRecorder(

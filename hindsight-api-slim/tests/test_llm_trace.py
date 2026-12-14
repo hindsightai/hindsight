@@ -166,7 +166,7 @@ def test_record_llm_call_success_with_context_and_tokens():
     assert r.llm_info["finish_reason"] == "stop"
 
 
-def test_llm_trace_detail_defaults_to_full_and_rejects_unknown_values(monkeypatch):
+def test_llm_trace_detail_defaults_to_full_and_rejects_unknown_values(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(ENV_LLM_TRACE_DETAIL, raising=False)
     assert HindsightConfig.from_env().llm_trace_detail == "full"
     monkeypatch.setenv(ENV_LLM_TRACE_DETAIL, "Metadata")
@@ -203,7 +203,7 @@ def _record_detailed_call(rec: "_CapturingRecorder", error: BaseException | None
 
 
 @pytest.mark.parametrize("error", [None, ValueError("provider said: secret prompt")])
-def test_metadata_only_trace_keeps_usage_but_no_content(error):
+def test_metadata_only_trace_keeps_usage_but_no_content(error: BaseException | None) -> None:
     r = _record_detailed_call(_CapturingRecorder(metadata_only=True), error)
     assert r.input is None and r.output is None
     assert r.error == ("ValueError" if error else None)
@@ -226,7 +226,7 @@ def test_metadata_only_trace_keeps_usage_but_no_content(error):
 
 
 @pytest.mark.parametrize("error", [None, ValueError("provider said: secret prompt")])
-def test_full_trace_keeps_prompt_reply_and_request_details(error):
+def test_full_trace_keeps_prompt_reply_and_request_details(error: BaseException | None) -> None:
     r = _record_detailed_call(_CapturingRecorder(), error)
     assert r.input == [{"role": "user", "content": "secret prompt"}]
     assert r.output == (None if error else "secret reply")
