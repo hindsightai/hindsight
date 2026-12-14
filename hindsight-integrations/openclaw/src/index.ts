@@ -790,6 +790,8 @@ function markInitialized(): void {
 const hindsightClientHandle = {
   isReady: () => isInitialized && client !== null,
   getClient: () => client,
+  getReadyClient: (): { client: HindsightClient; options: HindsightClientOptions } | null =>
+    client && clientOptions ? { client, options: clientOptions } : null,
   waitForReady: async () => {
     if (isInitialized) {
       return;
@@ -892,13 +894,19 @@ export function agentOnlyBankId(agentId: string, pluginConfig: PluginConfig): st
   return fields.every((field) => field === "agent") ? deriveBankId(ctx, pluginConfig) : undefined;
 }
 
-/** The initialized client and its options, initializing lazily like the hooks do. */
+/**
+ * The initialized client and its options, initializing lazily like the hooks do.
+ * Read from the global handle, not this copy: on a never-started copy the handle
+ * usually belongs to the started one (see markInitialized).
+ */
 async function readyClient(): Promise<{
   client: HindsightClient;
   options: HindsightClientOptions;
 } | null> {
-  await (global as any).__hindsightClient?.waitForReady();
-  return client && clientOptions ? { client, options: clientOptions } : null;
+  const handle: typeof hindsightClientHandle =
+    (globalThis as any).__hindsightClient ?? hindsightClientHandle;
+  await handle.waitForReady();
+  return handle.getReadyClient();
 }
 
 function authHeaders(options: HindsightClientOptions): Record<string, string> {

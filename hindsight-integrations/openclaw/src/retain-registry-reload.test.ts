@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { MemoryProviderRuntime } from "./memory-provider.js";
 import type { MoltbotPluginAPI, ServiceConfig } from "./types.js";
 
 // OpenClaw re-evaluates the plugin module for each plugin registry it loads, but
@@ -27,6 +28,8 @@ interface PluginCopy {
   service: ServiceConfig;
   agentEnd: Parameters<MoltbotPluginAPI["on"]>[1];
   retain: ReturnType<typeof vi.fn>;
+  recall: ReturnType<typeof vi.fn>;
+  memory: MemoryProviderRuntime;
 }
 
 /** Evaluate a fresh copy of the plugin module, as a new OpenClaw registry does. */
@@ -35,9 +38,12 @@ async function loadCopy(): Promise<PluginCopy> {
   const Client = (await import("@vectorize-io/hindsight-client")).HindsightClient;
   const retain = vi.fn().mockResolvedValue({ success: true });
   vi.spyOn(Client.prototype, "retain").mockImplementation(retain);
+  const recall = vi.fn().mockResolvedValue({ results: [{ id: "m1", text: "Likes persimmons" }] });
+  vi.spyOn(Client.prototype, "recall").mockImplementation(recall);
   const plugin = (await import("./index.js")).default;
   const copy = {} as PluginCopy;
   copy.retain = retain;
+  copy.recall = recall;
   plugin({
     config: {
       plugins: {
@@ -60,6 +66,9 @@ async function loadCopy(): Promise<PluginCopy> {
     },
     on: (name, handler) => {
       if (name === "agent_end") copy.agentEnd = handler;
+    },
+    registerMemoryCapability: (capability) => {
+      copy.memory = capability.providerRuntime;
     },
     logger: { info: () => {}, warn: () => {}, error: () => {} },
   } as MoltbotPluginAPI);
@@ -112,6 +121,24 @@ it("routes a reloaded, never-started copy's hooks through the started copy (#739
   await vi.waitFor(() => expect(reloaded.retain).toHaveBeenCalledTimes(1));
   expect(reloaded.retain.mock.calls[0][1]).toContain("persimmon");
   expect(reloaded.retain.mock.contexts[0]).toBe(startedHandle.getClient());
+  await started.service.stop();
+});
+
+it("serves OpenClaw's memory search on a reloaded copy through the started copy", async () => {
+  const started = await loadCopy();
+  await started.service.start();
+  await handle().waitForReady();
+  const startedHandle = handle();
+  const reloaded = await loadCopy();
+
+  const { provider } = await reloaded.memory.open({
+    agentId: "main",
+    context: { authority: { kind: "operator" }, assertCurrent: () => {} },
+  });
+  const { hits } = await provider!.search({ query: "fruit" });
+
+  expect(hits.map((h) => h.excerpt)).toEqual(["Likes persimmons"]);
+  expect(reloaded.recall.mock.contexts[0]).toBe(startedHandle.getClient());
   await started.service.stop();
 });
 
