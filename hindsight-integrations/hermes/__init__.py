@@ -39,6 +39,7 @@ from utils import read_json_or_empty
 
 from .embedded import (
     _CLIENT_MODULES,
+    _LOCAL_RUNTIME_MODULES,
     _RETRIABLE_CONNECTION_MARKERS,
     _build_embedded_profile_env,
     _check_local_runtime,
@@ -46,6 +47,7 @@ from .embedded import (
     _embedded_llm_api_key,
     _embedded_profile_env_path,
     _export_port_health_grace_timeout,
+    _import_local_runtime,
     _installed_api_binary_exists,
     _load_simple_env,
     _local_runtime_hint,
@@ -1649,15 +1651,18 @@ class HindsightMemoryProvider(MemoryProvider):
         if self._mode == "local_embedded":
             # Must precede the daemon_embed_manager import, which reads it at import time.
             _export_port_health_grace_timeout(cfg)
-            status = _check_local_runtime()
-            if not status.available:
-                logger.warning(
-                    "Hindsight local mode disabled because its runtime could not be imported: %s.%s",
-                    status.reason,
-                    _local_runtime_hint(status.reason),
-                )
-                self._mode = "disabled"
-                return
+        # is_available() only finds these modules (#7353); they load here, on the thread that
+        # initializes, before the writer and prefetch threads exist. Left to those threads, two of
+        # them importing the client for the first time at once deadlock on its module locks.
+        status = _import_local_runtime(_LOCAL_RUNTIME_MODULES if self._mode == "local_embedded" else _CLIENT_MODULES)
+        if not status.available:
+            logger.warning(
+                "Hindsight disabled because its runtime could not be imported: %s.%s",
+                status.reason,
+                _local_runtime_hint(status.reason),
+            )
+            self._mode = "disabled"
+            return
         self._apply_connection_settings(cfg)
         self._apply_retain_settings(cfg)
         self._apply_recall_settings(cfg)

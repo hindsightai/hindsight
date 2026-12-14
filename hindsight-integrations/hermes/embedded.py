@@ -4,6 +4,7 @@ file the standalone ``hindsight-embed`` daemon consumes, and the health-grace ex
 from __future__ import annotations
 
 import contextlib
+import importlib
 import importlib.machinery
 import importlib.util
 import json
@@ -104,16 +105,28 @@ def _check_local_runtime(modules: tuple[str, ...] = _LOCAL_RUNTIME_MODULES) -> L
 
 def _module_is_installed(name: str) -> bool:
     """Whether *name* can be found, WITHOUT running it. Importing to check cost ~850 ms on every
-    agent start (aiohttp, the generated client, hindsight_embed), and imported
+    availability check (aiohttp, the generated client, hindsight_embed), and imported
     ``daemon_embed_manager`` before ``initialize()`` could export the health grace timeout it
     reads at import time (#7353). A dotted name is looked up in its package's folder, so the
-    package's ``__init__`` does not run either; the real import happens when the client is built."""
+    package's ``__init__`` does not run either; ``_import_local_runtime`` does the real import."""
     parent = name.rpartition(".")[0]
     if not parent:
         return importlib.util.find_spec(name) is not None
     spec = importlib.util.find_spec(parent)
     locations = spec.submodule_search_locations if spec is not None else None
     return bool(locations) and importlib.machinery.PathFinder.find_spec(name, list(locations)) is not None
+
+
+def _import_local_runtime(modules: tuple[str, ...]) -> LocalRuntimeStatus:
+    """Import *modules* now, in order. ``initialize()`` calls this on its own thread, after the
+    health grace export, so no worker thread is the first to import them (see its comment).
+    Unlike the spec check, it also catches a package that is there but fails to import."""
+    try:
+        for module in modules:
+            importlib.import_module(module)
+        return LocalRuntimeStatus(available=True)
+    except Exception as exc:
+        return LocalRuntimeStatus(available=False, reason=str(exc))
 
 
 def _local_runtime_hint(reason: str | None) -> str:
