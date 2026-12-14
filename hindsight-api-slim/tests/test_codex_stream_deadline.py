@@ -102,10 +102,10 @@ async def test_runaway_is_retryable_transport_error():
     assert is_transient_remote_error(CodexRunawayStreamError("runaway"))
 
 
-async def test_oversized_body_is_abandoned_before_the_deadline():
+async def test_oversized_reply_is_abandoned_before_the_deadline():
     """The size guard cuts off a fast runaway stream without waiting out the clock."""
     server, base_url = await _sse_server(chunks_per_second=2000)
-    # Generous deadline: only the byte ceiling can end this call.
+    # Generous deadline: only the reply-size ceiling can end this call.
     llm = _build_llm(base_url, timeout=120.0)
     try:
         started = time.monotonic()

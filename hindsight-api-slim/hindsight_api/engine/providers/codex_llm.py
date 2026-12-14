@@ -83,10 +83,6 @@ logger = logging.getLogger(__name__)
 _CODEX_ORIGINATOR = "codex_cli_rs"
 _CODEX_USER_AGENT = "codex_cli_rs/0.0.0 (Hindsight)"
 
-# The ``instructions`` every request sends; the real system prompt travels as the
-# first ``developer`` input message so the backend caches it (#6564).
-_CODEX_INSTRUCTIONS = ""
-
 # Valid JSON string escape characters (the char that may follow a backslash).
 _VALID_JSON_ESCAPE_CHARS = set('"\\/bfnrtu')
 
@@ -660,11 +656,11 @@ class CodexLLM(LLMInterface):
         # ``instructions``. The backend does not reuse ``instructions`` as a cached prefix
         # once the input after it changes (on gpt-6.2-sol: 0 cached tokens across calls
         # sharing a 3.6k-token system prompt), while the same text as the first input
-        # message is cached (#6564). ``instructions`` stays a fixed string.
+        # message is cached (#6564). ``instructions`` is sent empty, which the backend accepts.
         input_messages = [{"role": "developer", "content": system_instruction}] if system_instruction else []
         payload = {
             "model": self.model,
-            "instructions": _CODEX_INSTRUCTIONS,
+            "instructions": "",
             "input": [
                 {
                     "type": "message",
