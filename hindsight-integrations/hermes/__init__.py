@@ -1571,9 +1571,10 @@ class HindsightMemoryProvider(MemoryProvider):
                 if keep:
                     continue
             else:
-                self._note_retain_success()
                 if extra_bank := self._extra_bank_of(entry.retain):
                     self._mark_bank_ok("retain", extra_bank)
+                else:  # a mirror answering says nothing about the primary's streak
+                    self._note_retain_success()
             with self._retain_backlog_lock:
                 self._retain_backlog = [e for e in self._retain_backlog if e is not entry]
 

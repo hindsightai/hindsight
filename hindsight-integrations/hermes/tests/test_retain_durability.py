@@ -537,6 +537,18 @@ def test_a_turn_an_extra_bank_missed_is_sent_to_it_once_it_is_back(provider, mon
     assert "bank mirror is answering again" in caplog.text  # the resend ends its outage too
 
 
+def test_a_mirror_resend_leaves_the_primary_failure_streak_alone(provider):
+    """The streak and the 404 count are about the primary: a mirror answering must not reset them."""
+    instance, _ = provider({"prefetch_waits_for_retain": False, "bank_id": "primary", "additional_banks": ["mirror"]})
+    plugin._retain_failure_streak.count, instance._route_misses = 3, 2
+    mirror_copy = plugin._PendingRetain(
+        item={"content": "[]"}, bank_ids=["mirror"], retain_async=False, operation_ids={"mirror": "op"}, extra_bank=True
+    )
+    instance._run_retains([mirror_copy])
+    assert (plugin._retain_failure_streak.count, instance._route_misses) == (3, 2)
+    instance.shutdown()
+
+
 def test_an_operation_still_running_at_exit_is_retried_by_the_next_session(provider):
     """#7038: a one-shot run exits right after its last retain, and the server failed it afterwards."""
     first = FlakyClient(op_status="pending")
