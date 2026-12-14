@@ -185,7 +185,7 @@ def apply_opencode_session(request: dict[str, Any], *, base_url: str | None) -> 
     requests of one conversation are grouped, and has warned that requests
     omitting it will be rejected (#4071). That makes it a protocol requirement
     rather than a cache optimization, so it is applied whenever the request
-    targets an ``opencode.ai`` host — regardless of the configured
+    targets an OpenCode host (:func:`is_opencode_host`) — regardless of the configured
     ``cache_affinity`` mode and regardless of the configured ``provider`` name.
     An operator setting ``cache_affinity=none`` to opt out of cache pinning must
     not lose a header the backend requires, and an operator using the
