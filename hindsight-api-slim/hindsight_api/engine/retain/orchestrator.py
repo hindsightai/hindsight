@@ -183,7 +183,7 @@ async def _persist_operation_document_id(
     )
 
 
-async def _persist_append_applied(conn: Any, operation_ids: list[str], document_id: str) -> None:
+async def _persist_append_applied(conn: Any, operation_ids: Sequence[str], document_id: str) -> None:
     """Record that the document's stored body now holds the text these appends added.
 
     Must run in the transaction that writes the body: the mark is what stops an append that runs
@@ -2112,7 +2112,7 @@ async def retain_batch(
                 contents_dicts = [merged_item]
                 if existing_text and full_document_body is None:
                     append_split = _AppendSplit(stored_body=existing_text, tail=join_document_parts(_parts[1:]))
-        elif append_resumes and full_document_body is None:
+        elif append_resumes and existing_text and full_document_body is None:
             append_split = _AppendSplit(stored_body=existing_text, tail="")
         if existing_text or len(contents_dicts) != len(contents):
             # Rebuild contents list to match
