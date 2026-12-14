@@ -15,6 +15,7 @@ import pytest_asyncio
 
 from hindsight_api.config import clear_config_cache
 from hindsight_api.engine.providers.mock_llm import MockLLM
+from hindsight_api.engine.response_models import LLMCallResult, TokenUsage
 from hindsight_api.engine.retain.fold import FoldMemberRef
 
 # The appends wait in the shared async_operations table, where a concurrent worker test could claim them.
@@ -46,6 +47,15 @@ async def _queue_append(memory, request_context, bank_id: str, turns: list[dict]
 async def _messages(memory, bank_id: str, request_context) -> list[str]:
     document = await memory.get_document(DOCUMENT, bank_id, request_context=request_context)
     return [turn["source_message_id"] for turn in json.loads(document["original_text"])]
+
+
+async def _wait_for(check, what: str) -> None:
+    """Poll until an earlier batch's commit is visible, so the failure lands after it."""
+    for _ in range(200):
+        if await check():
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"timed out waiting for {what}")
 
 
 async def _facts(memory, bank_id: str, request_context) -> list[str]:
@@ -115,7 +125,7 @@ async def test_an_append_that_failed_halfway_is_finished_not_repeated(
 
     async def fail_on_the_last_turn(self, *args, **kwargs):
         if kwargs.get("scope") == "retain_extract_facts" and "Turn 95 fact 1" in json.dumps(kwargs.get("messages")):
-            await asyncio.sleep(1)  # the earlier chunks are committed by now
+            await _wait_for(lambda: _has_fact(memory, bank_id, request_context, "Turn 90 "), "the first batch's commit")
             raise RuntimeError("provider returned 503")
         return await call(self, *args, **kwargs)
 
@@ -134,6 +144,40 @@ async def test_an_append_that_failed_halfway_is_finished_not_repeated(
     assert len(facts) == len(set(facts))
     for number in range(90, 96):
         assert any(f"Turn {number} " in fact for fact in facts), f"turn {number} was never extracted"
+
+
+async def _has_fact(memory, bank_id: str, request_context, prefix: str) -> bool:
+    return any(prefix in fact for fact in await _facts(memory, bank_id, request_context))
+
+
+@pytest.mark.asyncio
+async def test_an_append_whose_first_batch_had_no_facts_is_not_repeated(memory, request_context, bank_id, monkeypatch):
+    """A first batch with no facts writes the body through its own path, which must mark it too."""
+    appended = [_turn(n) for n in range(90, 96)]
+    task = await _queue_append(memory, request_context, bank_id, appended)
+
+    async def no_facts_then_fail(self, *args, **kwargs):
+        if "Turn 95 fact 1" in json.dumps(kwargs.get("messages")):
+
+            async def body_written() -> bool:
+                document = await memory.get_document(DOCUMENT, bank_id, request_context=request_context)
+                return bool(document and document.get("original_text"))
+
+            await _wait_for(body_written, "the first batch's commit")
+            raise RuntimeError("provider returned 503")
+        return LLMCallResult(content={"facts": []}, usage=TokenUsage(input_tokens=1, output_tokens=1, total_tokens=2))
+
+    with monkeypatch.context() as patched:
+        patched.setattr(MockLLM, "call", no_facts_then_fail)
+        with pytest.raises(Exception, match="503"):
+            await memory._handle_batch_retain(task)
+
+    expected = [turn["source_message_id"] for turn in appended]
+    assert await _messages(memory, bank_id, request_context) == expected, "fixture precondition"
+
+    await memory._handle_batch_retain(task)
+
+    assert await _messages(memory, bank_id, request_context) == expected
 
 
 def _fold(tasks: list[dict]) -> dict:

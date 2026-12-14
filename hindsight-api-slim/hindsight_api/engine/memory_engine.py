@@ -7880,7 +7880,9 @@ class MemoryEngine(MemoryEngineInterface):
     async def _is_applied_append(self, contents: list[RetainContentDict]) -> bool:
         """Whether this is one queued append that an earlier run of its operation already stored.
 
-        One item only: an oversized item is always queued as an operation of its own.
+        One item only: an oversized item is always queued as an operation of its own, and the
+        worker folds queued appends only up to ``retain_batch_tokens`` (``worker/poller.py``), so a
+        fold never reaches the split below. Loosen that cap and a folded retry needs this check too.
         """
         from .retain import orchestrator
 

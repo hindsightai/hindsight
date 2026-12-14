@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from ...extensions.memory_defense import (
     DefenseAction,
@@ -149,7 +149,11 @@ async def _persist_facts_committed_checkpoint(
 
 
 async def _persist_operation_document_id(
-    conn: Any, table: str, operation_id: str, document_id: str, list_key: str = "document_ids"
+    conn: Any,
+    table: str,
+    operation_id: str,
+    document_id: str,
+    list_key: Literal["document_ids", "appended_document_ids"] = "document_ids",
 ) -> None:
     """Record a document id on an async operation for retry-safe retention.
 
@@ -188,6 +192,11 @@ async def _persist_append_applied(conn: Any, operation_ids: Sequence[str], docum
 
     Must run in the transaction that writes the body: the mark is what stops an append that runs
     again (the worker died, a later batch failed) from adding its text to a body that has it.
+    That transaction holds the document's lock, so the operation rows stay locked until it commits
+    too; the order is always document first, then operation ids sorted, so it cannot deadlock.
+
+    Postgres-held documents only. A store that owns its documents writes the body outside any SQL
+    transaction, so there is nowhere atomic to put the mark, and its appends are not covered yet.
     """
     for operation_id in sorted(operation_ids):
         await _persist_operation_document_id(
@@ -205,7 +214,7 @@ async def applied_append_operations(pool: Any, operation_ids: Iterable[str], doc
             f"SELECT operation_id, result_metadata FROM {fq_table('async_operations')} WHERE operation_id = ANY($1)",
             ids,
         )
-        applied = set()
+        applied: set[str] = set()
         for row in rows:
             metadata = conn.parse_json(row["result_metadata"]) or {}
             # `facts_committed_document_ids` is stamped once all batches are in, so it says the same
@@ -3473,6 +3482,7 @@ async def _streaming_retain_batch(
                                 attachment_filenames=_attachment_filenames_for(contents),
                             )
                         doc_tracking_done[0] = True
+                        await _persist_append_applied(conn, append_operation_ids, effective_doc_id)
                         # Memory: combined_content has been persisted; release
                         # it now so the rest of the consumer loop doesn't pin
                         # a multi-MB string. Nothing reads it after tracking.
@@ -3986,6 +3996,7 @@ async def _streaming_retain_batch(
                                 attachment_filenames=_attachment_filenames_for(contents),
                             )
                         doc_tracking_done[0] = True
+                        await _persist_append_applied(conn, append_operation_ids, effective_doc_id)
                         # Memory: combined_content has been persisted and won't be
                         # read again — release the per-document text now.
                         combined_content = ""
