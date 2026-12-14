@@ -8,6 +8,7 @@ second run reads as its base ends with the very turn it is about to append.
 import asyncio
 import json
 import uuid
+from collections.abc import Awaitable, Callable
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -49,7 +50,7 @@ async def _messages(memory, bank_id: str, request_context) -> list[str]:
     return [turn["source_message_id"] for turn in json.loads(document["original_text"])]
 
 
-async def _wait_for(check, what: str) -> None:
+async def _wait_for(check: Callable[[], Awaitable[bool]], what: str) -> None:
     """Poll until an earlier batch's commit is visible, so the failure lands after it."""
     for _ in range(200):
         if await check():
@@ -62,6 +63,10 @@ async def _facts(memory, bank_id: str, request_context) -> list[str]:
     page = await memory.list_memory_units(bank_id, document_id=DOCUMENT, limit=1000, request_context=request_context)
     # The mock model also returns the prompt's own lines ("Chunk: 1/3", "Context: none") as facts.
     return sorted(item["text"] for item in page["items"] if item["text"].startswith("Turn "))
+
+
+async def _has_fact(memory, bank_id: str, request_context, prefix: str) -> bool:
+    return any(prefix in fact for fact in await _facts(memory, bank_id, request_context))
 
 
 @pytest_asyncio.fixture
@@ -144,10 +149,6 @@ async def test_an_append_that_failed_halfway_is_finished_not_repeated(
     assert len(facts) == len(set(facts))
     for number in range(90, 96):
         assert any(f"Turn {number} " in fact for fact in facts), f"turn {number} was never extracted"
-
-
-async def _has_fact(memory, bank_id: str, request_context, prefix: str) -> bool:
-    return any(prefix in fact for fact in await _facts(memory, bank_id, request_context))
 
 
 @pytest.mark.asyncio
