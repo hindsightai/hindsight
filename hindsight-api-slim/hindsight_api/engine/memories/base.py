@@ -2308,7 +2308,13 @@ class MemoriesExtension(Extension, ABC):
 
         Like :meth:`entities_for_units` but carrying each entity's label, because
         recall shows the name on the fact. An observation with no direct postings
-        inherits its source memories' entities, so a hit reads the same either way.
+        inherits its source memories' entities, so a hit reads the same either way —
+        but only from sources whose tag set contains the observation's or is contained
+        by it. A source sent by an explicit scope to an audience it has no tag of
+        (private facts consolidated into ``audience:company``) lends the observation
+        its text, not its labels, or the private name surfaces in that scope's tree and
+        recall (#7380). A store that unions the entities when the observation is
+        written applies the same rule there.
         """
 
     @abstractmethod
