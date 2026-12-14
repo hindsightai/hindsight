@@ -554,6 +554,8 @@ _retain_failure_streak = _FailureStreak()
 # After this many 404s in a row on retain, the endpoint is asked whether it is a Hindsight API at all;
 # if not, the cached client is dropped so the endpoint is resolved again (#7468).
 _ENDPOINT_RECHECK_AFTER = 3
+# ...and asked again at most this often while it stays wrong: the probe blocks the writer thread.
+_ENDPOINT_RECHECK_EVERY_S = 60.0
 
 
 def _retain_error_is_permanent(exc: BaseException) -> bool:
@@ -951,6 +953,7 @@ class HindsightMemoryProvider(MemoryProvider):
         self._retains_parked = 0
         self._retains_parked_shown = 0
         self._route_misses = 0  # 404s in a row on retain (#7468)
+        self._endpoint_checked_at: float | None = None  # monotonic time of the last endpoint check
         # Set once the primary bank rejects append because it keeps no document text (#5599).
         self._append_unsupported = False
         self._apply_retain_policy({})
@@ -1557,8 +1560,10 @@ class HindsightMemoryProvider(MemoryProvider):
                     held.add(entry.retain.bank_ids[0])
                     if extra_bank := self._extra_bank_of(entry.retain):
                         self._log_bank_failure("retain", extra_bank, exc)  # cooldown, as for a fan-out write
-                # Last: it may switch the endpoint, and the lines above name the one that failed.
-                self._note_retain_failure(exc)
+                # Last: it may switch the endpoint, and the lines above name the one that failed. A save
+                # the server refused is dropped, so it is not one the streak's ERROR says is kept.
+                if not _retain_error_is_permanent(exc):
+                    self._note_retain_failure(exc)
                 if keep:
                     continue
             else:
@@ -1629,8 +1634,12 @@ class HindsightMemoryProvider(MemoryProvider):
                 _api_error_detail(exc),
             )
         self._route_misses = self._route_misses + 1 if status == 404 else 0
-        if self._route_misses >= _ENDPOINT_RECHECK_AFTER:
+        checked_at = self._endpoint_checked_at
+        if self._route_misses >= _ENDPOINT_RECHECK_AFTER and (
+            checked_at is None or time.monotonic() - checked_at >= _ENDPOINT_RECHECK_EVERY_S
+        ):
             self._route_misses = 0
+            self._endpoint_checked_at = time.monotonic()
             self._recheck_endpoint()
 
     def _note_retain_success(self) -> None:

@@ -415,6 +415,18 @@ def test_repeated_404s_make_the_plugin_find_the_endpoint_again(provider, hermes_
     }
 
 
+def test_a_wrong_endpoint_is_probed_at_most_once_a_minute(provider, monkeypatch):
+    """The probe blocks the writer thread, so a config left wrong is not re-probed every third save."""
+    probes: list[str] = []
+    monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", lambda url, key=None, timeout=5.0: probes.append(url))
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=FlakyClient(failures=10_000, error=_not_found()))
+    for n in range(plugin._ENDPOINT_RECHECK_AFTER * 3):
+        instance.sync_turn(f"turn {n}", "reply")
+        instance._retain_queue.join()
+    instance.shutdown()
+    assert len(probes) == 1
+
+
 def test_a_real_hindsight_api_keeps_its_client_on_404s(provider, monkeypatch):
     monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", lambda url, key=None, timeout=5.0: "1.3.2")
     client = FlakyClient(failures=10_000, error=_not_found())
