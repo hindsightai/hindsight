@@ -87,6 +87,8 @@ export interface MoltbotConfig {
 export interface PluginHookAgentContext {
   agentId?: string;
   sessionKey?: string;
+  /** Kept across `/new` and `/reset`; only the transcript's reset window changes. */
+  sessionId?: string;
   workspaceDir?: string;
   messageProvider?: string;
   channelId?: string;
