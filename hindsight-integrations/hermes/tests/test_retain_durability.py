@@ -82,19 +82,24 @@ def test_a_retain_that_can_never_succeed_is_not_resent(provider):
     assert _contents(client.retains) == [["User: good", "Assistant: turn"]]
 
 
-def test_a_retain_is_dropped_after_too_many_attempts(provider, monkeypatch):
+def test_a_retain_that_keeps_failing_is_kept_on_disk_for_the_next_session(provider, monkeypatch):
+    """#7467: it was dropped after a few attempts, and an hour-long outage lost every turn in it."""
     import hindsight_hermes as plugin
 
     monkeypatch.setattr(plugin, "_RETAIN_MAX_ATTEMPTS", 2)
     client = FlakyClient(failures=2)
     instance, _ = provider({"prefetch_waits_for_retain": False}, client=client)
-    instance.sync_turn("lost", "turn")
+    instance.sync_turn("kept", "turn")
     instance._retain_queue.join()  # attempt 1
-    instance.sync_turn("second", "turn")  # attempt 2 of the first fails: dropped; the second waits
+    instance.sync_turn("second", "turn")  # attempt 2 of the first fails: parked on disk; the second waits
     instance._retain_queue.join()
     instance.shutdown()
-
     assert _contents(client.retains) == [["User: second", "Assistant: turn"]]
+
+    up = FlakyClient()
+    nxt, _ = provider({"prefetch_waits_for_retain": False}, client=up)
+    nxt.shutdown()
+    assert _contents(up.retains) == [["User: kept", "Assistant: turn"]]
 
 
 def test_an_operation_the_server_failed_is_retried_there(provider):
@@ -197,9 +202,21 @@ def test_the_status_line_says_when_saves_fail(provider, monkeypatch):
     assert [line.split(" — ", 1)[1] for line in lines] == [
         "saving to memory…",
         "couldn't save to memory yet, will retry (1 waiting)",
-        "1 earlier save(s) to memory failed and were dropped (see the Hermes log)",
+        "1 save(s) to memory keep failing; kept on disk for the next session (see the Hermes log)",
         "saving to memory…",
     ]
+
+
+def test_the_status_line_says_when_the_server_refuses_a_save(provider):
+    lines: list[str] = []
+    client = FlakyClient(failures=1, error=ApiException(status=422, reason="Unprocessable"))
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=client, status_callback=lines.append)
+    instance.sync_turn("refused", "one")
+    instance._retain_queue.join()
+    instance.sync_turn("second", "two")
+    instance.shutdown()
+
+    assert lines[-1].split(" — ", 1)[1] == "1 earlier save(s) to memory failed and were dropped (see the Hermes log)"
 
 
 def test_a_required_pre_compress_checkpoint_is_stored_synchronously_before_compaction(provider):
@@ -326,3 +343,157 @@ def test_a_spool_file_is_sent_by_one_session_only(provider, hermes_env):
 
     assert [c[0] for c in _contents(first.retains + second.retains)] == ["User: left over"]
     assert not list((hermes_env / "hindsight" / "unsent-retains").iterdir())
+
+
+def _not_found() -> ApiException:
+    error = ApiException(status=404, reason="Not Found")
+    error.body = '{"detail":"Not Found"}'
+    return error
+
+
+def test_a_404_retain_is_kept_not_dropped(provider):
+    """#7467: a server that 404s every route (the wrong port, #7466) had each save dropped at once."""
+    wrong = FlakyClient(failures=10_000, error=_not_found())
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=wrong)
+    instance.sync_turn("turn on the wrong port", "reply")
+    instance._retain_queue.join()
+    instance.shutdown()
+    assert instance._retains_dropped == 0
+
+    right = FlakyClient()
+    nxt, _ = provider({"prefetch_waits_for_retain": False}, client=right)
+    nxt.shutdown()
+    assert _contents(right.retains) == [["User: turn on the wrong port", "Assistant: reply"]]
+
+
+def test_saves_that_keep_failing_log_one_error_with_the_url(provider, monkeypatch, caplog):
+    """#7467: 4,916 identical WARNING lines and nothing an operator could page on."""
+    import logging
+
+    monkeypatch.setattr(plugin, "_ENDPOINT_RECHECK_AFTER", 10_000)
+    monkeypatch.setattr(plugin, "_retain_failure_streak", plugin._FailureStreak())
+    wrong = FlakyClient(failures=10_000, error=_not_found())
+    instance, _ = provider({"prefetch_waits_for_retain": False, "api_url": "http://wrong:9178"}, client=wrong)
+    with caplog.at_level(logging.ERROR):
+        for n in range(plugin._RETAIN_ESCALATE_AFTER * 2):
+            instance.sync_turn(f"turn {n}", "reply")
+            instance._retain_queue.join()
+    instance.shutdown()
+
+    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1  # once an hour, not once per save
+    assert f"failing: {plugin._RETAIN_ESCALATE_AFTER} in a row to http://wrong:9178" in errors[0]
+
+
+def test_repeated_404s_make_the_plugin_find_the_endpoint_again(provider, hermes_env, monkeypatch):
+    """#7468: the URL was resolved once, so fixing the config did not help a running process."""
+    monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", lambda url, key=None, timeout=5.0: None)
+    wrong, right = FlakyClient(failures=10_000, error=_not_found()), FlakyClient()
+    instance, _ = provider({"prefetch_waits_for_retain": False, "api_url": "http://wrong:9178"}, client=wrong)
+    monkeypatch.setattr(instance, "_new_cloud_client", lambda: wrong if "wrong" in instance._api_url else right)
+    config_path = hermes_env / "hindsight" / "config.json"
+    for n in range(plugin._ENDPOINT_RECHECK_AFTER):
+        if n == 1:  # the user fixes the config while Hermes keeps running
+            config_path.write_text(json.dumps({"mode": "cloud", "apiKey": "k", "api_url": "http://right:9177"}))
+        instance.sync_turn(f"turn {n}", "reply")
+        instance._retain_queue.join()
+    instance.sync_turn("after the fix", "reply")
+    instance._retain_queue.join()
+    instance.shutdown()
+
+    assert instance._api_url == "http://right:9177"
+    assert wrong.retains == []
+    assert {c[0] for c in _contents(right.retains)} == {
+        *(f"User: turn {n}" for n in range(plugin._ENDPOINT_RECHECK_AFTER)),
+        "User: after the fix",
+    }
+
+
+def test_a_real_hindsight_api_keeps_its_client_on_404s(provider, monkeypatch):
+    monkeypatch.setattr(plugin, "_fetch_hindsight_api_version", lambda url, key=None, timeout=5.0: "1.3.2")
+    client = FlakyClient(failures=10_000, error=_not_found())
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=client)
+    for n in range(plugin._ENDPOINT_RECHECK_AFTER):
+        instance.sync_turn(f"turn {n}", "reply")
+        instance._retain_queue.join()
+    assert instance._client is client
+    instance.shutdown()
+
+
+class BankFlakyClient(FlakyClient):
+    """Fails every retain to the banks in ``down``, until it is emptied."""
+
+    def __init__(self, down: set[str]):
+        super().__init__()
+        self.down = down
+
+    async def aretain_batch(self, **kwargs):
+        self.attempts.append(kwargs)
+        if kwargs["bank_id"] in self.down:
+            raise ConnectionError(f"{kwargs['bank_id']} unreachable")
+        self.retains.append(kwargs)
+        return types.SimpleNamespace(operation_id=kwargs.get("operation_id"), operation_ids=None)
+
+
+def test_a_turn_an_extra_bank_missed_is_sent_to_it_once_it_is_back(provider, monkeypatch):
+    """#7038: an extra bank's failed write was logged and gone, and so was every write in its cooldown."""
+    monkeypatch.setattr(plugin, "_EXTRA_BANK_COOLDOWN", 0.0)
+    client = BankFlakyClient(down={"mirror"})
+    instance, _ = provider(
+        {"prefetch_waits_for_retain": False, "bank_id": "primary", "additional_banks": ["mirror"]}, client=client
+    )
+    instance.sync_turn("first", "one")
+    instance._retain_queue.join()
+    instance.sync_turn("second", "two")  # the mirror is still down: the primary is not held back
+    instance._retain_queue.join()
+    assert [c["bank_id"] for c in client.retains] == ["primary", "primary"]
+
+    client.down.clear()
+    instance.sync_turn("third", "three")
+    instance.shutdown()
+
+    mirrored = [c for c in client.retains if c["bank_id"] == "mirror"]
+    assert sorted(c[0] for c in _contents(mirrored)) == ["User: first", "User: second", "User: third"]
+    # Same operation id as the failed attempt: a write the mirror did get is a replay.
+    first_try = next(c for c in client.attempts if c["bank_id"] == "mirror")
+    assert first_try["operation_id"] in {c["operation_id"] for c in mirrored}
+
+
+def test_an_operation_still_running_at_exit_is_retried_by_the_next_session(provider):
+    """#7038: a one-shot run exits right after its last retain, and the server failed it afterwards."""
+    first = FlakyClient(op_status="pending")
+    instance, _ = provider({"prefetch_waits_for_retain": False}, client=first)
+    instance.sync_turn("last turn", "reply")
+    instance.shutdown()
+    (op_id,) = [c["operation_id"] for c in first.retains]
+
+    later = FlakyClient(op_status="failed")
+    nxt, _ = provider({"prefetch_waits_for_retain": False}, client=later)
+    nxt.sync_turn("next run", "reply")  # the writer checks the left-over op before sending this
+    nxt.shutdown()
+    assert later.retried == [op_id]
+
+
+def test_spool_files_are_private_and_bounded(provider, hermes_env, monkeypatch):
+    """#7038: spool files followed the umask (0644) and nothing capped how many piled up."""
+    monkeypatch.setattr(plugin, "_UNSENT_RETAINS_FILE_LIMIT", 2)
+    monkeypatch.setattr(plugin.HindsightMemoryProvider, "_resend_unsent_retains", lambda self: None)
+    for _ in range(3):
+        instance, _ = provider({"prefetch_waits_for_retain": False}, client=FlakyClient(failures=10_000))
+        instance.sync_turn("left over", "reply")
+        instance._retain_queue.join()
+        instance.shutdown()
+    folder = hermes_env / "hindsight" / "unsent-retains"
+    files = list(folder.iterdir())
+    assert len(files) == 2
+    assert folder.stat().st_mode & 0o777 == 0o700
+    assert all(f.stat().st_mode & 0o777 == 0o600 for f in files)
+
+
+def test_a_spool_file_from_before_this_version_is_still_sent(provider, hermes_env):
+    (spooled,) = _spool_one(provider, hermes_env)
+    spooled.write_text(json.dumps(json.loads(spooled.read_text())["retains"]))  # the old list form
+    up = FlakyClient()
+    second, _ = provider({}, client=up)
+    second.shutdown()
+    assert _contents(up.retains) == [["User: left over", "Assistant: reply"]]
