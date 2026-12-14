@@ -1558,8 +1558,8 @@ class HindsightMemoryProvider(MemoryProvider):
                         exc,
                     )
                     held.add(entry.retain.bank_ids[0])
-                    if extra_bank := self._extra_bank_of(entry.retain):
-                        self._log_bank_failure("retain", extra_bank, exc)  # cooldown, as for a fan-out write
+                if not _retain_error_is_permanent(exc) and (extra_bank := self._extra_bank_of(entry.retain)):
+                    self._log_bank_failure("retain", extra_bank, exc)  # cooldown, as for a fan-out write
                 # Last: it may switch the endpoint, and the lines above name the one that failed. A save
                 # the server refused is dropped, so it is not one the streak's ERROR says is kept.
                 if not _retain_error_is_permanent(exc):
@@ -1581,7 +1581,9 @@ class HindsightMemoryProvider(MemoryProvider):
         return bank_ids[0] if len(bank_ids) == 1 and bank_ids[0] != self._bank_id else ""
 
     def _take_backlog_overflow(self) -> list[_PendingRetain]:
-        """Remove and return the oldest backlog entries past the limit (caller holds the lock)."""
+        """Remove and return the oldest backlog entries past the limit (caller holds the lock). From
+        _send_retain this can take the entry being sent; if that send then succeeds, the next
+        session sends it again: a replay for an async retain, accepted over more bookkeeping."""
         excess = len(self._retain_backlog) - _RETAIN_BACKLOG_LIMIT
         if excess <= 0:
             return []
