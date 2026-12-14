@@ -125,9 +125,9 @@ To try it in a real vault, copy `main.js`, `manifest.json`, and `styles.css` int
 
 > **Edit only this monorepo.** The dedicated repo is generated automatically on release — never commit to it directly.
 
-| Repo                                                                                    | Role                                                                                                                                                                    |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hindsight-integrations/obsidian/` (this monorepo)                                      | **Source of truth.** All code, tests, and the npm package (`@vectorize-io/hindsight-obsidian`) live here.                                                               |
+| Repo                                                                                  | Role                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hindsight-integrations/obsidian/` (this monorepo)                                    | **Source of truth.** All code, tests, and the npm package (`@vectorize-io/hindsight-obsidian`) live here.                                                               |
 | [`hindsightai/hindsight-obsidian`](https://github.com/hindsightai/hindsight-obsidian) | **Generated distribution repo** for BRAT + the Obsidian community store. The release workflow mirrors this folder here (via `git subtree`) and cuts the GitHub Release. |
 
 **Why two repos?** Obsidian's BRAT and community store install from a repo's **latest GitHub Release**. We can't use this monorepo's releases — they pollute the core product's release list and steal the "Latest" badge, and BRAT reads a repo's _latest_ release (the core app), not a tag. So distribution releases go to a dedicated repo.
