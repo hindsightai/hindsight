@@ -1060,6 +1060,10 @@ class DaemonEmbedManager(EmbedManager):
             The caller's "start" is effectively a no-op: the daemon is already up.
             Killing it would race concurrent starts (one process kills the other's
             freshly-started daemon, both rush to rebind the port).
+          * Port occupied by something that answers /health as healthy but is
+            not the Hindsight API (no `api_version` on /version — e.g. a
+            hindsight-worker) → False, neither reused nor killed (issue #7466).
+            Reusing it sent every retain to a server with no memory routes.
           * Port occupied but /health is unreachable, non-200, or does not return
             Hindsight's initialized health payload → treat as a stale daemon and
             attempt to reclaim it, but only after the listener's command line
@@ -1153,7 +1157,7 @@ class DaemonEmbedManager(EmbedManager):
 
         # Ensure port is free before starting (handles stale daemons from version upgrades)
         if not self._clear_port(port):
-            logger.error(f"Cannot start daemon: port {port} is in use by a non-hindsight process")
+            logger.error(f"Cannot start daemon: port {port} is in use by a process that is not a Hindsight API daemon")
             return False
 
         # _clear_port returns True without killing when a healthy hindsight daemon

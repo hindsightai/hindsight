@@ -728,7 +728,7 @@ class ProfileManager:
             port: Port number to check.
 
         Returns:
-            True if daemon is responding.
+            True if the Hindsight API answers on the port.
         """
         response = probe_get(f"http://127.0.0.1:{port}/health", read_timeout=1.0)
         if response is None or response.status_code != 200:
