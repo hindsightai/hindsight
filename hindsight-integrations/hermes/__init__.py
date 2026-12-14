@@ -243,6 +243,27 @@ def _scoped_flag(name: str, default: bool) -> bool:
     return default if not value else value in {"true", "1", "yes", "on"}
 
 
+def _hermes_session_cwd(session_id: str) -> str:
+    """The folder Hermes binds to this session when it passed ``initialize()`` no ``cwd``.
+
+    Gateway-hosted sessions (Desktop, Webapp, ``hermes -z``, Kanban workers) build the agent
+    before Hermes knows a folder, so ``cwd`` never arrives, yet the turn runs inside the
+    session's folder scope (#7040, #7042). Hermes' Relay resolver reads it the way Hermes
+    itself does: the scoped session cwd, then the cwd recorded for the session key, then
+    ``TERMINAL_CWD``. A non-cli platform keeps it off its last step, the process's own
+    directory, which in a gateway is wherever the gateway was launched. Absolute paths only;
+    no folder, or a Hermes without the resolver, is ``""`` and the static bank stays.
+    """
+    try:
+        from agent.relay_cwd import resolve_relay_scope_cwds
+
+        cwd, _turn_cwd = resolve_relay_scope_cwds(None, "", session_id, "memory")
+    except Exception:
+        logger.debug("Hindsight: no session cwd from Hermes", exc_info=True)
+        return ""
+    return cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
+
+
 def _cloud_api_key(config: dict) -> str:
     return config.get("apiKey") or config.get("api_key") or get_secret("HINDSIGHT_API_KEY", "")
 
@@ -768,6 +789,7 @@ class HindsightMemoryProvider(MemoryProvider):
         self._mirror_to_own_bank = False
         self._static_bank_id = "hermes"
         self._project, self._bank_source = "", "bank_id"
+        self._cwd_from_session = False
         self._chat_route = ResolvedConfig({}, "")
         self._extra_bank_down_until: dict[tuple[str, str], float] = {}
         self._additional_bank_ids: list[str] = []
@@ -1653,7 +1675,8 @@ class HindsightMemoryProvider(MemoryProvider):
             self._mode,
             self._api_url,
             self._bank_id,
-            self._bank_source,
+            # Name the fallback: a bank picked from a folder Hermes did not pass is one grep away.
+            f"{self._bank_source}, folder from session cwd" if self._cwd_from_session else self._bank_source,
             self._budget,
             self._memory_mode,
             self._prefetch_method,
@@ -1826,6 +1849,10 @@ class HindsightMemoryProvider(MemoryProvider):
             "project" in _template_fields(tag) for value in tag_settings for tag in _normalize_string_list(value)
         )
         root, cwd_bank, self._project = None, None, ""
+        self._cwd_from_session = False
+        if not self._cwd and (trusted_dirs or uses_project):
+            self._cwd = _hermes_session_cwd(self._session_id)
+            self._cwd_from_session = bool(self._cwd)
         if self._cwd and (trusted_dirs or uses_project):
             try:
                 root = _repository_root(self._cwd)

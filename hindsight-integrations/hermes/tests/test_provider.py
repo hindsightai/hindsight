@@ -979,10 +979,7 @@ def test_a_client_that_cannot_import_makes_the_provider_unavailable(hermes_env, 
     provider = plugin.HindsightMemoryProvider()
     assert provider.is_available() is True and provider.unavailable_reason() == ""
 
-    def _missing(name):
-        raise ModuleNotFoundError(f"No module named '{name}'")
-
-    monkeypatch.setattr(plugin.embedded.importlib, "import_module", _missing)
+    monkeypatch.setattr(plugin.embedded, "_module_is_installed", lambda name: False)
     assert provider.is_available() is False
     assert "hermes gateway restart" in provider.unavailable_reason()
 
