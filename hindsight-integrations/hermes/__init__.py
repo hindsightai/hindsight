@@ -557,9 +557,9 @@ _ENDPOINT_RECHECK_AFTER = 3
 
 
 def _retain_error_is_permanent(exc: BaseException) -> bool:
-    """A 4xx the retain itself causes (any 4xx not listed below: a 400 or 422, say): the same request fails the same way every
-    time. Timeouts, rate limits and endpoint/key errors are not: they pass once the server or the
-    config is fixed."""
+    """A 4xx the retain itself causes (any 4xx but those below: a 400 or 422, say), which fails the
+    same way every time. Timeouts, rate limits and endpoint/key errors are not permanent: they pass
+    once the server or the config is fixed."""
     status = getattr(exc, "status", None)
     return isinstance(status, int) and 400 <= status < 500 and status not in (408, 429, *_ENDPOINT_ERROR_STATUSES)
 
@@ -1570,7 +1570,8 @@ class HindsightMemoryProvider(MemoryProvider):
 
     def _extra_bank_of(self, retain: _PendingRetain) -> str:
         """The extra bank a re-queued single-bank entry is for (#7038), else ''. Its writes go
-        through the same cooldown bookkeeping as the fan-out write that missed it."""
+        through the same cooldown bookkeeping as the fan-out write that missed it. Relies on
+        ``_bank_id`` being this session's resolved primary, the first bank of every fan-out write."""
         bank_ids = retain.bank_ids
         return bank_ids[0] if len(bank_ids) == 1 and bank_ids[0] != self._bank_id else ""
 
