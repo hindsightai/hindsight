@@ -20,7 +20,13 @@ from typing import IO, Any
 import asyncpg
 import typer
 
-from ..config import DEFAULT_DATABASE_SCHEMA, HindsightConfig, load_dotenv_for_entrypoint
+from .._pg_extensions import (
+    MANAGED_EXTENSIONS,
+    STRANDED_EXTENSION_SCHEMAS_SQL,
+    VCHORD_SEARCH_SCHEMAS,
+    vchord_search_path,
+)
+from ..config import DEFAULT_DATABASE_SCHEMA, HindsightConfig, get_config, load_dotenv_for_entrypoint
 from ..db_url import is_oracle_url
 from ..engine.memories import get_memories, sql_memories
 from ..engine.retain.attachment_store import ATTACHMENT_SWEEP_GRACE, reclaim_unreferenced_attachments
@@ -356,6 +362,16 @@ async def _admin_connect(db_url: str) -> asyncpg.Connection:
     conn = await asyncpg.connect(await resolve_database_url(db_url))
     for type_name in ("json", "jsonb"):
         await conn.set_type_codec(type_name, encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
+    if get_config().text_search_extension == "vchord":
+        # vchord's tokenize() and bm25vector live in their own schemas, off the role's default
+        # path on most installs, so repair-bank's keyword rebuild failed with "function
+        # tokenize(...) does not exist" (#7331). Same path the server's connections use.
+        rows = await conn.fetch(
+            STRANDED_EXTENSION_SCHEMAS_SQL.format(names="$1", exclude="$2"),
+            list(MANAGED_EXTENSIONS),
+            list(VCHORD_SEARCH_SCHEMAS),
+        )
+        await conn.execute(f"SET search_path TO {vchord_search_path([row[0] for row in rows])}")
     return conn
 
 
