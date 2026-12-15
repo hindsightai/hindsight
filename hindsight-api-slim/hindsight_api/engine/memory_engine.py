@@ -20221,6 +20221,9 @@ class MemoryEngine(MemoryEngineInterface):
                 the watermark are left untouched, so a retry reads the same window
                 again, and the reason is recorded on the operation and in the model's
                 history.
+            DeferOperation: The page was cleared or edited while the refresh ran
+                (#7454). Nothing was written; the worker reruns the refresh on the
+                page as it is now. Not a failure, so nothing records one.
         """
         await self._authenticate_tenant(request_context)
 
@@ -20746,9 +20749,10 @@ class MemoryEngine(MemoryEngineInterface):
                 )
             if current_row is None:
                 return None
-            # ponytail: refresh writes that carry no content (preserve, failure) rely on this
-            # unlocked read, leaving a millisecond window before their UPDATE; the content
-            # write re-checks under the row lock it already takes below.
+            # Refresh writes that carry no content (preserve, failure) rely on this unlocked
+            # read, which leaves a millisecond window before their UPDATE; taking the row lock
+            # for them too would close it. The content write re-checks under the row lock it
+            # already takes below.
             _refuse_if_moved(current_row)
 
         if document_changed:
