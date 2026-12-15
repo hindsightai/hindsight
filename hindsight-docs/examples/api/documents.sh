@@ -88,14 +88,10 @@ hindsight document delete "$BANK_ID" notes-2024-03-15
 
 # [docs:document-bulk-delete]
 # Preview what deleting every "notes-" document would remove
-curl -s -X POST "${HINDSIGHT_URL}/v1/default/banks/${BANK_ID}/documents/delete" \
-  -H "Content-Type: application/json" \
-  -d '{"id_prefix": "notes-", "dry_run": true}'
+hindsight document delete-many "$BANK_ID" --id-prefix notes- --dry-run
 
-# Run it as one background operation (returns an operation_id)
-curl -s -X POST "${HINDSIGHT_URL}/v1/default/banks/${BANK_ID}/documents/delete" \
-  -H "Content-Type: application/json" \
-  -d '{"id_prefix": "notes-"}'
+# Run it as one background operation
+hindsight document delete-many "$BANK_ID" --id-prefix notes-
 # [/docs:document-bulk-delete]
 
 # =============================================================================

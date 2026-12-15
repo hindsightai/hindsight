@@ -507,18 +507,14 @@ const { data: bulk } = await sdk.deleteDocuments({
 console.log(`Deleting in operation ${bulk.operation_id}`);
 ```
 
-### curl
+### CLI
 
 ```bash
 # Preview what deleting every "notes-" document would remove
-curl -s -X POST "${HINDSIGHT_URL}/v1/default/banks/${BANK_ID}/documents/delete" \
-  -H "Content-Type: application/json" \
-  -d '{"id_prefix": "notes-", "dry_run": true}'
+hindsight document delete-many "$BANK_ID" --id-prefix notes- --dry-run
 
-# Run it as one background operation (returns an operation_id)
-curl -s -X POST "${HINDSIGHT_URL}/v1/default/banks/${BANK_ID}/documents/delete" \
-  -H "Content-Type: application/json" \
-  -d '{"id_prefix": "notes-"}'
+# Run it as one background operation
+hindsight document delete-many "$BANK_ID" --id-prefix notes-
 ```
 
 ### Go
