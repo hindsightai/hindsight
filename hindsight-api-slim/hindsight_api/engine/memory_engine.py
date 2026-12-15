@@ -16609,7 +16609,7 @@ class MemoryEngine(MemoryEngineInterface):
         tokenizer (#6659); with no window (Hindsight Inference) at the Jev-sized default.
 
         Reflect runs on the providers it was measured on (REFLECT_DECISION_MODEL_PROVIDERS); another
-        provider (cloudflare, openai) leaves reflect on agent turns.
+        provider (cloudflare) leaves reflect on agent turns.
         """
         model = self._decision_engine_for("reflect")
         if model is None:
@@ -16618,7 +16618,7 @@ class MemoryEngine(MemoryEngineInterface):
             if not self._reflect_decision_model_unsupported_logged:
                 self._reflect_decision_model_unsupported_logged = True
                 logger.warning(
-                    "Reflect's decision model supports only the hindsight, typesafe and gemini providers, not %r: "
+                    "Reflect's decision model supports only the hindsight, typesafe, gemini and openai providers, not %r: "
                     "reflect keeps agent turns.",
                     model.provider,
                 )
