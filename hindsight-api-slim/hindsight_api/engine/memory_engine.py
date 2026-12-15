@@ -19950,6 +19950,8 @@ class MemoryEngine(MemoryEngineInterface):
                     max_output_tokens=delta_max_tokens,
                     document_tokens=document_tokens,
                     document_budget=doc_max_tokens,
+                    # Fact dates in the bank's zone, like every other prompt (#6441).
+                    tz=bank_timezone(await self._config_resolver.resolve_full_config(bank_id, request_context)),
                 )
                 # Trace the delta call. Unlike the synthesis, this runs on the raw
                 # ``_reflect_llm_config`` outside ``reflect_async``'s trace context,

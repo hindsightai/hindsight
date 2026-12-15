@@ -1,5 +1,7 @@
 """Tests for structured-delta prompt input budgeting."""
 
+from zoneinfo import ZoneInfo
+
 from hindsight_api.engine.reflect.prompts import (
     STRUCTURED_DELTA_SYSTEM_PROMPT,
     _fit_structured_delta_prompt_parts,
@@ -133,6 +135,17 @@ def test_delta_fact_lines_show_their_dates():
     assert "- [world:b] (mentioned 2013-07-01) HWC is 180 litres" in prompt
     assert "- [world:c] no dates" in prompt
     assert "``occurred`` is when the event" in STRUCTURED_DELTA_SYSTEM_PROMPT
+
+
+def test_delta_fact_dates_are_in_the_bank_zone():
+    """Like every other prompt, the fact dates read in the bank's zone (#6441)."""
+    prompt = build_structured_delta_prompt(
+        current_document_json='{"sections": []}',
+        supporting_facts=[{"id": "a", "text": "x", "type": "world", "mentioned_at": "2013-07-01T00:00:00+00:00"}],
+        source_query="topic?",
+        tz=ZoneInfo("Asia/Shanghai"),
+    )
+    assert "- [world:a] (mentioned 2013-07-01 08:00) x" in prompt
 
 
 def test_refresh_context_gives_time_advice_to_full_refresh_only():

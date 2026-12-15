@@ -1739,6 +1739,7 @@ def build_structured_delta_prompt(
     max_input_tokens: int | None = None,
     document_tokens: int | None = None,
     document_budget: int | None = None,
+    tz: tzinfo = timezone.utc,
 ) -> str:
     """Build the user prompt for a structured-delta mental model refresh.
 
@@ -1764,7 +1765,7 @@ def build_structured_delta_prompt(
         fid = f.get("id", "")
         text = (f.get("text") or "").strip().replace("\n", " ")
         ftype = f.get("type", "")
-        dates = fact_dates(f)
+        dates = fact_dates(f, tz)
         fact_lines.append(f"- [{ftype}:{fid}] ({dates}) {text}" if dates else f"- [{ftype}:{fid}] {text}")
     facts_block = "\n".join(fact_lines) if fact_lines else "(no supporting facts retrieved)"
 
