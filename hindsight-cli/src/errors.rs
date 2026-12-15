@@ -500,6 +500,11 @@ mod tests {
     fn transport_errors_without_a_status_keep_their_guidance() {
         for (error, expected) in [
             ("request timeout", "Request timed out"),
+            // What humanize_client_error turns a reqwest timeout into (#7333).
+            (
+                "Request timeout: no answer from the API within the CLI's request timeout",
+                "Request timed out",
+            ),
             ("error sending request", "Cannot connect to Hindsight API"),
             ("failed to lookup DNS name", "Cannot resolve API hostname"),
             ("invalid URL", "Invalid API URL"),
