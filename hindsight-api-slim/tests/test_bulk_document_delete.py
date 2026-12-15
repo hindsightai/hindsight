@@ -135,6 +135,28 @@ async def test_delete_reports_the_dry_run_counts_whatever_the_batching(
     assert graph_maintenance.await_count == 1
 
 
+async def test_bulk_delete_leaves_the_same_ids_in_another_bank_alone(
+    memory: MemoryEngine, request_context: RequestContext, monkeypatch
+):
+    """Document ids are unique only per bank: deleting "A", "B" (or every "git:" document) in one
+    bank must not reach the same ids in another (#3429 is that bug for the single delete)."""
+    monkeypatch.setattr(memory, "submit_async_graph_maintenance", AsyncMock(return_value={"operation_id": "x"}))
+    monkeypatch.setattr(memory, "submit_async_consolidation", AsyncMock(return_value={"operation_id": "y"}))
+    first = await _bank(memory, request_context)
+    second = await _bank(memory, request_context)
+    await _seed_issue_case(memory, first)
+    await _seed_issue_case(memory, second)
+
+    assert await memory.delete_documents(
+        first, DocumentSelector(document_ids=["A", "B"]), request_context=request_context
+    ) == ISSUE_COUNTS
+
+    assert await _document_ids(memory, first, request_context) == ["C"]
+    assert await _document_ids(memory, second, request_context) == ["A", "B", "C"]
+    assert await _total(memory, second, request_context, fact_type="world", consolidation_state="done") == 3
+    assert await _total(memory, second, request_context, fact_type="observation") == 2
+
+
 async def test_filters_select_by_prefix_tags_metadata_and_ids(memory: MemoryEngine, request_context: RequestContext):
     bank_id = await _bank(memory, request_context)
     pool = await memory._get_pool()
@@ -210,4 +232,8 @@ async def test_http_dry_run_and_async_delete(api_client, memory: MemoryEngine, r
     operation_id = run.json()["operation_id"]
     status = await memory.get_operation_status(bank_id, operation_id, request_context=request_context)
     assert status["status"] == "completed"
+    # The progress the docs promise: the same counts as the dry run, plus the selection size.
+    metadata = status["result_metadata"]
+    assert {k: metadata[k] for k in ISSUE_COUNTS.model_dump()} == ISSUE_COUNTS.model_dump()
+    assert metadata["documents_selected"] == 2
     assert await _document_ids(memory, bank_id, request_context) == ["C"]
