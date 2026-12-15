@@ -1690,6 +1690,43 @@ jobs:
         out=$(helm template rel helm/hindsight -s templates/api-deployment.yaml --set api.terminationGracePeriodSeconds=90)
         grep -q 'terminationGracePeriodSeconds: 90' <<<"$out"
 
+    - name: Render topologySpreadConstraints
+      run: |
+        # Unset by default.
+        if helm template rel helm/hindsight --set worker.enabled=true | grep -q topologySpreadConstraints; then exit 1; fi
+        # The global value reaches every workload, each with its own selector;
+        # the worker's own value wins over it.
+        out=$(helm template rel helm/hindsight --set worker.enabled=true \
+          --set tei.reranker.enabled=true --set tei.embedding.enabled=true \
+          --set-json 'topologySpreadConstraints=[{"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"ScheduleAnyway"}]' \
+          --set-json 'worker.topologySpreadConstraints=[{"maxSkew":2,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"DoNotSchedule"}]')
+        echo "$out"
+        test "$(grep -c 'topologySpreadConstraints:' <<<"$out")" = 5
+        test "$(grep -c 'topologyKey: kubernetes.io/hostname' <<<"$out")" = 4
+        for c in api control-plane tei-reranker tei-embedding worker; do
+          grep -A3 'labelSelector:' <<<"$out" | grep -q "app.kubernetes.io/component: $c"
+        done
+        grep -q 'topologyKey: topology.kubernetes.io/zone' <<<"$out"
+
+    - name: Render DB password and tenant API key from separate Secrets
+      run: |
+        # Default external DB: password from the chart Secret, key postgres-password.
+        out=$(helm template rel helm/hindsight --set postgresql.enabled=false -s templates/api-deployment.yaml)
+        grep -A4 'name: POSTGRES_PASSWORD' <<<"$out" | grep -q 'key: postgres-password'
+        out=$(helm template rel helm/hindsight --set postgresql.enabled=false --set worker.enabled=true \
+          --set postgresql.external.existingSecret=db-secret --set postgresql.external.existingSecretPasswordKey=db-pass \
+          --set-json 'api.extraEnv=[{"name":"HINDSIGHT_API_TENANT_API_KEY","valueFrom":{"secretKeyRef":{"name":"tenant-secret","key":"api-key"}}}]' \
+          --set-json 'worker.extraEnv=[{"name":"WORKER_EXTRA","value":"1"}]' \
+          -s templates/api-deployment.yaml -s templates/worker-statefulset.yaml)
+        echo "$out"
+        if grep -q envFrom <<<"$out"; then exit 1; fi
+        test "$(grep -c 'name: db-secret' <<<"$out")" = 2
+        test "$(grep -c 'key: db-pass' <<<"$out")" = 2
+        # The password is defined before the URL that references it.
+        grep -A8 'name: POSTGRES_PASSWORD' <<<"$out" | grep -q 'HINDSIGHT_API_DATABASE_URL'
+        grep -A4 'name: HINDSIGHT_API_TENANT_API_KEY' <<<"$out" | grep -q 'name: tenant-secret'
+        grep -q 'name: WORKER_EXTRA' <<<"$out"
+
   test-standalone-start-script:
     needs: [detect-changes]
     if: >-
@@ -5054,6 +5091,9 @@ jobs:
       # 14 retries, 2s doubling to the 60s cap: ~10 min (#7109, #7114, #7120).
       HINDSIGHT_API_LLM_MAX_RETRIES: "14"
       HINDSIGHT_API_LLM_INITIAL_BACKOFF: "2"
+      # The CLI gives up on a request after 120s by default; the server above retries a
+      # busy LLM for ~10 min, so let the CLI wait it out (#7333).
+      HINDSIGHT_TIMEOUT: "900"
       HINDSIGHT_API_LLM_OPENAI_COMPATIBLE_JSON_MODE: "false"
       HINDSIGHT_API_VLM_PROVIDER: vertexai
       HINDSIGHT_API_VLM_MODEL: google/gemini-2.5-flash-lite
@@ -5131,6 +5171,9 @@ jobs:
       # 14 retries, 2s doubling to the 60s cap: ~10 min (#7109, #7114, #7120).
       HINDSIGHT_API_LLM_MAX_RETRIES: "14"
       HINDSIGHT_API_LLM_INITIAL_BACKOFF: "2"
+      # The CLI gives up on a request after 120s by default; the server above retries a
+      # busy LLM for ~10 min, so let the CLI wait it out (#7333).
+      HINDSIGHT_TIMEOUT: "900"
       HINDSIGHT_API_LLM_OPENAI_COMPATIBLE_JSON_MODE: "false"
       HINDSIGHT_API_VLM_PROVIDER: vertexai
       HINDSIGHT_API_VLM_MODEL: google/gemini-2.5-flash-lite
@@ -5501,6 +5544,9 @@ jobs:
       # 14 retries, 2s doubling to the 60s cap: ~10 min (#7109, #7114, #7120).
       HINDSIGHT_API_LLM_MAX_RETRIES: "14"
       HINDSIGHT_API_LLM_INITIAL_BACKOFF: "2"
+      # The CLI gives up on a request after 120s by default; the server above retries a
+      # busy LLM for ~10 min, so let the CLI wait it out (#7333).
+      HINDSIGHT_TIMEOUT: "900"
       HINDSIGHT_API_LLM_OPENAI_COMPATIBLE_JSON_MODE: "false"
       HINDSIGHT_API_VLM_PROVIDER: vertexai
       HINDSIGHT_API_VLM_MODEL: google/gemini-2.5-flash-lite
@@ -5613,6 +5659,8 @@ jobs:
         HINDSIGHT_API_LLM_OPENAI_COMPATIBLE_JSON_MODE=${{ env.HINDSIGHT_API_LLM_OPENAI_COMPATIBLE_JSON_MODE }}
         HINDSIGHT_API_VLM_PROVIDER=${{ env.HINDSIGHT_API_VLM_PROVIDER }}
         HINDSIGHT_API_VLM_MODEL=${{ env.HINDSIGHT_API_VLM_MODEL }}
+        # Sessions are off by default; the sessions page examples need them.
+        HINDSIGHT_API_ENABLE_SESSIONS=true
         EOF
 
     - name: Start API server
