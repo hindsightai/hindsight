@@ -126,17 +126,23 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
-          reviews="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate 2>/dev/null || echo '[]')"
+          # --paginate emits one JSON array per page; merge them into a single array with
+          # `jq -s add` before filtering, so a PR with >30 reviews (the gate reviews every
+          # push) doesn't produce multi-line jq output that corrupts $GITHUB_OUTPUT.
+          reviews="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate 2>/dev/null | jq -s 'add' 2>/dev/null || echo '[]')"
           # The gate posts reviews as github-actions[bot], stamped with this marker; take
           # the most recent such review's state + body.
           sel='[.[] | select(.user.login=="github-actions[bot]") | select(.body|contains("Automated code-review gate"))] | last'
           prior="$(echo "$reviews" | jq -r "$sel | .state // \"NONE\"" 2>/dev/null || echo NONE)"
           body="$(echo "$reviews" | jq -r "$sel | .body // \"\"" 2>/dev/null || echo "")"
           echo "verdict=$prior" >> "$GITHUB_OUTPUT"
+          # Random heredoc delimiter: the body is LLM output over an attacker-controlled
+          # diff, so a fixed sentinel line inside it could forge further step outputs.
+          delim="PRIOR_BODY_$(openssl rand -hex 16)"
           {
-            echo "body<<__PRIOR_BODY__"
+            echo "body<<$delim"
             echo "$body"
-            echo "__PRIOR_BODY__"
+            echo "$delim"
           } >> "$GITHUB_OUTPUT"
 
       - name: Submit the PR review

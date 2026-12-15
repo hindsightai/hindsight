@@ -55,18 +55,23 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
-          # Best-effort; never fail the job on a lookup.
-          reviews="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate 2>/dev/null || echo '[]')"
+          # Best-effort; never fail the job on a lookup. --paginate emits one JSON array
+          # per page; `jq -s add` merges them so a PR with >30 reviews doesn't yield
+          # multi-line output that corrupts $GITHUB_OUTPUT.
+          reviews="$(gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --paginate 2>/dev/null | jq -s 'add' 2>/dev/null || echo '[]')"
           sel='[.[] | select(.user.login=="github-actions[bot]") | select(.body|contains("Automated code-review gate"))] | last'
           prior="$(echo "$reviews" | jq -r "$sel | .state // \"NONE\"" 2>/dev/null || echo NONE)"
           body="$(echo "$reviews" | jq -r "$sel | .body // \"\"" 2>/dev/null || echo "")"
           files="$(gh pr diff "$PR_NUMBER" -R "$REPO" --name-only 2>/dev/null | head -40 | paste -sd, - || true)"
           echo "verdict=$prior" >> "$GITHUB_OUTPUT"
           echo "files=$files" >> "$GITHUB_OUTPUT"
+          # Random heredoc delimiter: the body is LLM output over an attacker-controlled
+          # diff, so a fixed sentinel line inside it could forge further step outputs.
+          delim="PRIOR_BODY_$(openssl rand -hex 16)"
           {
-            echo "body<<__PRIOR_BODY__"
+            echo "body<<$delim"
             echo "$body"
-            echo "__PRIOR_BODY__"
+            echo "$delim"
           } >> "$GITHUB_OUTPUT"
 
       - name: Retain an override-merge as review feedback
