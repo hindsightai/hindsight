@@ -4,7 +4,7 @@ Each process that loads the ``local`` (SentenceTransformers) models pays for its
 about 1 GB for the default embedder + reranker, most of it PyTorch's runtime rather than
 the weights. Ten local APIs, or a test run with eight xdist workers, hold ten copies.
 
-With sharing on (``HINDSIGHT_API_LOCAL_MODELS_SHARED``, the default), the first process
+With sharing on (``HINDSIGHT_API_LOCAL_MODELS_SHARED``, off by default), the first process
 that needs a model starts a small model server in the background and every later process
 with the *same* model settings uses it over HTTP on 127.0.0.1. Nothing is configured or
 started by hand:
@@ -500,7 +500,7 @@ async def _serve(spec: SharedModelSpec) -> None:
             vectors = await model.encode_documents(body.texts)
         else:
             vectors = await model.encode(body.texts)
-        return web.Response(body=orjson.dumps({"vectors": vectors}), content_type="application/json")
+        return _json(_EmbedResponse(vectors=vectors))
 
     async def rerank(request: web.Request) -> web.Response:
         assert isinstance(model, LocalSTCrossEncoder)
