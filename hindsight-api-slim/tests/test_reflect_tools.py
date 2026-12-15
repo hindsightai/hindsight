@@ -123,11 +123,13 @@ async def test_tool_search_mental_models_exact_empty_scope_selects_global_models
     """An exact empty scope must exclude tagged mental models."""
     conn = MagicMock()
     conn.fetch = AsyncMock(return_value=[])
+    # AsyncMock, not MagicMock: the tool awaits the engine's ranking and its batched
+    # staleness check.
+    engine = AsyncMock()
+    engine._rank_mental_models = AsyncMock(return_value=[])
 
     result = await tool_search_mental_models(
-        # AsyncMock, not MagicMock: the tool awaits the engine's batched staleness
-        # check for whatever rows come back, including none.
-        memory_engine=AsyncMock(),
+        memory_engine=engine,
         conn=conn,
         bank_id="test-global-mental-model-scope",
         query="global summary",
@@ -136,11 +138,9 @@ async def test_tool_search_mental_models_exact_empty_scope_selects_global_models
         tags_match="exact",
     )
 
-    fetch_call = conn.fetch.await_args
-    assert fetch_call is not None
-    query, *args = fetch_call.args
-    assert "(tags IS NULL OR tags = '{}')" in re.sub(r"\s+", " ", query).strip()
-    assert args == ["test-global-mental-model-scope", "[0.1, 0.2]", 5]
+    # The scope reaches the ranking, and renders as "untagged only".
+    tag_filter = engine._rank_mental_models.await_args.kwargs["tag_filter"]
+    assert "(tags IS NULL OR tags = '{}')" in tag_filter.clause(3).sql
     assert result["mental_models"] == []
 
 
