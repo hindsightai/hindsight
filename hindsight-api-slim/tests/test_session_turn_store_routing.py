@@ -148,3 +148,13 @@ def test_the_snippet_is_the_words_around_the_first_match():
 
 def test_a_snippet_with_no_match_starts_at_the_beginning():
     assert turn_snippet("one two three", "missing") == "one two three"
+
+
+async def test_a_store_without_its_own_turn_store_keeps_the_turns_in_postgres(monkeypatch: pytest.MonkeyPatch):
+    """A duck-typed memories store (no ``session_turn_store``) routes every bank to Postgres."""
+    monkeypatch.setattr(memories_mod, "_memories", object())
+    pg = MemoryTurnStore()
+
+    await _every_call(RoutedTurnStore(pg), "own")
+
+    assert pg.calls == EVERY_CALL
