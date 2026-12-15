@@ -366,6 +366,21 @@ async def test_request_delta_operations_retries_unparseable_json_too():
     assert len(llm.calls) == 2
 
 
+@pytest.mark.parametrize("blank", [None, "   ", {}])
+async def test_request_delta_operations_asks_again_after_a_blank_reply(blank):
+    """#7453: a blank reply gets the second chance a bad one does, for the edit and
+    the retraction pass alike; a re-ask that comes back blank too is a failure."""
+    llm = _ScriptedLLM(blank, _GOOD)
+    op_list = await request_delta_operations(llm, system_prompt="sys", user_prompt="usr", scope="test")
+    assert len(op_list.operations) == 1
+    assert len(llm.calls) == 2
+
+    llm = _ScriptedLLM(blank, blank)
+    with pytest.raises(ValueError):
+        await request_delta_operations(llm, system_prompt="sys", user_prompt="usr", scope="test")
+    assert len(llm.calls) == 2
+
+
 _DOC = StructuredDocument(sections=[Section(id="prefs", heading="Preferences", blocks=[Block(id="b1", text="x")])])
 _UNKNOWN_SECTION = '{"operations": [{"op": "append_block", "section_id": "gone", "text": "ok"}]}'
 _KNOWN_SECTION = '{"operations": [{"op": "append_block", "section_id": "prefs", "text": "ok"}]}'
