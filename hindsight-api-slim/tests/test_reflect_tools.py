@@ -126,7 +126,7 @@ async def test_tool_search_mental_models_exact_empty_scope_selects_global_models
     # AsyncMock, not MagicMock: the tool awaits the engine's ranking and its batched
     # staleness check.
     engine = AsyncMock()
-    engine._rank_mental_models = AsyncMock(return_value=[])
+    engine.rank_mental_models = AsyncMock(return_value=[])
 
     result = await tool_search_mental_models(
         memory_engine=engine,
@@ -139,7 +139,7 @@ async def test_tool_search_mental_models_exact_empty_scope_selects_global_models
     )
 
     # The scope reaches the ranking, and renders as "untagged only".
-    tag_filter = engine._rank_mental_models.await_args.kwargs["tag_filter"]
+    tag_filter = engine.rank_mental_models.await_args.kwargs["tag_filter"]
     assert "(tags IS NULL OR tags = '{}')" in tag_filter.clause(3).sql
     assert result["mental_models"] == []
 
@@ -737,3 +737,28 @@ async def test_expand_with_a_bare_string_memory_id_expands_that_id() -> None:
     )
 
     assert captured == {"memory_ids": ["mem-1"]}
+
+
+@pytest.mark.asyncio
+async def test_tool_search_mental_models_honours_the_keyword_switch_and_clamps_the_limit() -> None:
+    """A bank that turned keyword search off gets a vector-only ranking in reflect too, and the
+    model-chosen ``max_results`` is held to the page search API's 1-50 range."""
+    conn = MagicMock()
+    conn.fetch = AsyncMock(return_value=[])
+    engine = AsyncMock()
+    engine.rank_mental_models = AsyncMock(return_value=[])
+
+    await tool_search_mental_models(
+        memory_engine=engine,
+        conn=conn,
+        bank_id="b",
+        query="q",
+        query_embedding=[0.1],
+        max_results=500,
+        enable_text_search=False,
+    )
+
+    kwargs = engine.rank_mental_models.await_args.kwargs
+    assert kwargs["enable_text_search"] is False
+    assert kwargs["limit"] == 50
+    assert kwargs["conn"] is conn

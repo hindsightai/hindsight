@@ -22009,7 +22009,7 @@ class MemoryEngine(MemoryEngineInterface):
         # keep hitting a text index here. Costs one config round trip, the same one
         # recall already pays.
         bank_config = await self._config_resolver.get_bank_config(bank_id, request_context)
-        return await self._rank_mental_models(
+        return await self.rank_mental_models(
             bank_id,
             query,
             list(emb[0]) if emb and emb[0] else None,
@@ -22019,7 +22019,7 @@ class MemoryEngine(MemoryEngineInterface):
             enable_text_search=bool(bank_config.get("enable_text_search", True)),
         )
 
-    async def _rank_mental_models(
+    async def rank_mental_models(
         self,
         bank_id: str,
         query: str,
@@ -22030,7 +22030,7 @@ class MemoryEngine(MemoryEngineInterface):
         pages_only: bool,
         enable_text_search: bool,
         exclude_ids: list[str] | None = None,
-        conn: "DatabaseConnection | None" = None,
+        conn: DatabaseConnection | None = None,
     ) -> list[dict[str, Any]]:
         """The ranking half of :meth:`_hybrid_search_mental_models`: BM25 over the whole page text
         fused with the page vector, for a caller that has already authorized the read and scoped
@@ -22087,21 +22087,23 @@ class MemoryEngine(MemoryEngineInterface):
 
         store = get_memories()
         if store.store_owned_for(bank_id):
+            # The tag scope goes to the store so out-of-scope pages never take a ranked slot;
+            # `exclude_ids` (a handful at most) is dropped at hydration, inside the over-fetch.
             matches = await store.search_pages(
                 bank_id,
                 embedding=embedding,
                 text=query,
                 limit=fetch,
+                tags=tag_filter.tags,
+                tags_match=tag_filter.tags_match,
+                tag_groups=tag_filter.tag_groups,
             )
             if not matches:
                 return []
             order = {m.page_id: i for i, m in enumerate(matches)}
-            # ponytail: the store ranks the whole page set, so a filter applied at hydration can
-            # leave fewer than `limit` hits; push the filter into the store protocol if that bites.
             store_tags = filters(3)
-            backend = await self._get_backend()
-            async with nullcontext(conn) if conn is not None else acquire_with_retry(backend) as conn:
-                rows = await conn.fetch(
+            async with nullcontext(conn) if conn is not None else acquire_with_retry(await self._get_backend()) as db:
+                rows = await db.fetch(
                     f"""
                     SELECT {cols},
                            mm.content, mm.source_query, mm.last_refreshed_at AS updated_at
@@ -22153,8 +22155,7 @@ class MemoryEngine(MemoryEngineInterface):
         if not include_bm25 and emb_str is None:
             return []
 
-        backend = await self._get_backend()
-        async with nullcontext(conn) if conn is not None else acquire_with_retry(backend) as conn:
+        async with nullcontext(conn) if conn is not None else acquire_with_retry(await self._get_backend()) as db:
             # Two binds precede the filter on the vector-only and BM25-only paths, three on the fused one.
             tags_clause = filters(4 if emb_str is not None and include_bm25 else 3)
             if emb_str is not None and not include_bm25:
@@ -22169,7 +22170,7 @@ class MemoryEngine(MemoryEngineInterface):
                     ORDER BY mm.embedding <=> $1::vector
                     LIMIT {limit}
                 """
-                rows = await conn.fetch(sql, emb_str, bank_id, *tags_clause.params)
+                rows = await db.fetch(sql, emb_str, bank_id, *tags_clause.params)
             else:
                 # Same builder the memory-recall BM25 arm uses, so the two paths cannot
                 # drift apart on query shape again — page search used to bind the
@@ -22180,9 +22181,9 @@ class MemoryEngine(MemoryEngineInterface):
                 # config (see migrations), so its stats are read with 'english' too.
                 from .search.bm25_term_selection import build_bm25_query_text
 
-                backend_type = getattr(conn, "backend_type", "postgresql")
+                backend_type = getattr(db, "backend_type", "postgresql")
                 bm25_text = await build_bm25_query_text(
-                    conn,
+                    db,
                     create_sql_dialect(backend_type),
                     tokens=tokens,
                     query_text=query,
@@ -22236,7 +22237,7 @@ class MemoryEngine(MemoryEngineInterface):
                         ORDER BY f.score DESC
                         LIMIT {limit}
                     """
-                    rows = await conn.fetch(sql, emb_str, bank_id, bm25_text, *tags_clause.params)
+                    rows = await db.fetch(sql, emb_str, bank_id, bm25_text, *tags_clause.params)
                 else:
                     # Embedding unavailable → BM25-only fallback (still useful).
                     bm25 = page_bm25_arm(
@@ -22263,7 +22264,7 @@ class MemoryEngine(MemoryEngineInterface):
                         ORDER BY {bm25.order_by}
                         LIMIT {limit}
                     """
-                    rows = await conn.fetch(sql, bank_id, bm25_text, *tags_clause.params)
+                    rows = await db.fetch(sql, bank_id, bm25_text, *tags_clause.params)
 
         return [
             {
