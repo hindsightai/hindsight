@@ -353,7 +353,8 @@ async def _admin_connect(db_url: str) -> asyncpg.Connection:
     ``resolve_database_url`` handles both plain ``postgres://`` (passthrough) and
     ``pg0://`` (boots the embedded server and returns its real libpq URL), so this
     is the only step needed to connect. JSON codecs are registered so ``jsonb``
-    columns decode to Python objects (used by the export row dumps).
+    columns decode to Python objects (used by the export row dumps). On the vchord
+    text-search backend the session ``search_path`` is set as the server's pool sets it.
     """
     _pg0 = parse_pg0_url(db_url)
     is_pg0, instance_name = _pg0.is_pg0, _pg0.instance_name
