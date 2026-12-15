@@ -721,7 +721,8 @@
       "exportBank": "Export Bank",
       "importBank": "Import Bank",
       "cloneBank": "Clone Bank",
-      "knowledgeIngest": "Knowledge ingest"
+      "knowledgeIngest": "Knowledge ingest",
+      "deleteDocuments": "Delete documents"
     },
     "table": {
       "id": "Operation ID",

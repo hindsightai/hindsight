@@ -721,7 +721,8 @@
       "exportBank": "뱅크 내보내기",
       "importBank": "뱅크 가져오기",
       "cloneBank": "뱅크 복제",
-      "knowledgeIngest": "지식 수집"
+      "knowledgeIngest": "지식 수집",
+      "deleteDocuments": "문서 일괄 삭제"
     },
     "table": {
       "id": "작업 ID",

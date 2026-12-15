@@ -721,7 +721,8 @@
       "exportBank": "Bank exportieren",
       "importBank": "Bank importieren",
       "cloneBank": "Bank klonen",
-      "knowledgeIngest": "Wissens-Ingest"
+      "knowledgeIngest": "Wissens-Ingest",
+      "deleteDocuments": "Dokumente löschen"
     },
     "table": {
       "id": "Vorgangs-ID",

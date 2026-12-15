@@ -721,7 +721,8 @@
       "exportBank": "导出记忆库",
       "importBank": "导入记忆库",
       "cloneBank": "克隆记忆库",
-      "knowledgeIngest": "知识导入"
+      "knowledgeIngest": "知识导入",
+      "deleteDocuments": "批量删除文档"
     },
     "table": {
       "id": "操作 ID",
