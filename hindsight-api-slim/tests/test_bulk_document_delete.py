@@ -165,6 +165,35 @@ async def test_filters_select_by_prefix_tags_metadata_and_ids(memory: MemoryEngi
         await memory.preview_delete_documents(bank_id, DocumentSelector(), request_context=request_context)
 
 
+async def test_invalidate_takes_the_bank_row_before_its_memory(memory: MemoryEngine, request_context: RequestContext):
+    """The deadlock in #6979: document delete locks the bank row and then the memories, so an
+    invalidate must take the bank row first too, or the two can each hold what the other needs.
+    Holding the bank row as a delete does must therefore park the invalidate until it is released."""
+    import asyncio
+
+    bank_id = await _bank(memory, request_context)
+    pool = await memory._get_pool()
+    async with pool.acquire() as conn:
+        unit_id = await _document(conn, bank_id, "A")
+
+    async with pool.acquire() as holder:
+        # The lock a document delete takes first, held across the invalidate.
+        tx = holder.transaction()
+        await tx.start()
+        await holder.execute("SELECT bank_id FROM banks WHERE bank_id = $1 FOR NO KEY UPDATE", bank_id)
+        invalidate = asyncio.create_task(
+            memory.update_memory_unit(bank_id, str(unit_id), state="invalidated", request_context=request_context)
+        )
+        await asyncio.sleep(1.0)
+        # Its write transaction is parked on the bank row: the memory has not moved yet. (The
+        # call as a whole would block later anyway, on the consolidation it submits after
+        # commit — so "not done" alone would pass without the bank lock.)
+        assert await _total(memory, bank_id, request_context, fact_type="world") == 1
+        await tx.rollback()
+    assert await asyncio.wait_for(invalidate, timeout=30) is not None
+    assert await _total(memory, bank_id, request_context, fact_type="world") == 0
+
+
 async def test_http_dry_run_and_async_delete(api_client, memory: MemoryEngine, request_context: RequestContext):
     bank_id = await _bank(memory, request_context)
     await _seed_issue_case(memory, bank_id)

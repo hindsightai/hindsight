@@ -521,6 +521,29 @@ curl -s -X POST "${HINDSIGHT_URL}/v1/default/banks/${BANK_ID}/documents/delete" 
   -d '{"id_prefix": "notes-"}'
 ```
 
+### Go
+
+```go
+// Preview what deleting every "meeting-2024-03-15-section-" document would remove
+selector := hindsight.NewDeleteDocumentsRequest()
+selector.SetIdPrefix("meeting-2024-03-15-section-")
+selector.SetDryRun(true)
+preview, _, err := client.DocumentsAPI.DeleteDocuments(ctx, "my-bank").DeleteDocumentsRequest(*selector).Execute()
+if err != nil {
+	log.Fatalf("Failed to preview bulk delete: %v", err)
+}
+counts := preview.GetCounts()
+fmt.Printf("Would delete %d documents, %d memories\n", counts.GetDocuments(), counts.GetMemoryUnits())
+
+// Run it as one background operation
+selector.SetDryRun(false)
+bulk, _, err := client.DocumentsAPI.DeleteDocuments(ctx, "my-bank").DeleteDocumentsRequest(*selector).Execute()
+if err != nil {
+	log.Fatalf("Failed to delete documents: %v", err)
+}
+fmt.Printf("Deleting in operation %s\n", bulk.GetOperationId())
+```
+
 ## List Documents
 
 List documents in a bank with optional filtering by ID, tags, and time.

@@ -12446,10 +12446,7 @@ class MemoryEngine(MemoryEngineInterface):
             any_deleted = any_deleted or bool(done.deleted_ids)
             any_units = any_units or bool(done.units.unit_ids)
             if operation_id:
-                await self._record_operation_progress(
-                    operation_id,
-                    {**tally.counts().model_dump(), "documents_selected": len(document_ids)},
-                )
+                await self._record_bulk_delete_progress(operation_id, tally.counts(), len(document_ids))
 
         if any_deleted:
             try:
@@ -12480,7 +12477,7 @@ class MemoryEngine(MemoryEngineInterface):
         return tally.counts()
 
     async def _delete_document_batch(
-        self, store: Any, bank_id: str, document_ids: list[str], *, delete_traces: bool
+        self, store: "MemoriesExtension", bank_id: str, document_ids: list[str], *, delete_traces: bool
     ) -> "_DeletedDocumentBatch":
         """One transaction of :meth:`delete_documents`: the steps and lock order of
         :meth:`delete_document`, each run once for the batch."""
@@ -12553,10 +12550,14 @@ class MemoryEngine(MemoryEngineInterface):
             orphaned_files=orphaned_files,
         )
 
-    async def _record_operation_progress(self, operation_id: str, progress: dict[str, Any]) -> None:
-        """Merge ``progress`` into the operation's ``result_metadata`` (best-effort)."""
+    async def _record_bulk_delete_progress(
+        self, operation_id: str, counts: DocumentDeleteCounts, documents_selected: int
+    ) -> None:
+        """Merge a bulk delete's running counts into its operation's ``result_metadata``
+        (best-effort: a missed update only delays what the progress shows)."""
         import json
 
+        progress = {**counts.model_dump(), "documents_selected": documents_selected}
         try:
             async with acquire_with_retry(await self._get_backend()) as conn:
                 await conn.execute(
