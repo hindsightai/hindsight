@@ -4704,10 +4704,12 @@ class MemoryEngine(MemoryEngineInterface):
             newer = await self._supersede_by_newer_retain_of_same_document(operation_id)
             if newer:
                 # A replace carries the whole document, so one SENT later and already finished holds
-                # a newer version. This one can only reach here after it by being retried: the claim
-                # predicate runs a document's retains in submission order, but a peer waiting out
-                # its retry delay does not hold the line. Running it would roll the document back
-                # and re-extract the older body (#6763). The orchestrator's own stale check cannot
+                # a newer version. The claim predicate runs a document's queued retains in
+                # submission order, and since #7449 a peer waiting out its retry delay holds the
+                # line too (before that, the retried older version reached here after the newer one,
+                # #6763). A synchronous replace still skips the queue, so a newer one can land while
+                # this one waits. Running it would roll the document back and re-extract the older
+                # body. The orchestrator's own stale check cannot
                 # see this: it compares against when this run STARTED, which is after the newer
                 # version committed. Checked before `retain_batch_async` on purpose: nothing runs,
                 # so the retain's validator hooks and its retain.completed event (written only with
