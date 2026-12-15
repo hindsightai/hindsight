@@ -217,14 +217,41 @@ def _parse_messages_result(raw: dict[str, object]) -> MessagesResult:
     return MessagesResult(is_error=False, error_type=None, text="".join(parts).strip())
 
 
+# Files written by scripts/generate-openapi.sh, scripts/generate-clients.sh and
+# scripts/generate-docs-skill.sh. They only restate the API the reviewed server code
+# defines, yet one new endpoint adds tens of KB of them and pushes the diff past
+# MAX_DIFF_CHARS. Skipping them is safe: the verify-generated-files CI job fails any PR
+# whose generated files differ from what the generators produce, so a hand edit hidden
+# here cannot merge. Hand-written client code (hindsight_client/, go/hindsight_client.go,
+# typescript/src/, rust/src/) stays in the review.
+GENERATED_PATHS = (
+    "hindsight-docs/static/openapi.json",
+    "skills/hindsight-docs/references/**",
+    "hindsight-clients/python/hindsight_client_api/**",
+    "hindsight-clients/python/.openapi-generator/**",
+    "hindsight-clients/typescript/generated/**",
+    "hindsight-clients/go/api/**",
+    "hindsight-clients/go/api_*.go",
+    "hindsight-clients/go/model_*.go",
+    "hindsight-clients/go/client.go",
+    "hindsight-clients/go/configuration.go",
+    "hindsight-clients/go/response.go",
+    "hindsight-clients/go/utils.go",
+)
+
+
 def _get_diff() -> str:
     # Three-dot diff = changes introduced by this branch since its merge-base with the
     # base. Default to origin/main: in CI there is no local `main` branch (the PR head
     # is checked out detached), so a bare `main` ref fails with git exit 128. DIFF_BASE
     # lets a local run override it (e.g. plain `main`).
     base = os.environ.get("DIFF_BASE", "origin/main")
+    excludes = [f":(exclude,glob){p}" for p in GENERATED_PATHS]
     result = subprocess.run(
-        ["git", "diff", f"{base}...HEAD"], capture_output=True, text=True, check=True
+        ["git", "diff", f"{base}...HEAD", "--", ".", *excludes],
+        capture_output=True,
+        text=True,
+        check=True,
     )
     return result.stdout
 
