@@ -842,7 +842,8 @@ async def test_list_returns_previews_and_get_returns_full_request(trace_api_clie
     # list carries only a preview of a long input/output, and GET by id the full one.
     await trace_api_client.put(f"/v1/default/banks/{bank_id}", json={"name": "Trace Bank"})
     prompt = [{"role": "user", "content": "x" * 5000}]
-    reply = "y" * 3000
+    # Two bytes per character: the 2000-byte cut lands inside one, which must be dropped.
+    reply = "é" * 3000
     trace_id = f"preview-{bank_id}"
     token = set_trace_context(LLMTraceContext(bank_id=bank_id, operation="retain", trace_id=trace_id))
     try:
@@ -867,11 +868,10 @@ async def test_list_returns_previews_and_get_returns_full_request(trace_api_clie
         ).json()["items"]
         big = next(i for i in items if i["output"] != "ok")
         small = next(i for i in items if i["output"] == "ok")
-        for value in (big["input"], big["output"]):
-            assert value["_truncated"] is True
-            assert len(value["preview"]) == 2000
-            assert value["_original_chars"] > 2000
-        assert big["input"]["preview"].startswith('[{"role": "user", "content": "xxx')
+        assert big["input"]["_truncated"] is True
+        assert big["input"]["_original_bytes"] > 5000
+        assert big["input"]["preview"] == '[{"role": "user", "content": "' + "x" * (2000 - 30)
+        assert big["output"] == {"_truncated": True, "_original_bytes": 2 + 2 * 3000, "preview": '"' + "é" * 999}
         # Short payloads come back untouched.
         assert small["input"] == [{"role": "user", "content": "hi"}]
 

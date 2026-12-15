@@ -273,7 +273,7 @@ func (r ApiListLlmRequestsRequest) Execute() (*LLMRequestListResponse, *http.Res
 /*
 ListLlmRequests List LLM request traces
 
-List traced LLM requests for a bank, ordered by most recent first. Requires LLM request tracing to be enabled (HINDSIGHT_API_LLM_TRACE_ENABLED). Each item's `input` and `output` are only a short preview, never the full text: a value longer than 2000 characters of JSON is replaced by `{"_truncated": true, "_original_chars": N, "preview": "<first 2000 characters>"}`. Use GET /v1/default/banks/{bank_id}/llm-requests/{request_id} to read one request in full. Requests older than HINDSIGHT_API_LLM_TRACE_RETENTION_DAYS are deleted; `retention_days` in the response says how many days are kept (null = forever).
+List traced LLM requests for a bank, ordered by most recent first. Requires LLM request tracing to be enabled (HINDSIGHT_API_LLM_TRACE_ENABLED). Each item's `input` and `output` are only a short preview, never the full text: a value longer than 2000 bytes of JSON is replaced by `{"_truncated": true, "_original_bytes": N, "preview": "<first 2000 bytes>"}`. Use GET /v1/default/banks/{bank_id}/llm-requests/{request_id} to read one request in full. Requests older than HINDSIGHT_API_LLM_TRACE_RETENTION_DAYS are deleted; `retention_days` in the response says how many days are kept (null = forever).
 
  @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
  @param bankId

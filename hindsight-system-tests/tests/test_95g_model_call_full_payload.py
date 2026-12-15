@@ -42,9 +42,10 @@ async def test_list_shows_a_preview_and_get_returns_the_full_call(client, llm, b
     else:
         raise AssertionError(f"no previewed retain call: {[(r.scope, type(r.input)) for r in rows]}")
 
-    # The list carries only the head of the prompt.
-    assert len(extraction.input["preview"]) == 2000
-    assert extraction.input["_original_chars"] > 2000
+    # The list carries only the head of the prompt: at most 2000 bytes, cut on a
+    # character boundary (a character split by the cut is dropped).
+    assert 1990 <= len(extraction.input["preview"].encode()) <= 2000
+    assert extraction.input["_original_bytes"] > 2000
 
     full = await traces.get_llm_request(bank_id, extraction.id)
     assert full.id == extraction.id and full.scope == extraction.scope

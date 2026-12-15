@@ -628,8 +628,8 @@ class LLMRequestEntry(BaseModel):
     input: Any = Field(
         default=None,
         description="What was sent to the model (messages, texts or documents). In the list endpoint this is "
-        "only a preview: a value longer than 2000 characters of JSON comes back as "
-        '`{"_truncated": true, "_original_chars": N, "preview": "<first 2000 characters>"}`. '
+        "only a preview: a value longer than 2000 bytes of JSON comes back as "
+        '`{"_truncated": true, "_original_bytes": N, "preview": "<first 2000 bytes>"}`. '
         "GET /v1/default/banks/{bank_id}/llm-requests/{request_id} returns the full value.",
     )
     output: Any = Field(
