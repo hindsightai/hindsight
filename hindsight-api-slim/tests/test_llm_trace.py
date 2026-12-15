@@ -11,6 +11,7 @@ import asyncio
 import dataclasses
 import json
 import logging
+import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -836,6 +837,61 @@ async def test_stats_report_time_in_calls_and_failures(trace_api_client, memory,
 
 
 @pytest.mark.asyncio
+async def test_list_returns_previews_and_get_returns_full_request(trace_api_client, memory, bank_id):
+    # A page can hold hundreds of calls with tens of KB of prompt each (#7433): the
+    # list carries only a preview of a long input/output, and GET by id the full one.
+    await trace_api_client.put(f"/v1/default/banks/{bank_id}", json={"name": "Trace Bank"})
+    prompt = [{"role": "user", "content": "x" * 5000}]
+    reply = "y" * 3000
+    trace_id = f"preview-{bank_id}"
+    token = set_trace_context(LLMTraceContext(bank_id=bank_id, operation="retain", trace_id=trace_id))
+    try:
+        for messages, response_content in ((prompt, reply), ([{"role": "user", "content": "hi"}], "ok")):
+            memory._llm_recorder.record_llm_call(
+                provider="openai",
+                model="m",
+                scope="retain_extract_facts",
+                messages=messages,
+                response_content=response_content,
+                input_tokens=1,
+                output_tokens=1,
+                duration=0.1,
+            )
+        await memory._llm_recorder.flush()
+    finally:
+        llm_trace.reset_trace_context(token)
+
+    for group in ("false", "true"):
+        items = (
+            await trace_api_client.get(f"/v1/default/banks/{bank_id}/llm-requests", params={"group": group})
+        ).json()["items"]
+        big = next(i for i in items if i["output"] != "ok")
+        small = next(i for i in items if i["output"] == "ok")
+        for value in (big["input"], big["output"]):
+            assert value["_truncated"] is True
+            assert len(value["preview"]) == 2000
+            assert value["_original_chars"] > 2000
+        assert big["input"]["preview"].startswith('[{"role": "user", "content": "xxx')
+        # Short payloads come back untouched.
+        assert small["input"] == [{"role": "user", "content": "hi"}]
+
+    full = await trace_api_client.get(f"/v1/default/banks/{bank_id}/llm-requests/{big['id']}")
+    assert full.status_code == 200
+    assert full.json() == {**big, "input": prompt, "output": reply}
+
+    # Unknown id, malformed id, unknown bank, and another bank's request: all 404.
+    other_bank = f"{bank_id}_other"
+    await trace_api_client.put(f"/v1/default/banks/{other_bank}", json={"name": "Other"})
+    for url in (
+        f"/v1/default/banks/{bank_id}/llm-requests/{uuid.uuid4()}",
+        f"/v1/default/banks/{bank_id}/llm-requests/not-a-uuid",
+        f"/v1/default/banks/no_such_bank_{bank_id}/llm-requests/{big['id']}",
+        f"/v1/default/banks/{other_bank}/llm-requests/{big['id']}",
+    ):
+        assert (await trace_api_client.get(url)).status_code == 404, url
+
+
+@pytest.mark.asyncio
 async def test_list_empty(trace_api_client, bank_id):
     await trace_api_client.put(f"/v1/default/banks/{bank_id}", json={"name": "Trace Bank"})
     response = await trace_api_client.get(f"/v1/default/banks/{bank_id}/llm-requests")
@@ -888,6 +944,9 @@ async def test_llm_requests_read_returns_empty_on_oracle(trace_api_client, bank_
     stats = await trace_api_client.get(f"/v1/default/banks/{bank_id}/llm-requests/stats")
     assert stats.status_code == 200
     assert stats.json()["buckets"] == []
+
+    one = await trace_api_client.get(f"/v1/default/banks/{bank_id}/llm-requests/{uuid.uuid4()}")
+    assert one.status_code == 404
 
 
 @pytest.mark.asyncio

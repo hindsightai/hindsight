@@ -15069,17 +15069,40 @@ class MemoryEngine(MemoryEngineInterface):
 
     # ==================== LLM request tracing read methods ====================
 
-    # Column list shared by the flat and grouped llm_requests queries.
-    _LLM_REQUEST_COLUMNS = (
+    # Every llm_requests column the read API returns, except input and output.
+    _LLM_REQUEST_META_COLUMNS = (
         "id, bank_id, operation, scope, trace_id, span_id, parent_span_id, "
         "provider, model, status, started_at, ended_at, duration_ms, "
         "input_tokens, output_tokens, cached_tokens, thoughts_tokens, total_tokens, "
-        "input, output, error, llm_info, metadata"
+        "error, llm_info, metadata"
     )
+    # How much of a call's input and output the list returns. A page can hold
+    # hundreds of calls, each with a prompt of tens of KB (#7433); the full
+    # payload is served one call at a time by get_llm_request.
+    _LLM_REQUEST_PREVIEW_CHARS = 2000
+
+    @classmethod
+    def _llm_request_preview_columns(cls) -> str:
+        """Columns for the list: input/output cut to a preview inside Postgres.
+
+        A payload longer than the preview comes back as the same marker the
+        recorder writes when it truncates (``{"_truncated", "_original_chars",
+        "preview"}``), so the full text never leaves the database.
+        """
+        n = cls._LLM_REQUEST_PREVIEW_CHARS
+
+        def preview(col: str) -> str:
+            return (
+                f"CASE WHEN {col} IS NULL OR length({col}::text) <= {n} THEN {col} "
+                f"ELSE jsonb_build_object('_truncated', true, '_original_chars', length({col}::text), "
+                f"'preview', left({col}::text, {n})) END AS {col}"
+            )
+
+        return f"{cls._LLM_REQUEST_META_COLUMNS}, {preview('input')}, {preview('output')}"
 
     @staticmethod
     def _llm_request_entry(conn: Any, row: Any) -> LLMRequestEntry:
-        """Map a llm_requests row (selected via _LLM_REQUEST_COLUMNS) to the model."""
+        """Map a llm_requests row (meta columns plus input and output) to the model."""
         return LLMRequestEntry(
             id=str(row["id"]),
             bank_id=row["bank_id"],
@@ -15235,7 +15258,7 @@ class MemoryEngine(MemoryEngineInterface):
 
         where_sql = " AND ".join(where_clauses)
         table = fq_table("llm_requests")
-        cols = self._LLM_REQUEST_COLUMNS
+        cols = self._llm_request_preview_columns()
 
         backend = await self._get_backend()
         async with acquire_with_retry(backend) as conn:
@@ -15297,6 +15320,39 @@ class MemoryEngine(MemoryEngineInterface):
             items=items,
             retention_days=self._llm_trace_retention_days(),
         )
+
+    async def get_llm_request(
+        self,
+        bank_id: str,
+        request_id: str,
+        *,
+        request_context: "RequestContext",
+    ) -> LLMRequestEntry | None:
+        """One traced LLM request with its full input and output.
+
+        Returns None when the bank does not exist, or the request does not
+        exist in this bank.
+        """
+        try:
+            request_uuid = uuid.UUID(request_id)
+        except ValueError:
+            return None
+        if await self.get_bank_profile(bank_id, request_context=request_context) is None:
+            return None
+        await self._refuse_bank_wide_if_scoped(bank_id, request_context, "read the bank's LLM requests")
+        if _is_oracle():
+            # llm_requests is PostgreSQL-only; see list_llm_requests.
+            return None
+
+        backend = await self._get_backend()
+        async with acquire_with_retry(backend) as conn:
+            row = await conn.fetchrow(
+                f"SELECT {self._LLM_REQUEST_META_COLUMNS}, input, output "
+                f"FROM {fq_table('llm_requests')} WHERE id = $1 AND bank_id = $2",
+                request_uuid,
+                bank_id,
+            )
+            return self._llm_request_entry(conn, row) if row is not None else None
 
     async def llm_request_stats(
         self,
