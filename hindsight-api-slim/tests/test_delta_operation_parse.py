@@ -187,8 +187,13 @@ def test_blocks_coercion_does_not_touch_non_block_text_fields():
         parse_delta_operation_list(raw)
 
 
-def test_parse_delta_operation_list_empty():
-    assert parse_delta_operation_list("").operations == []
+@pytest.mark.parametrize("raw", [None, "", "   \n", {}, "{}"])
+def test_parse_delta_operation_list_blank_reply_is_refused(raw):
+    """#7453: a reply with no operations array decided nothing. Taking it as zero
+    ops let the refresh advance its watermark past facts nobody read; refusing it
+    sends it to the fallback model and the re-ask instead."""
+    with pytest.raises(ValueError):
+        parse_delta_operation_list(raw)
 
 
 def test_parse_delta_operation_list_empty_operations_is_noop():
