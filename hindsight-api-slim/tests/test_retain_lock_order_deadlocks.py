@@ -1,4 +1,5 @@
-"""Retain's writers take shared rows in ascending id order, so two retains cannot deadlock.
+"""Retain's writers, and the paths that remove memories, take shared rows in a fixed order,
+so they cannot deadlock against each other or against graph maintenance.
 
 The database tests hold one row the way a concurrent writer does, let the code under test
 block on it, then ask for a second row. If the code under test took that second row out of
@@ -294,5 +295,5 @@ async def test_removing_a_memory_does_not_deadlock_against_relink(
 
     # Document delete retries a deadlock as a whole transaction, which would hide it.
     assert "Deadlock detected" not in caplog.text
-    async with pool.acquire() as conn:
-        assert await conn.fetchval("SELECT count(*) FROM memory_units WHERE id = $1", gone) == 0
+    units = (await memory.list_memory_units(bank_id, request_context=request_context))["items"]
+    assert str(gone) not in {unit["id"] for unit in units}
