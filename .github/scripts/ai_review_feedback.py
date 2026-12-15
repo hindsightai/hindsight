@@ -207,9 +207,20 @@ def main() -> int:
 
     try:
         _retain(lesson)
+    except urllib.error.HTTPError as exc:
+        # Surface the status + a truncated body (the API's error description — not our key,
+        # which went only in the Authorization header) so a misconfigured endpoint or an
+        # under-scoped credential is diagnosable from the job log. Still fail-open.
+        try:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+        except Exception:  # noqa: BLE001 — diagnostics only; never raise from the fail-open path
+            detail = "<unreadable response body>"
+        print(f"NOTE: review-feedback retain skipped (HTTP {exc.code}: {detail}).", file=sys.stderr)
+        return 0
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        # Fail-open: a learning write that doesn't land is not a CI failure. URLError
-        # covers HTTPError; TimeoutError and ValueError cover a slow or malformed response.
+        # Fail-open: a learning write that doesn't land is not a CI failure. URLError covers
+        # the non-HTTP transport errors; TimeoutError / ValueError cover a slow or malformed
+        # response.
         print(f"NOTE: review-feedback retain skipped ({type(exc).__name__}).", file=sys.stderr)
         return 0
 
