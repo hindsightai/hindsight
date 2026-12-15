@@ -772,11 +772,12 @@ async def test_rank_mental_models_hands_the_tag_scope_to_an_external_store() -> 
     from unittest.mock import patch
 
     from hindsight_api.engine.memory_engine import MemoryEngine, PageTagFilter
+    from hindsight_api.engine.search.tags import TagGroupLeaf
 
     store = MagicMock()
     store.store_owned_for = MagicMock(return_value=True)
     store.search_pages = AsyncMock(return_value=[])
-    groups = [{"tags": ["team"], "match": "any"}]
+    groups = [TagGroupLeaf(tags=["team"], match="any")]
     with patch("hindsight_api.engine.memories.get_memories", return_value=store):
         await MemoryEngine._rank_mental_models(
             SimpleNamespace(),  # type: ignore[arg-type]
