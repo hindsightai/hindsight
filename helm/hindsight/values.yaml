@@ -106,12 +106,18 @@ api:
   # Pod affinity/anti-affinity (overrides global affinity for this component)
   # affinity: {}
 
-  # Spread api replicas across nodes (overrides global topologySpreadConstraints;
-  # labelSelector defaults to the api's selector labels)
+  # Spread api replicas across nodes (overrides global topologySpreadConstraints).
+  # labelSelector may be left out: the chart fills in the api's selector labels
+  # (the "hindsight.api.selectorLabels" helper), shown here written out.
   # topologySpreadConstraints:
   #   - maxSkew: 1
   #     topologyKey: kubernetes.io/hostname
   #     whenUnsatisfiable: DoNotSchedule
+  #     labelSelector:
+  #       matchLabels:
+  #         app.kubernetes.io/name: hindsight
+  #         app.kubernetes.io/instance: <release name>
+  #         app.kubernetes.io/component: api
 
   # Persistent volume for local model cache (reranker, embeddings)
   # Models are downloaded to /home/hindsight/.cache on first use.
@@ -504,9 +510,9 @@ affinity: {}
 
 # Pod topology spread constraints (applied to api, worker, controlPlane,
 # tei.reranker and tei.embedding unless overridden per-component with their own
-# topologySpreadConstraints). A constraint without a labelSelector gets the
-# component's selector labels, so this one list spreads each component's own
-# replicas. Unset by default.
+# topologySpreadConstraints; not the bundled PostgreSQL, which runs one pod).
+# A constraint without a labelSelector gets the component's selector labels, so
+# this one list spreads each component's own replicas. Unset by default.
 # topologySpreadConstraints:
 #   - maxSkew: 1
 #     topologyKey: kubernetes.io/hostname
@@ -514,12 +520,6 @@ affinity: {}
 #   - maxSkew: 1
 #     topologyKey: topology.kubernetes.io/zone
 #     whenUnsatisfiable: ScheduleAnyway
-#     # Explicit selector, same labels the chart fills in for the api:
-#     # labelSelector:
-#     #   matchLabels:
-#     #     app.kubernetes.io/name: hindsight
-#     #     app.kubernetes.io/instance: <release name>
-#     #     app.kubernetes.io/component: api
 
 # TEI (Text Embeddings Inference) - optional standalone deployments
 # for reranking and/or embedding models
