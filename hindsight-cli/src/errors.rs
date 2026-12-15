@@ -121,7 +121,8 @@ fn format_error_message(err: &anyhow::Error, api_url: &str) -> String {
             "Network latency is too high".bright_white(),
             "Try:".bright_green(),
             "Check if the API server is healthy".bright_white(),
-            "Try again with a better network connection".bright_white()
+            "Wait longer: set HINDSIGHT_TIMEOUT=<seconds>, or `timeout = <seconds>` in the config file"
+                .bright_white()
         );
     }
 
