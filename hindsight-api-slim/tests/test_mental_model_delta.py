@@ -31,8 +31,10 @@ import pytest
 from hindsight_api import MemoryEngine, RequestContext
 from hindsight_api.engine.llm_wrapper import LLMConfig
 from hindsight_api.engine.maintenance import MaintenanceLoop
+from hindsight_api.engine.memories import get_memories
 from hindsight_api.engine.response_models import LLMCallResult, ReflectResult, TokenUsage
 from hindsight_api.engine.retain import embedding_utils
+from hindsight_api.engine.schema import fq_store_table
 from tests.conftest import stub_refresh_has_sources
 
 
@@ -1081,6 +1083,8 @@ class TestDeltaRefreshPlumbing:
         patch_llm_call(memory, returns="should-not-be-called")
         original_update = memory.update_mental_model
 
+        # Raw SQL on purpose: the race needs a write held open in a transaction, which no
+        # engine API can express, and updated_at (its start time) is what the bug is about.
         # Writer A: starts first and stays open through the refresh's reads.
         writer_a = await memory._pool.acquire()
         tx_a = writer_a.transaction()
@@ -1142,12 +1146,10 @@ class TestDeltaRefreshPlumbing:
             assert await memory.compute_mental_model_is_stale(conn, bank_id, mm_row) is True
 
         # The next delta read, from the saved watermark, includes A.
-        from hindsight_api.engine.memories import get_memories
-
         async with memory._pool.acquire() as conn:
             pending = await get_memories().memories_updated_between(
                 conn=conn,
-                fq_table=lambda t: t,
+                fq_table=fq_store_table,
                 bank_id=bank_id,
                 until=a_updated_at + timedelta(minutes=1),
                 since=watermark,
