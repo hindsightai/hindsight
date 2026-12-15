@@ -32,7 +32,7 @@ from ..schema import fq_table
 from ..search.retrieval import tokenize_query
 from ..sql import create_sql_dialect
 from ..sql.postgresql import page_bm25_arm
-from .models import SessionSearchHit, SessionTurn
+from .models import SessionSearchHit, SessionSettings, SessionTurn
 
 _TURN = TypeAdapter(SessionTurn)
 # Words around a hit, as Hatchery's search_sessions shows them (~32 tokens).
@@ -484,7 +484,7 @@ async def iter_store_turn_rows(store: TurnStore, conn_or_backend: Any, bank_id: 
             bank_id,
         )
     for s in sessions:
-        index_tool_output = (_json(s["settings"]) or {}).get("index_tool_output", True)
+        index_tool_output = SessionSettings.model_validate(_json(s["settings"]) or {}).index_tool_output
         from_seq = 1
         while True:
             turns = await store.read(bank_id, s["session_id"], from_seq=from_seq, to_seq=None, limit=_EXPORT_PAGE)
