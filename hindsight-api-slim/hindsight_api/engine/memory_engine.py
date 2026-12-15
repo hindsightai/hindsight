@@ -19023,7 +19023,9 @@ class MemoryEngine(MemoryEngineInterface):
         refresh has stamped since the migration backfill). A still-uncommitted straddling
         row is excluded from the max, so when it commits it stays newer than the watermark
         and is caught next time; ``None`` leaves the column untouched, so an in-flight
-        first row is not skipped.
+        first row is not skipped. On Postgres the watermark is also kept below the start
+        of the oldest still-open write (``_cap_below_open_writes``), so a write that
+        started before the newest row seen but commits after it is not skipped (#7477).
 
         ``newest_in_scope`` is the same reading *unclamped*, bounded below by the delta
         window's ``created_after``, and is what the refresh's emptiness check (#3875)
