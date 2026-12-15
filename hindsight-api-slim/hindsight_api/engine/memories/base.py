@@ -1440,8 +1440,8 @@ class MemoriesExtension(Extension, ABC):
         """Pure vector search over the bank's pages.
 
         **No longer called by the engine**: reflect ranks pages with :meth:`search_pages` since
-        #6010, because a page vector alone only sees the start of the page. Kept so stores that
-        implement it keep loading. Remove in 2.x.
+        #6010, because a page vector alone only sees the start of the page. Kept for
+        extension-API compatibility. Remove in 2.x.
 
         Separate from :meth:`search_pages` because the two want different answers, not
         different tunings of one: this one reports ``score`` as a **similarity in [0, 1]**, which

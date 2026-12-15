@@ -174,7 +174,7 @@ async def tool_search_mental_models(
     # whose answer sits further down used to rank below one whose opening merely sounds closer
     # (#6010). The tag scope and `exclude_ids` are pushed into each arm rather than applied
     # afterwards: a hit discarded here would already have taken a top-k slot.
-    ranked = await memory_engine.rank_mental_models(
+    ranked = await memory_engine._rank_mental_models(
         bank_id,
         query,
         list(query_embedding) if query_embedding else None,

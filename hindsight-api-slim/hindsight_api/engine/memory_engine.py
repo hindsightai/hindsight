@@ -22009,7 +22009,7 @@ class MemoryEngine(MemoryEngineInterface):
         # keep hitting a text index here. Costs one config round trip, the same one
         # recall already pays.
         bank_config = await self._config_resolver.get_bank_config(bank_id, request_context)
-        return await self.rank_mental_models(
+        return await self._rank_mental_models(
             bank_id,
             query,
             list(emb[0]) if emb and emb[0] else None,
@@ -22019,7 +22019,7 @@ class MemoryEngine(MemoryEngineInterface):
             enable_text_search=bool(bank_config.get("enable_text_search", True)),
         )
 
-    async def rank_mental_models(
+    async def _rank_mental_models(
         self,
         bank_id: str,
         query: str,

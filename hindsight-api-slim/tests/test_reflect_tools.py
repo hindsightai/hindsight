@@ -126,7 +126,7 @@ async def test_tool_search_mental_models_exact_empty_scope_selects_global_models
     # AsyncMock, not MagicMock: the tool awaits the engine's ranking and its batched
     # staleness check.
     engine = AsyncMock()
-    engine.rank_mental_models = AsyncMock(return_value=[])
+    engine._rank_mental_models = AsyncMock(return_value=[])
 
     result = await tool_search_mental_models(
         memory_engine=engine,
@@ -139,7 +139,7 @@ async def test_tool_search_mental_models_exact_empty_scope_selects_global_models
     )
 
     # The scope reaches the ranking, and renders as "untagged only".
-    tag_filter = engine.rank_mental_models.await_args.kwargs["tag_filter"]
+    tag_filter = engine._rank_mental_models.await_args.kwargs["tag_filter"]
     assert "(tags IS NULL OR tags = '{}')" in tag_filter.clause(3).sql
     assert result["mental_models"] == []
 
@@ -746,7 +746,7 @@ async def test_tool_search_mental_models_honours_the_keyword_switch_and_clamps_t
     conn = MagicMock()
     conn.fetch = AsyncMock(return_value=[])
     engine = AsyncMock()
-    engine.rank_mental_models = AsyncMock(return_value=[])
+    engine._rank_mental_models = AsyncMock(return_value=[])
 
     await tool_search_mental_models(
         memory_engine=engine,
@@ -758,7 +758,38 @@ async def test_tool_search_mental_models_honours_the_keyword_switch_and_clamps_t
         enable_text_search=False,
     )
 
-    kwargs = engine.rank_mental_models.await_args.kwargs
+    kwargs = engine._rank_mental_models.await_args.kwargs
     assert kwargs["enable_text_search"] is False
     assert kwargs["limit"] == 50
     assert kwargs["conn"] is conn
+
+
+@pytest.mark.asyncio
+async def test_rank_mental_models_hands_the_tag_scope_to_an_external_store() -> None:
+    """A store-owned bank gets the tag scope inside its search, so out-of-scope pages never
+    take a ranked slot (Postgres re-applies it at hydration, but only to what came back)."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from hindsight_api.engine.memory_engine import MemoryEngine, PageTagFilter
+
+    store = MagicMock()
+    store.store_owned_for = MagicMock(return_value=True)
+    store.search_pages = AsyncMock(return_value=[])
+    groups = [{"tags": ["team"], "match": "any"}]
+    with patch("hindsight_api.engine.memories.get_memories", return_value=store):
+        await MemoryEngine._rank_mental_models(
+            SimpleNamespace(),  # type: ignore[arg-type]
+            "b",
+            "q",
+            [0.1],
+            limit=5,
+            tag_filter=PageTagFilter(tags=["user_a"], tags_match="all_strict", tag_groups=groups),
+            pages_only=False,
+            enable_text_search=True,
+        )
+
+    kwargs = store.search_pages.await_args.kwargs
+    assert kwargs["tags"] == ["user_a"]
+    assert kwargs["tags_match"] == "all_strict"
+    assert kwargs["tag_groups"] == groups
