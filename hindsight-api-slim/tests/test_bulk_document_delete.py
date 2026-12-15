@@ -147,9 +147,10 @@ async def test_bulk_delete_leaves_the_same_ids_in_another_bank_alone(
     await _seed_issue_case(memory, first)
     await _seed_issue_case(memory, second)
 
-    assert await memory.delete_documents(
-        first, DocumentSelector(document_ids=["A", "B"]), request_context=request_context
-    ) == ISSUE_COUNTS
+    assert (
+        await memory.delete_documents(first, DocumentSelector(document_ids=["A", "B"]), request_context=request_context)
+        == ISSUE_COUNTS
+    )
 
     assert await _document_ids(memory, first, request_context) == ["C"]
     assert await _document_ids(memory, second, request_context) == ["A", "B", "C"]
