@@ -1482,6 +1482,7 @@
     "actionUpdateMemory": "Actualizar memoria",
     "actionUpdateDocument": "Actualizar documento",
     "actionDeleteDocument": "Eliminar documento",
+    "actionDeleteDocuments": "Eliminar documentos",
     "actionReprocessDocument": "Reprocesar documento",
     "actionImportDocuments": "Importar documentos",
     "actionExportDocuments": "Exportar documentos",

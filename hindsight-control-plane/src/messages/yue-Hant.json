@@ -1482,6 +1482,7 @@
     "actionUpdateMemory": "更新記憶",
     "actionUpdateDocument": "更新文件",
     "actionDeleteDocument": "刪除文件",
+    "actionDeleteDocuments": "批量刪除文件",
     "actionReprocessDocument": "重新處理文件",
     "actionImportDocuments": "匯入文件",
     "actionExportDocuments": "匯出文件",

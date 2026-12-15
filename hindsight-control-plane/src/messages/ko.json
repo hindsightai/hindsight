@@ -1482,6 +1482,7 @@
     "actionUpdateMemory": "메모리 업데이트",
     "actionUpdateDocument": "문서 업데이트",
     "actionDeleteDocument": "문서 삭제",
+    "actionDeleteDocuments": "문서 일괄 삭제",
     "actionReprocessDocument": "문서 재처리",
     "actionImportDocuments": "문서 가져오기",
     "actionExportDocuments": "문서 내보내기",

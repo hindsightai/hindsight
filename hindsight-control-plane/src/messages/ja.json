@@ -1482,6 +1482,7 @@
     "actionUpdateMemory": "メモリを更新",
     "actionUpdateDocument": "ドキュメントを更新",
     "actionDeleteDocument": "ドキュメントを削除",
+    "actionDeleteDocuments": "ドキュメントを一括削除",
     "actionReprocessDocument": "ドキュメントを再処理",
     "actionImportDocuments": "ドキュメントをインポート",
     "actionExportDocuments": "ドキュメントをエクスポート",
