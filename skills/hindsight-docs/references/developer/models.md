@@ -1703,8 +1703,6 @@ Answers short typed questions (yes or no, pick one of these, how likely is this)
 
 <ModelProviderSearch only="decision" />
 
-Reflect and page refresh support only `hindsight`, `typesafe`, `gemini` and `openai` for now. With another provider they keep their LLM-only path and log a warning, while recall and consolidation still use it. To pair another provider with one of those for reflect, override the reflect provider with `HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER` and its `_API_KEY`.
-
 When the endpoint serves another model than the provider's default, also set `HINDSIGHT_API_DECISION_MODEL_MODEL` and `HINDSIGHT_API_DECISION_MODEL_TOKENIZER`, and set `HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS` to that model's context window less a margin. On Hindsight Inference it is not needed: it fits each request to the window of the model that serves it.
 
 ### Hindsight Inference {#decision-hindsight}
@@ -1739,7 +1737,7 @@ export HINDSIGHT_API_DECISION_MODEL_API_KEY=your-typesafe-key
 
 ### Cloudflare Clef {#decision-cloudflare}
 
-[Clef](https://blog.cloudflare.com/clef-decision-models) on Workers AI, `clef` or `clef-flash`. Used by recall and consolidation.
+[Clef](https://blog.cloudflare.com/clef-decision-models) on Workers AI, `clef` or `clef-flash`. Used by every operation: recall, consolidation, reflect and pages.
 
 <ProviderSetup>
 
