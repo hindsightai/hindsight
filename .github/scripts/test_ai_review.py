@@ -337,7 +337,8 @@ class GetDiffTests(unittest.TestCase):
 
             cwd = os.getcwd()
             try:
-                os.chdir(d)
+                # From a subdirectory: the diff must still cover the whole repo.
+                os.chdir(pathlib.Path(d, "hindsight-clients"))
                 with mock.patch.dict(os.environ, {"DIFF_BASE": "main"}):
                     diff = ar._get_diff()
             finally:
