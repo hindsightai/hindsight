@@ -477,10 +477,9 @@ async def _iter_bank_row_pages(conn_or_backend: Any, table: str, bank_id: str) -
 def _session_turn_pages(conn_or_backend: Any, bank_id: str) -> AsyncIterator[list[dict]]:
     """The bank's session turns from wherever they live: the table, or the bank's memories store
     when it keeps them (``MemoriesExtension.session_turn_store``)."""
-    from ..memories import get_memories
-    from ..sessions.turns import iter_store_turn_rows
+    from ..sessions.turns import iter_store_turn_rows, store_turn_store
 
-    store = get_memories().session_turn_store(bank_id)
+    store = store_turn_store(bank_id)
     if store is None:
         return _iter_session_seq_pages(conn_or_backend, bank_id, "session_turns")
     return iter_store_turn_rows(store, conn_or_backend, bank_id)

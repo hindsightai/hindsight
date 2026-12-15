@@ -49,7 +49,7 @@ from ..retain.types import (
     pack_embedding,
 )
 from ..schema import fq_table
-from ..sessions.turns import index_restored_turns, restore_store_turns
+from ..sessions.turns import index_restored_turns, restore_store_turns, store_turn_store
 from .schema import (
     HISTORY_TABLES,
     SCHEMA_VERSION,
@@ -1520,9 +1520,7 @@ async def _restore_bank(
             bank_rows_json_encoding=bank_rows_json_encoding,
         )
         # Into wherever the bank keeps its turns: the table, or its memories store.
-        from ..memories import get_memories
-
-        turn_store = get_memories().session_turn_store(bank_id)
+        turn_store = store_turn_store(bank_id)
         if turn_store is None:
             await _restore_rows(
                 backend,

@@ -419,6 +419,18 @@ async def index_restored_turns(conn_or_backend: Any, bank_id: str) -> None:
         )
 
 
+def store_turn_store(bank_id: str) -> TurnStore | None:
+    """The bank's memories store's own turn store, or None when its turns stay in Postgres.
+
+    Read off the store rather than called through the interface: a duck-typed memories store that
+    does not subclass ``MemoriesExtension`` has no ``session_turn_store``, and keeps its turns in
+    Postgres as before."""
+    from ..memories import get_memories
+
+    method = getattr(get_memories(), "session_turn_store", None)
+    return method(bank_id) if method is not None else None
+
+
 class RoutedTurnStore(TurnStore):
     """Each bank's turns where its memories store keeps them: the store's own turn store when it
     has one (``MemoriesExtension.session_turn_store``), else Postgres. Asked per call, as every
@@ -429,9 +441,7 @@ class RoutedTurnStore(TurnStore):
         self._pg = postgres
 
     def _for(self, bank_id: str) -> TurnStore:
-        from ..memories import get_memories
-
-        return get_memories().session_turn_store(bank_id) or self._pg
+        return store_turn_store(bank_id) or self._pg
 
     async def append(
         self, conn: Any, bank_id: str, session_id: str, turns: list[SessionTurn], *, index_tool_output: bool
