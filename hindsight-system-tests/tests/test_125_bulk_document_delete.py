@@ -13,6 +13,8 @@ remove the observation, and leave the surviving document and its fact whole.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import pytest
 from hindsight_client_api.models.delete_documents_request import DeleteDocumentsRequest
 
@@ -25,11 +27,20 @@ KEPT = "Alice wrote the release notes | Involving: Alice"
 EXPECTED_COUNTS = {"documents": 2, "memory_units": 2, "observations": 1, "sources_requeued": 1}
 
 
-async def _memories(client, bank: str) -> tuple[list[str], list[str]]:
+@dataclass
+class Memories:
+    """A bank's memory texts, split into observations and the raw facts under them."""
+
+    observations: list[str]
+    raw: list[str]
+
+
+async def _memories(client, bank: str) -> Memories:
     memories = await client.memory.list_memories(bank, limit=100)
-    observations = sorted(m.text for m in memories.items if m.fact_type == "observation")
-    raw = sorted(m.text for m in memories.items if m.fact_type != "observation")
-    return observations, raw
+    return Memories(
+        observations=sorted(m.text for m in memories.items if m.fact_type == "observation"),
+        raw=sorted(m.text for m in memories.items if m.fact_type != "observation"),
+    )
 
 
 async def test_a_prefix_delete_previews_then_removes_exactly_its_documents(client, llm, bank_id, settled):
@@ -53,8 +64,7 @@ async def test_a_prefix_delete_previews_then_removes_exactly_its_documents(clien
         ],
     )
     await settled(bank_id)
-    observations, _ = await _memories(client, bank_id)
-    assert observations == [OBSERVATION]
+    assert (await _memories(client, bank_id)).observations == [OBSERVATION]
 
     preview = await client.documents.delete_documents(bank_id, DeleteDocumentsRequest(id_prefix="git:", dry_run=True))
     assert preview.dry_run is True
@@ -64,7 +74,7 @@ async def test_a_prefix_delete_previews_then_removes_exactly_its_documents(clien
     # The preview changed nothing.
     listing = await client.documents.list_documents(bank_id)
     assert sorted(d.id for d in listing.items) == ["git:a1", "git:b2", "notes:1"]
-    assert (await _memories(client, bank_id))[0] == [OBSERVATION]
+    assert (await _memories(client, bank_id)).observations == [OBSERVATION]
 
     # The surviving fact goes back to consolidation; answer that pass with nothing new.
     llm.reset()
@@ -81,7 +91,7 @@ async def test_a_prefix_delete_previews_then_removes_exactly_its_documents(clien
 
     listing = await client.documents.list_documents(bank_id)
     assert [d.id for d in listing.items] == ["notes:1"]
-    assert await _memories(client, bank_id) == ([], [KEPT])
+    assert await _memories(client, bank_id) == Memories(observations=[], raw=[KEPT])
 
     # Re-sending finds nothing left to delete.
     again = await client.documents.delete_documents(bank_id, DeleteDocumentsRequest(id_prefix="git:", dry_run=True))

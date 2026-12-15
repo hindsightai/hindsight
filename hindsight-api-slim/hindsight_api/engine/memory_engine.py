@@ -12378,19 +12378,23 @@ class MemoryEngine(MemoryEngineInterface):
         bank_id = task_dict.get("bank_id")
         if not bank_id:
             raise ValueError("bank_id is required for delete_documents task")
+        # One id, read from one key: _submit_async_operation writes "operation_id" into every
+        # payload, while the worker poller's "_operation_id" copy is absent under an in-process
+        # task backend. The two always hold the same value when both are set.
+        operation_id = task_dict.get("operation_id")
         context = RequestContext(
             internal=True,
             user_initiated=True,
             tenant_id=task_dict.get("_tenant_id"),
             api_key_id=task_dict.get("_api_key_id"),
             retry_count=task_dict.get("_retry_count", 0),
-            operation_id=task_dict.get("_operation_id"),
+            operation_id=operation_id,
         )
         await self.delete_documents(
             bank_id,
             DocumentSelector(**task_dict["selector"]),
             request_context=context,
-            operation_id=task_dict.get("operation_id"),
+            operation_id=operation_id,
         )
 
     async def delete_documents(
