@@ -5575,8 +5575,8 @@ class MemoryEngine(MemoryEngineInterface):
                     logger.error(f"Not retrying task {task_type} (deterministic failure): {type(e).__name__}")
                     if task_type == "refresh_mental_model":
                         await self._pause_automatic_refresh_after_final_failure(task_dict, e)
-                    if task_type == "refresh_mental_model" and operation_id:
-                        await self._fire_mental_model_refresh_failed_webhook(task_dict, e, error_message, schema)
+                        if operation_id:
+                            await self._fire_mental_model_refresh_failed_webhook(task_dict, e, error_message, schema)
                     if task_type == "consolidation" and operation_id:
                         await self._fire_consolidation_webhook(
                             bank_id=task_dict.get("bank_id", ""),
@@ -5656,8 +5656,8 @@ class MemoryEngine(MemoryEngineInterface):
                     # neither, since the refresh may still succeed (#7456).
                     if task_type == "refresh_mental_model":
                         await self._pause_automatic_refresh_after_final_failure(task_dict, e)
-                    if task_type == "refresh_mental_model" and operation_id:
-                        await self._fire_mental_model_refresh_failed_webhook(task_dict, e, error_message, schema)
+                        if operation_id:
+                            await self._fire_mental_model_refresh_failed_webhook(task_dict, e, error_message, schema)
                     raise
 
     async def on_task_wall_timeout(
