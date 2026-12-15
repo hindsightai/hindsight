@@ -409,8 +409,12 @@ def main() -> int:
         return 1
 
     if not diff.strip():
-        # No code delta to review (e.g. a branch with only merge commits) — approve.
-        BODY_FILE.write_text("No reviewable code changes in this PR's diff against the base branch.\n")
+        # No code delta to review (e.g. a branch with only merge commits, or one that
+        # only touches GENERATED_PATHS, which verify-generated-files checks) — approve.
+        BODY_FILE.write_text(
+            "No reviewable code changes in this PR's diff against the base branch "
+            "(generated OpenAPI/client files are not reviewed).\n"
+        )
         VERDICT_FILE.write_text(APPROVE + "\n")
         return 0
 
