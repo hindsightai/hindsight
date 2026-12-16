@@ -328,6 +328,10 @@ async def test_a_store_owned_record_drops_the_marks_of_finished_appends(memory, 
             "UPDATE async_operations SET status = 'completed' WHERE operation_id = $1",
             uuid.UUID(first["operation_id"]),
         )
+    # A mark no operation could carry is dropped too, not an error.
+    metadata = store_owned.documents[DOCUMENT]["metadata"]
+    marks = json.loads(metadata[DOC_META_APPLIED_APPENDS])
+    metadata[DOC_META_APPLIED_APPENDS] = json.dumps([*marks, "not-an-operation-id"])
 
     await memory._handle_batch_retain(later)
 

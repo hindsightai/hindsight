@@ -235,16 +235,23 @@ async def finished_operations(pool: Any, operation_ids: Iterable[str]) -> set[st
     whole on every write, so each append carries the earlier marks forward, and drops the ones whose
     operation cannot be re-run and so no longer needs one.
     """
-    ids = [uuid.UUID(operation_id) for operation_id in set(operation_ids)]
+    ids: list[uuid.UUID] = []
+    unparseable: set[str] = set()
+    for operation_id in set(operation_ids):
+        try:
+            ids.append(uuid.UUID(operation_id))
+        except ValueError:
+            # No operation can carry it, so nothing will re-run under it: drop it, don't fail.
+            unparseable.add(operation_id)
     if not ids:
-        return set()
+        return unparseable
     async with acquire_with_retry(pool) as conn:
         rows = await conn.fetch(
             f"SELECT operation_id, status FROM {fq_table('async_operations')} WHERE operation_id = ANY($1)",
             ids,
         )
     still_runnable = {str(row["operation_id"]) for row in rows if row["status"] != "completed"}
-    return {str(operation_id) for operation_id in ids} - still_runnable
+    return ({str(operation_id) for operation_id in ids} - still_runnable) | unparseable
 
 
 def utcnow():
