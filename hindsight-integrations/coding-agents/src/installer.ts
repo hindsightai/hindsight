@@ -637,7 +637,8 @@ const amp: HarnessInstaller = {
   },
   uninstall(c) {
     const path = ampPluginPath(c);
-    if (existsSync(path) && readFileSync(path, "utf8").includes(MARKER)) rmSync(path);
+    if (!existsSync(path) || !readFileSync(path, "utf8").includes(MARKER)) return;
+    rmSync(path);
     c.log?.("amp: plugin removed");
   },
 };

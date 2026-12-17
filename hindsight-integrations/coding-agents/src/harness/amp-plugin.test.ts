@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
 import { describe, expect, it, vi } from "vitest";
 import type { ToolSpec } from "../core/page-tools";
@@ -202,6 +205,26 @@ describe("createAmpPlugin", () => {
     const { api } = fakeAmp("file:///repos/app");
     await createAmpPlugin("amp", makeRuntime)(api);
     expect(makeRuntime).toHaveBeenCalledWith("amp", "/repos/app");
+  });
+
+  it("loads without waiting for Amp to accept the skills", async () => {
+    const core = {
+      ...fakeCore(),
+      setNotifier: vi.fn(),
+      setPastSessionSource: vi.fn(),
+      seedIfCold: vi.fn(async () => {}),
+      toolSpecs: vi.fn(() => []),
+    };
+    const { api, raw } = fakeAmp("file:///repos/app");
+    const cache = mkdtempSync(join(tmpdir(), "amp-cache-"));
+    try {
+      const registerSkill = vi.fn(() => new Promise<never>(() => {})); // Amp never answers
+      Object.assign(raw, { registerSkill, system: { ...raw.system, cacheDirectory: cache } });
+      await createAmpPlugin("amp", () => core as never)(api);
+      expect(registerSkill).toHaveBeenCalled();
+    } finally {
+      rmSync(cache, { recursive: true, force: true });
+    }
   });
 
   it("stays off when Amp has no workspace folder", async () => {
