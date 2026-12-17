@@ -51,7 +51,7 @@ class SessionOptions(BaseModel):
     # The server's names: ``thoughts`` turns the watcher on, ``document`` saves the turns into memory.
     # This sent ``live`` / ``retain`` before, which the server never knew: no Hermes session got a
     # thought, and ``auto_retain: false`` still saved every turn.
-    thoughts: bool = True
+    thoughts: bool = False
     document: bool = True
     metadata: dict[str, str] = {}
     context: str | None = None

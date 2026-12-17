@@ -148,6 +148,13 @@ def _fresh_config(monkeypatch):
     clear_config_cache()
 
 
+def test_sessions_are_on_by_default(monkeypatch):
+    from hindsight_api.config import HindsightConfig
+
+    monkeypatch.delenv("HINDSIGHT_API_ENABLE_SESSIONS")
+    assert HindsightConfig.from_env().enable_sessions is True
+
+
 async def test_sessions_turned_off_routes_answer_404_and_mcp_tools_refuse(memory, monkeypatch):
     from hindsight_api.api import create_app
     from hindsight_api.config import clear_config_cache

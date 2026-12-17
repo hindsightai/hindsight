@@ -2657,6 +2657,10 @@ class HindsightMemoryProvider(MemoryProvider):
         """The live session link, when session mode is on and the server has sessions."""
         if not self._sessions_api or self._mode == "disabled" or not self._session_id:
             return None
+        # Nothing to save (auto_retain off) and nothing to check (thoughts off): a session would only
+        # store turns nobody reads.
+        if not self._auto_retain and not self._thoughts:
+            return None
         if self._session_link is None:
             options = SessionOptions(
                 document_id=self._document_id,

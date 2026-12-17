@@ -162,6 +162,15 @@ def test_a_server_with_sessions_off_falls_back_to_the_per_turn_retain(provider, 
     assert len(server.bodies) == 1 and len(fake.retains) == 2
 
 
+def test_with_auto_retain_and_thoughts_off_no_session_is_opened(provider, server):
+    """The session would neither save nor check: nothing goes to it, and nothing is retained either."""
+    instance, fake = provider({"sessions_api": True, "auto_retain": False, "api_url": server.url, "bank_id": "team"})
+    instance.on_turn_start(1, "hello")
+    instance.sync_turn("hello", "hi")
+    instance.shutdown()
+    assert server.bodies == [] and fake.retains == []
+
+
 def test_with_sessions_api_off_nothing_reaches_the_sessions_endpoint(provider, server):
     """The tool hook passes results through, and the turn is retained per turn as before."""
     instance, fake = provider({"sessions_api": False, "api_url": server.url, "bank_id": "team"})
