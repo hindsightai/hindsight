@@ -197,7 +197,9 @@ export function fingerprintTurns(turns: TransportTurn[], count: number): string 
 }
 
 /** The fingerprint cursors carry from 0.9.1 and before, timestamps included. Still accepted, so an
- *  upgrade does not replace every session in flight once. */
+ *  upgrade does not replace every session in flight once.
+ *  ponytail: cursors live per session in the temp dir, so this only matters for sessions open across
+ *  the upgrade; drop it a release or two later (costs one replace for any session still that old). */
 function timestampedFingerprint(turns: TransportTurn[], count: number): string {
   return hashTurns(turns, count, (turn) => turn);
 }
