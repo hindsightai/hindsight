@@ -11,11 +11,10 @@ Three of our most used integrations shipped new versions in the last few weeks. 
 
 <!-- truncate -->
 
-<!-- TODO: replace VIDEO_ID with the YouTube video id before publishing -->
 <div style={{position: "relative", paddingBottom: "56.25%", height: 0, margin: "1rem 0 2rem", borderRadius: "8px", overflow: "hidden"}}>
   <iframe
     style={{position: "absolute", top: 0, left: 0, width: "100%", height: "100%"}}
-    src="https://www.youtube.com/embed/VIDEO_ID"
+    src="https://www.youtube.com/embed/H-tj4LGzbZk"
     title="What's new in the Hindsight integrations for Pydantic AI, OpenClaw and Obsidian"
     frameBorder="0"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
