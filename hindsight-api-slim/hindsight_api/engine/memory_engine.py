@@ -22312,12 +22312,12 @@ class MemoryEngine(MemoryEngineInterface):
         ranking, so a filtered search still fills ``limit`` from the matching pages.
 
         ``min_scores`` gives the search a way to say "nothing relevant" (#6253): since
-        ``score`` is a rank, the best page always comes back near 1.0. Only its
+        ``scores.final`` is a rank, the best page always comes back near 1.0. Only its
         retrieval-level floors apply, with recall's meaning — ``semantic`` prunes the
         vector arm by cosine similarity, ``keyword`` the BM25 arm by raw keyword score,
-        each only its own arm. Each hit reports the raw ``semantic`` / ``keyword``
-        score of the arms that surfaced it (``None`` otherwise), so a caller can pick
-        a floor. ``reranker`` / ``final`` are refused: no reranker runs here.
+        each only its own arm. Each hit carries recall's ``scores`` object: the raw
+        ``semantic`` / ``keyword`` score of the arms that surfaced it (``None``
+        otherwise), so a caller can pick a floor. ``reranker`` / ``final`` are refused: no reranker runs here.
         """
         return await self._hybrid_search_mental_models(
             bank_id,
@@ -22524,9 +22524,9 @@ class MemoryEngine(MemoryEngineInterface):
                     "snippet": _page_snippet(r["content"]),
                     # Same normalized single-arm RRF curve as the SQL paths below, so a
                     # store-owned bank's scores mean what a Postgres-ranked bank's do.
-                    "score": _PAGE_RRF_NORM / (_PAGE_RRF_K + 1 + order[r["mental_model_id"]]),
-                    "semantic": None,
-                    "keyword": None,
+                    "scores": RecallScores(
+                        final=_PAGE_RRF_NORM / (_PAGE_RRF_K + 1 + order[r["mental_model_id"]])
+                    ).model_dump(),
                     "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
                 }
                 for r in rows
@@ -22694,9 +22694,13 @@ class MemoryEngine(MemoryEngineInterface):
                 "mental_model_id": r["mental_model_id"],
                 "source_query": r["source_query"],
                 "snippet": _page_snippet(r["content"]),
-                "score": float(r["score"]) if r["score"] is not None else 0.0,
-                "semantic": float(r["semantic"]) if r["semantic"] is not None else None,
-                "keyword": float(r["keyword"]) if r["keyword"] is not None else None,
+                # Recall's score shape: `final` is the rank-fusion score hits are ordered by;
+                # `reranker` stays None, as no reranker runs here.
+                "scores": RecallScores(
+                    final=float(r["score"]) if r["score"] is not None else 0.0,
+                    semantic=float(r["semantic"]) if r["semantic"] is not None else None,
+                    keyword=float(r["keyword"]) if r["keyword"] is not None else None,
+                ).model_dump(),
                 "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
             }
             for r in rows

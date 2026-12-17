@@ -26,10 +26,8 @@ type MentalModelSearchResult struct {
 	SourceQuery NullableString `json:"source_query,omitempty"`
 	// The mental model's opening text. One whose body is still empty says so in words — 'No content yet.' — rather than coming back blank.
 	Snippet string `json:"snippet"`
-	// Rank-fusion score in 0..1, where 1.0 means every search arm placed this mental model first. It reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set.
-	Score float32 `json:"score"`
-	Semantic NullableFloat32 `json:"semantic,omitempty"`
-	Keyword NullableFloat32 `json:"keyword,omitempty"`
+	// Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this mental model first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. `reranker` is always null: page search runs no reranker.
+	Scores RecallScores `json:"scores"`
 	UpdatedAt NullableString `json:"updated_at,omitempty"`
 }
 
@@ -39,12 +37,12 @@ type _MentalModelSearchResult MentalModelSearchResult
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewMentalModelSearchResult(id string, name string, snippet string, score float32) *MentalModelSearchResult {
+func NewMentalModelSearchResult(id string, name string, snippet string, scores RecallScores) *MentalModelSearchResult {
 	this := MentalModelSearchResult{}
 	this.Id = id
 	this.Name = name
 	this.Snippet = snippet
-	this.Score = score
+	this.Scores = scores
 	return &this
 }
 
@@ -170,112 +168,28 @@ func (o *MentalModelSearchResult) SetSnippet(v string) {
 	o.Snippet = v
 }
 
-// GetScore returns the Score field value
-func (o *MentalModelSearchResult) GetScore() float32 {
+// GetScores returns the Scores field value
+func (o *MentalModelSearchResult) GetScores() RecallScores {
 	if o == nil {
-		var ret float32
+		var ret RecallScores
 		return ret
 	}
 
-	return o.Score
+	return o.Scores
 }
 
-// GetScoreOk returns a tuple with the Score field value
+// GetScoresOk returns a tuple with the Scores field value
 // and a boolean to check if the value has been set.
-func (o *MentalModelSearchResult) GetScoreOk() (*float32, bool) {
+func (o *MentalModelSearchResult) GetScoresOk() (*RecallScores, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.Score, true
+	return &o.Scores, true
 }
 
-// SetScore sets field value
-func (o *MentalModelSearchResult) SetScore(v float32) {
-	o.Score = v
-}
-
-// GetSemantic returns the Semantic field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *MentalModelSearchResult) GetSemantic() float32 {
-	if o == nil || IsNil(o.Semantic.Get()) {
-		var ret float32
-		return ret
-	}
-	return *o.Semantic.Get()
-}
-
-// GetSemanticOk returns a tuple with the Semantic field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *MentalModelSearchResult) GetSemanticOk() (*float32, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Semantic.Get(), o.Semantic.IsSet()
-}
-
-// HasSemantic returns a boolean if a field has been set.
-func (o *MentalModelSearchResult) HasSemantic() bool {
-	if o != nil && o.Semantic.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetSemantic gets a reference to the given NullableFloat32 and assigns it to the Semantic field.
-func (o *MentalModelSearchResult) SetSemantic(v float32) {
-	o.Semantic.Set(&v)
-}
-// SetSemanticNil sets the value for Semantic to be an explicit nil
-func (o *MentalModelSearchResult) SetSemanticNil() {
-	o.Semantic.Set(nil)
-}
-
-// UnsetSemantic ensures that no value is present for Semantic, not even an explicit nil
-func (o *MentalModelSearchResult) UnsetSemantic() {
-	o.Semantic.Unset()
-}
-
-// GetKeyword returns the Keyword field value if set, zero value otherwise (both if not set or set to explicit null).
-func (o *MentalModelSearchResult) GetKeyword() float32 {
-	if o == nil || IsNil(o.Keyword.Get()) {
-		var ret float32
-		return ret
-	}
-	return *o.Keyword.Get()
-}
-
-// GetKeywordOk returns a tuple with the Keyword field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-// NOTE: If the value is an explicit nil, `nil, true` will be returned
-func (o *MentalModelSearchResult) GetKeywordOk() (*float32, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Keyword.Get(), o.Keyword.IsSet()
-}
-
-// HasKeyword returns a boolean if a field has been set.
-func (o *MentalModelSearchResult) HasKeyword() bool {
-	if o != nil && o.Keyword.IsSet() {
-		return true
-	}
-
-	return false
-}
-
-// SetKeyword gets a reference to the given NullableFloat32 and assigns it to the Keyword field.
-func (o *MentalModelSearchResult) SetKeyword(v float32) {
-	o.Keyword.Set(&v)
-}
-// SetKeywordNil sets the value for Keyword to be an explicit nil
-func (o *MentalModelSearchResult) SetKeywordNil() {
-	o.Keyword.Set(nil)
-}
-
-// UnsetKeyword ensures that no value is present for Keyword, not even an explicit nil
-func (o *MentalModelSearchResult) UnsetKeyword() {
-	o.Keyword.Unset()
+// SetScores sets field value
+func (o *MentalModelSearchResult) SetScores(v RecallScores) {
+	o.Scores = v
 }
 
 // GetUpdatedAt returns the UpdatedAt field value if set, zero value otherwise (both if not set or set to explicit null).
@@ -336,13 +250,7 @@ func (o MentalModelSearchResult) ToMap() (map[string]interface{}, error) {
 		toSerialize["source_query"] = o.SourceQuery.Get()
 	}
 	toSerialize["snippet"] = o.Snippet
-	toSerialize["score"] = o.Score
-	if o.Semantic.IsSet() {
-		toSerialize["semantic"] = o.Semantic.Get()
-	}
-	if o.Keyword.IsSet() {
-		toSerialize["keyword"] = o.Keyword.Get()
-	}
+	toSerialize["scores"] = o.Scores
 	if o.UpdatedAt.IsSet() {
 		toSerialize["updated_at"] = o.UpdatedAt.Get()
 	}
@@ -357,7 +265,7 @@ func (o *MentalModelSearchResult) UnmarshalJSON(data []byte) (err error) {
 		"id",
 		"name",
 		"snippet",
-		"score",
+		"scores",
 	}
 
 	allProperties := make(map[string]interface{})

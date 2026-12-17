@@ -6252,23 +6252,9 @@ export type MentalModelSearchResult = {
    */
   snippet: string;
   /**
-   * Score
-   *
-   * Rank-fusion score in 0..1, where 1.0 means every search arm placed this mental model first. It reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set.
+   * Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this mental model first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. `reranker` is always null: page search runs no reranker.
    */
-  score: number;
-  /**
-   * Semantic
-   *
-   * Vector similarity (0-1) from the semantic arm, or null when that arm did not find it. What `min_scores.semantic` is compared against.
-   */
-  semantic?: number | null;
-  /**
-   * Keyword
-   *
-   * Raw keyword (BM25) score from the keyword arm, or null when that arm did not find it. What `min_scores.keyword` is compared against; its scale depends on the text-search backend.
-   */
-  keyword?: number | null;
+  scores: RecallScores;
   /**
    * Updated At
    */
@@ -7469,23 +7455,9 @@ export type PageSearchResult = {
    */
   snippet: string;
   /**
-   * Score
-   *
-   * Rank-fusion score in 0..1, where 1.0 means every search arm placed this page first. It reflects where the page ranked for this query, not how well its text matched, so it is only comparable within one result set.
+   * Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this page first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. `reranker` is always null: page search runs no reranker.
    */
-  score: number;
-  /**
-   * Semantic
-   *
-   * Vector similarity (0-1) from the semantic arm, or null when that arm did not find it. What `min_scores.semantic` is compared against.
-   */
-  semantic?: number | null;
-  /**
-   * Keyword
-   *
-   * Raw keyword (BM25) score from the keyword arm, or null when that arm did not find it. What `min_scores.keyword` is compared against; its scale depends on the text-search backend.
-   */
-  keyword?: number | null;
+  scores: RecallScores;
   /**
    * Updated At
    */

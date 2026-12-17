@@ -1023,7 +1023,7 @@ pub fn search(
             result
                 .results
                 .iter()
-                .map(|h| (h.id.as_str(), h.name.as_str(), h.score, h.snippet.as_str())),
+                .map(|h| (h.id.as_str(), h.name.as_str(), h.scores.final_, h.snippet.as_str())),
         );
     } else {
         output::print_output(&result, output_format)?;

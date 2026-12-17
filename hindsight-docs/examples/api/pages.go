@@ -95,7 +95,7 @@ func main() {
 		Q("how do we deploy").Limit(5).Execute()
 
 	for _, hit := range results.Results {
-		fmt.Printf("%.3f  %s: %s\n", hit.Score, hit.Name, hit.Snippet)
+		fmt.Printf("%.3f  %s: %s\n", hit.Scores.Final, hit.Name, hit.Snippet)
 	}
 	// [/docs:search-pages]
 
@@ -105,7 +105,7 @@ func main() {
 		Q("how do we deploy").MinScores(`{"semantic":0.5}`).Execute()
 
 	for _, hit := range floored.Results {
-		fmt.Printf("%s: semantic=%v keyword=%v\n", hit.Name, hit.GetSemantic(), hit.GetKeyword())
+		fmt.Printf("%s: semantic=%v keyword=%v\n", hit.Name, hit.Scores.GetSemantic(), hit.Scores.GetKeyword())
 	}
 	// [/docs:search-score-floors]
 

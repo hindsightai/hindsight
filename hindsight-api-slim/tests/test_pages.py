@@ -529,7 +529,7 @@ class TestSearch:
         assert body["results"][0]["source_query"] == "What is the billing policy?"
         assert body["total"] == len(body["results"])
         # Scores are strictly descending.
-        scores = [r["score"] for r in body["results"]]
+        scores = [r["scores"]["final"] for r in body["results"]]
         assert scores == sorted(scores, reverse=True)
         # ...and normalized onto 0..1. The raw RRF terms top out near 0.016, which
         # reads as "no match" to any caller assuming a 0..1 relevance scale, so the
@@ -665,8 +665,8 @@ class TestSearchMinScores:
         """A floor between the related query's best similarity and the unrelated one's."""
         related = (await self._search(api_client, bank_id, self.RELATED)).json()["results"]
         unrelated = (await self._search(api_client, bank_id, self.UNRELATED)).json()["results"]
-        best_related = max(r["semantic"] for r in related if r["semantic"] is not None)
-        best_unrelated = max(r["semantic"] for r in unrelated if r["semantic"] is not None)
+        best_related = max(r["scores"]["semantic"] for r in related if r["scores"]["semantic"] is not None)
+        best_unrelated = max(r["scores"]["semantic"] for r in unrelated if r["scores"]["semantic"] is not None)
         assert best_related > best_unrelated, (best_related, best_unrelated)
         return (best_related + best_unrelated) / 2
 
@@ -677,11 +677,11 @@ class TestSearchMinScores:
         results = resp.json()["results"]
         # The bug as reported: an unrelated query still returns every page, top one near 1.0.
         assert len(results) == 3
-        assert all(r["semantic"] is not None for r in results)
-        assert all(r["keyword"] is None for r in results), "no page shares a word with the query"
+        assert all(r["scores"]["semantic"] is not None for r in results)
+        assert all(r["scores"]["keyword"] is None for r in results), "no page shares a word with the query"
 
         related = (await self._search(api_client, bank_id, self.RELATED)).json()["results"]
-        assert any(r["keyword"] is not None and r["keyword"] > 0 for r in related)
+        assert any(r["scores"]["keyword"] is not None and r["scores"]["keyword"] > 0 for r in related)
 
     @pytest.mark.parametrize("path", ["pages", "mental-models"])
     async def test_semantic_floor_drops_unrelated_and_keeps_related(self, api_client, kb_bank, path):
@@ -698,20 +698,20 @@ class TestSearchMinScores:
         assert results, "the related page must survive the floor"
         assert results[0]["name"] == "Billing"
         # A non-null score always clears its floor.
-        assert all(r["semantic"] is None or r["semantic"] >= floor for r in results)
+        assert all(r["scores"]["semantic"] is None or r["scores"]["semantic"] >= floor for r in results)
 
     async def test_keyword_floor_prunes_only_the_keyword_arm(self, api_client, kb_bank):
         bank_id, _ = kb_bank
         plain = (await self._search(api_client, bank_id, self.RELATED)).json()["results"]
-        assert any(r["keyword"] is not None for r in plain)
+        assert any(r["scores"]["keyword"] is not None for r in plain)
 
         resp = await self._search(api_client, bank_id, self.RELATED, {"keyword": 1e9})
         assert resp.status_code == 200, resp.text
         results = resp.json()["results"]
         # No page clears an impossible keyword floor, yet the semantic arm still returns them all.
-        assert all(r["keyword"] is None for r in results)
+        assert all(r["scores"]["keyword"] is None for r in results)
         assert {r["id"] for r in results} == {r["id"] for r in plain}
-        assert all(r["semantic"] is not None for r in results)
+        assert all(r["scores"]["semantic"] is not None for r in results)
 
     @pytest.mark.parametrize("path", ["pages", "mental-models"])
     @pytest.mark.parametrize("floors", [{"reranker": 0.1}, {"final": 0.1}, {"semantic": 0.1, "final": 0.1}])
@@ -2418,7 +2418,7 @@ class TestMentalModelSearch:
         assert body["results"][0]["id"] == standalone["id"]
         assert body["results"][0]["source_query"] == "How are refunds handled?"
         assert body["total"] == len(body["results"])
-        scores = [r["score"] for r in body["results"]]
+        scores = [r["scores"]["final"] for r in body["results"]]
         assert scores == sorted(scores, reverse=True) and all(0.0 < s <= 1.0 for s in scores)
 
         # Page search still leaves the standalone model out.

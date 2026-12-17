@@ -37,16 +37,18 @@ async def test_an_unrelated_query_finds_no_page_once_a_floor_is_set(client, llm,
     # Without a floor nothing changes: the unrelated query still gets the page, ranked first.
     plain = await client.pages.search_pages(bank_id, q=UNRELATED)
     assert [hit.id for hit in plain.results] == [page.page_id]
-    assert plain.results[0].score >= 0.5  # first place in the one arm that found it
-    assert plain.results[0].semantic is not None and plain.results[0].semantic < 0.3
-    assert plain.results[0].keyword is None
+    scores = plain.results[0].scores
+    assert scores.final >= 0.5  # first place in the one arm that found it
+    assert scores.semantic is not None and scores.semantic < 0.3
+    assert scores.keyword is None
+    assert scores.reranker is None  # page search runs no reranker
 
     floored = await client.pages.search_pages(bank_id, q=UNRELATED, min_scores=FLOOR)
     assert floored.results == [] and floored.total == 0
 
     related = await client.pages.search_pages(bank_id, q=RELATED, min_scores=FLOOR)
     assert [hit.id for hit in related.results] == [page.page_id]
-    assert related.results[0].semantic >= 0.3
+    assert related.results[0].scores.semantic >= 0.3
 
     # Mental-model search is the same search over every model, and takes the same floor.
     models = await client.mental_models.search_mental_models(bank_id, q=UNRELATED, min_scores=FLOOR)

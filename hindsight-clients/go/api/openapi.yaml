@@ -15721,21 +15721,25 @@ components:
         total: 5
         results:
         - snippet: snippet
-          score: 0.8008281904610115
-          semantic: 6.027456183070403
           source_query: source_query
           updated_at: updated_at
+          scores:
+            semantic: 1.4658129805029452
+            reranker: 6.027456183070403
+            final: 0.8008281904610115
+            keyword: 5.962133916683182
           name: name
           id: id
-          keyword: 1.4658129805029452
         - snippet: snippet
-          score: 0.8008281904610115
-          semantic: 6.027456183070403
           source_query: source_query
           updated_at: updated_at
+          scores:
+            semantic: 1.4658129805029452
+            reranker: 6.027456183070403
+            final: 0.8008281904610115
+            keyword: 5.962133916683182
           name: name
           id: id
-          keyword: 1.4658129805029452
       properties:
         results:
           items:
@@ -15753,13 +15757,15 @@ components:
         \ score."
       example:
         snippet: snippet
-        score: 0.8008281904610115
-        semantic: 6.027456183070403
         source_query: source_query
         updated_at: updated_at
+        scores:
+          semantic: 1.4658129805029452
+          reranker: 6.027456183070403
+          final: 0.8008281904610115
+          keyword: 5.962133916683182
         name: name
         id: id
-        keyword: 1.4658129805029452
       properties:
         id:
           title: Id
@@ -15775,26 +15781,15 @@ components:
             says so in words — 'No content yet.' — rather than coming back blank.
           title: Snippet
           type: string
-        score:
-          description: "Rank-fusion score in 0..1, where 1.0 means every search arm\
-            \ placed this mental model first. It reflects where it ranked for this\
-            \ query, not how well its text matched, so it is only comparable within\
-            \ one result set."
-          title: Score
-          type: number
-        semantic:
-          nullable: true
-          type: number
-        keyword:
-          nullable: true
-          type: number
+        scores:
+          $ref: '#/components/schemas/RecallScores'
         updated_at:
           nullable: true
           type: string
       required:
       - id
       - name
-      - score
+      - scores
       - snippet
       title: MentalModelSearchResult
     MentalModelTraceToolCall:
@@ -17052,26 +17047,30 @@ components:
     PageSearchResponse:
       description: "Ranked page search results (BM25 + vector, RRF-fused)."
       example:
-        total: 5
+        total: 0
         results:
         - snippet: snippet
-          score: 0.8008281904610115
-          semantic: 6.027456183070403
           source_query: source_query
           updated_at: updated_at
+          scores:
+            semantic: 1.4658129805029452
+            reranker: 6.027456183070403
+            final: 0.8008281904610115
+            keyword: 5.962133916683182
           name: name
           id: id
           mental_model_id: mental_model_id
-          keyword: 1.4658129805029452
         - snippet: snippet
-          score: 0.8008281904610115
-          semantic: 6.027456183070403
           source_query: source_query
           updated_at: updated_at
+          scores:
+            semantic: 1.4658129805029452
+            reranker: 6.027456183070403
+            final: 0.8008281904610115
+            keyword: 5.962133916683182
           name: name
           id: id
           mental_model_id: mental_model_id
-          keyword: 1.4658129805029452
       properties:
         results:
           items:
@@ -17088,14 +17087,16 @@ components:
       description: "One hybrid-search hit: a page and its fused relevance score."
       example:
         snippet: snippet
-        score: 0.8008281904610115
-        semantic: 6.027456183070403
         source_query: source_query
         updated_at: updated_at
+        scores:
+          semantic: 1.4658129805029452
+          reranker: 6.027456183070403
+          final: 0.8008281904610115
+          keyword: 5.962133916683182
         name: name
         id: id
         mental_model_id: mental_model_id
-        keyword: 1.4658129805029452
       properties:
         id:
           title: Id
@@ -17117,26 +17118,15 @@ components:
             \ stays empty and out of the search index."
           title: Snippet
           type: string
-        score:
-          description: "Rank-fusion score in 0..1, where 1.0 means every search arm\
-            \ placed this page first. It reflects where the page ranked for this query,\
-            \ not how well its text matched, so it is only comparable within one result\
-            \ set."
-          title: Score
-          type: number
-        semantic:
-          nullable: true
-          type: number
-        keyword:
-          nullable: true
-          type: number
+        scores:
+          $ref: '#/components/schemas/RecallScores'
         updated_at:
           nullable: true
           type: string
       required:
       - id
       - name
-      - score
+      - scores
       - snippet
       title: PageSearchResult
     PageTreeResponse:
@@ -17749,6 +17739,11 @@ components:
         and ``keyword`` are the raw per-strategy retrieval scores (``None`` when that
         strategy did not surface this result); ``reranker`` is the cross-encoder's
         normalized relevance.
+      example:
+        semantic: 1.4658129805029452
+        reranker: 6.027456183070403
+        final: 0.8008281904610115
+        keyword: 5.962133916683182
       properties:
         final:
           description: Final ranking score (combined reranker + recency/temporal/proof

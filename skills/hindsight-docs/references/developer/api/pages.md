@@ -391,7 +391,7 @@ Document-level hybrid search: a full-text (BM25) match and a vector-similarity m
 results = client.search_pages(BANK_ID, q="how do we deploy", limit=5)
 
 for hit in results.results:
-    print(f"{hit.score:.3f}  {hit.name}: {hit.snippet}")
+    print(f"{hit.scores.final:.3f}  {hit.name}: {hit.snippet}")
 ```
 
 ### Node.js
@@ -401,7 +401,7 @@ for hit in results.results:
 const results = await client.searchPages(BANK_ID, 'how do we deploy', { limit: 5 });
 
 for (const hit of results.results) {
-    console.log(`${hit.score.toFixed(3)}  ${hit.name}: ${hit.snippet}`);
+    console.log(`${hit.scores.final.toFixed(3)}  ${hit.name}: ${hit.snippet}`);
 }
 ```
 
@@ -420,7 +420,7 @@ results, _, _ := client.PagesAPI.SearchPages(ctx, kpBankID).
 	Q("how do we deploy").Limit(5).Execute()
 
 for _, hit := range results.Results {
-	fmt.Printf("%.3f  %s: %s\n", hit.Score, hit.Name, hit.Snippet)
+	fmt.Printf("%.3f  %s: %s\n", hit.Scores.Final, hit.Name, hit.Snippet)
 }
 ```
 
@@ -432,9 +432,12 @@ for _, hit := range results.Results {
       "name": "Deploying the API",
       "mental_model_id": "mm-77ab...",
       "snippet": "The API is deployed via ...",
-      "score": 0.032,
-      "semantic": 0.61,
-      "keyword": 0.4,
+      "scores": {
+        "final": 0.98,
+        "reranker": null,
+        "semantic": 0.61,
+        "keyword": 0.4
+      },
       "updated_at": "2026-08-03T09:12:44+00:00"
     }
   ],
@@ -455,12 +458,12 @@ This searches whole pages. To search individual memories, use [recall](./recall.
 
 ### Score Floors
 
-`score` is a rank, not a match quality: the best page for a query always scores near 1.0, even when no page is about the query. To get an empty result for an unrelated query, set a floor with `min_scores`, the same way as in [recall](./recall.md):
+`scores.final` is a rank, not a match quality: the best page for a query always scores near 1.0, even when no page is about the query. To get an empty result for an unrelated query, set a floor with `min_scores`, the same way as in [recall](./recall.md):
 
 - `semantic`: the lowest vector similarity (0–1) the vector search keeps.
 - `keyword`: the lowest keyword (BM25) score the keyword search keeps. Its scale depends on the text search backend.
 
-Each floor only drops results from its own half of the search. A page the other half found still comes back. So a semantic floor alone empties the result only when no page shares a word with the query either. Each hit reports `semantic` and `keyword`, the scores from each half (`null` when that half did not find it), so you can pick a floor from real queries. Leave `min_scores` out to filter nothing.
+Each floor only drops results from its own half of the search. A page the other half found still comes back. So a semantic floor alone empties the result only when no page shares a word with the query either. Each hit carries a `scores` object shaped like recall's: `final` is the rank score results are ordered by, `semantic` and `keyword` are the scores from each half (`null` when that half did not find it), so you can pick a floor from real queries, and `reranker` is always `null` because page search runs no reranker. Leave `min_scores` out to filter nothing.
 
 ### Python
 
@@ -469,7 +472,7 @@ Each floor only drops results from its own half of the search. A page the other 
 results = client.search_pages(BANK_ID, q="how do we deploy", min_scores={"semantic": 0.5})
 
 for hit in results.results:
-    print(f"{hit.name}: semantic={hit.semantic} keyword={hit.keyword}")
+    print(f"{hit.name}: semantic={hit.scores.semantic} keyword={hit.scores.keyword}")
 ```
 
 ### Node.js
@@ -479,7 +482,7 @@ for hit in results.results:
 const floored = await client.searchPages(BANK_ID, 'how do we deploy', { minScores: { semantic: 0.5 } });
 
 for (const hit of floored.results) {
-    console.log(`${hit.name}: semantic=${hit.semantic} keyword=${hit.keyword}`);
+    console.log(`${hit.name}: semantic=${hit.scores.semantic} keyword=${hit.scores.keyword}`);
 }
 ```
 
@@ -498,7 +501,7 @@ floored, _, _ := client.PagesAPI.SearchPages(ctx, kpBankID).
 	Q("how do we deploy").MinScores(`{"semantic":0.5}`).Execute()
 
 for _, hit := range floored.Results {
-	fmt.Printf("%s: semantic=%v keyword=%v\n", hit.Name, hit.GetSemantic(), hit.GetKeyword())
+	fmt.Printf("%s: semantic=%v keyword=%v\n", hit.Name, hit.Scores.GetSemantic(), hit.Scores.GetKeyword())
 }
 ```
 

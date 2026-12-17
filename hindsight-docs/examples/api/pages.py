@@ -75,7 +75,7 @@ print(document.markdown)  # YAML frontmatter + body
 results = client.search_pages(BANK_ID, q="how do we deploy", limit=5)
 
 for hit in results.results:
-    print(f"{hit.score:.3f}  {hit.name}: {hit.snippet}")
+    print(f"{hit.scores.final:.3f}  {hit.name}: {hit.snippet}")
 # [/docs:search-pages]
 
 # [docs:search-score-floors]
@@ -83,7 +83,7 @@ for hit in results.results:
 results = client.search_pages(BANK_ID, q="how do we deploy", min_scores={"semantic": 0.5})
 
 for hit in results.results:
-    print(f"{hit.name}: semantic={hit.semantic} keyword={hit.keyword}")
+    print(f"{hit.name}: semantic={hit.scores.semantic} keyword={hit.scores.keyword}")
 # [/docs:search-score-floors]
 
 # [docs:filter-by-tags]

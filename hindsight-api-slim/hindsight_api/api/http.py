@@ -3943,22 +3943,16 @@ class PageSearchResult(BaseModel):
             "produced on the way out; the stored body stays empty and out of the search index."
         )
     )
-    score: float = Field(
+    scores: RecallScores = Field(
         description=(
-            "Rank-fusion score in 0..1, where 1.0 means every search arm placed this page first. "
-            "It reflects where the page ranked for this query, not how well its text matched, so "
-            "it is only comparable within one result set."
+            "Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the "
+            "results are ordered by, where 1.0 means every search arm placed this page first; it "
+            "reflects where it ranked for this query, not how well its text matched, so it is only "
+            "comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw "
+            "BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / "
+            "`min_scores.keyword` compare against, null when that arm did not find it. `reranker` is "
+            "always null: page search runs no reranker."
         )
-    )
-    semantic: float | None = Field(
-        default=None,
-        description="Vector similarity (0-1) from the semantic arm, or null when that arm did not find it. "
-        "What `min_scores.semantic` is compared against.",
-    )
-    keyword: float | None = Field(
-        default=None,
-        description="Raw keyword (BM25) score from the keyword arm, or null when that arm did not find it. "
-        "What `min_scores.keyword` is compared against; its scale depends on the text-search backend.",
     )
     updated_at: str | None = None
 
@@ -3982,22 +3976,16 @@ class MentalModelSearchResult(BaseModel):
             "'No content yet.' — rather than coming back blank."
         )
     )
-    score: float = Field(
+    scores: RecallScores = Field(
         description=(
-            "Rank-fusion score in 0..1, where 1.0 means every search arm placed this mental model first. "
-            "It reflects where it ranked for this query, not how well its text matched, so it is only "
-            "comparable within one result set."
+            "Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the "
+            "results are ordered by, where 1.0 means every search arm placed this mental model first; it "
+            "reflects where it ranked for this query, not how well its text matched, so it is only "
+            "comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw "
+            "BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / "
+            "`min_scores.keyword` compare against, null when that arm did not find it. `reranker` is "
+            "always null: page search runs no reranker."
         )
-    )
-    semantic: float | None = Field(
-        default=None,
-        description="Vector similarity (0-1) from the semantic arm, or null when that arm did not find it. "
-        "What `min_scores.semantic` is compared against.",
-    )
-    keyword: float | None = Field(
-        default=None,
-        description="Raw keyword (BM25) score from the keyword arm, or null when that arm did not find it. "
-        "What `min_scores.keyword` is compared against; its scale depends on the text-search backend.",
     )
     updated_at: str | None = None
 

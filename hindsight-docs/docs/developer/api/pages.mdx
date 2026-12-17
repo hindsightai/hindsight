@@ -298,9 +298,12 @@ Document-level hybrid search: a full-text (BM25) match and a vector-similarity m
       "name": "Deploying the API",
       "mental_model_id": "mm-77ab...",
       "snippet": "The API is deployed via ...",
-      "score": 0.032,
-      "semantic": 0.61,
-      "keyword": 0.4,
+      "scores": {
+        "final": 0.98,
+        "reranker": null,
+        "semantic": 0.61,
+        "keyword": 0.4
+      },
       "updated_at": "2026-08-03T09:12:44+00:00"
     }
   ],
@@ -321,12 +324,12 @@ This searches whole pages. To search individual memories, use [recall](./recall)
 
 ### Score Floors
 
-`score` is a rank, not a match quality: the best page for a query always scores near 1.0, even when no page is about the query. To get an empty result for an unrelated query, set a floor with `min_scores`, the same way as in [recall](./recall):
+`scores.final` is a rank, not a match quality: the best page for a query always scores near 1.0, even when no page is about the query. To get an empty result for an unrelated query, set a floor with `min_scores`, the same way as in [recall](./recall):
 
 - `semantic`: the lowest vector similarity (0–1) the vector search keeps.
 - `keyword`: the lowest keyword (BM25) score the keyword search keeps. Its scale depends on the text search backend.
 
-Each floor only drops results from its own half of the search. A page the other half found still comes back. So a semantic floor alone empties the result only when no page shares a word with the query either. Each hit reports `semantic` and `keyword`, the scores from each half (`null` when that half did not find it), so you can pick a floor from real queries. Leave `min_scores` out to filter nothing.
+Each floor only drops results from its own half of the search. A page the other half found still comes back. So a semantic floor alone empties the result only when no page shares a word with the query either. Each hit carries a `scores` object shaped like recall's: `final` is the rank score results are ordered by, `semantic` and `keyword` are the scores from each half (`null` when that half did not find it), so you can pick a floor from real queries, and `reranker` is always `null` because page search runs no reranker. Leave `min_scores` out to filter nothing.
 
 <Tabs>
 <TabItem value="python" label="Python">
