@@ -88,6 +88,9 @@ class _Connection:
     def commit(self):
         self.commits += 1
 
+    def rollback(self):
+        self.rollbacks = getattr(self, "rollbacks", 0) + 1
+
     @property
     def ddl(self) -> list[str]:
         normalized = (" ".join(s.split()) for s in self.statements)
@@ -471,7 +474,7 @@ def _pg_search_tables(indexdef: str) -> dict[str, _TableState]:
 
 
 def test_populated_pg_search_index_without_filter_columns_is_rebuilt_with_them(monkeypatch):
-    """bank_id / fact_type / tags outside the BM25 index each cost a match-all scan with a heap
+    """bank_id / fact_type outside the BM25 index each cost a match-all scan with a heap
     fetch per row. An index built before them is rebuilt in place: it needs no backfill, so a
     populated table neither refuses (as a backend switch would) nor loses its column."""
     conn = _connect(
@@ -555,6 +558,33 @@ def test_vchord_tokenizer_created_by_another_replica_is_not_an_error(monkeypatch
     monkeypatch.setattr(migrations, "create_engine", lambda *args, **kwargs: _Engine(conn))
     migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="vchord")
 
+    assert conn.commits == 1
+
 
 def test_vchord_with_its_tokenizer_is_left_alone(monkeypatch):
     _assert_no_schema_changes(_run(monkeypatch, _memory_on("vchord"), extension="vchord"))
+
+
+def test_pg_search_rebuild_waits_for_a_busy_table_only_so_long(monkeypatch):
+    """Queued behind a long transaction of a replica still serving, the lock would hold every read and
+    write of the table behind it. Past the timeout the rebuild is skipped and the old index kept."""
+    from sqlalchemy.exc import OperationalError
+
+    class _LockNotAvailable(Exception):
+        pgcode = "55P03"
+
+    class _Busy(_Connection):
+        def execute(self, statement, params=None):
+            if str(statement).startswith("LOCK TABLE"):
+                self.statements.append(str(statement))
+                raise OperationalError("LOCK TABLE", {}, _LockNotAvailable())
+            return super().execute(statement, params)
+
+    conn = _Busy(
+        _pg_search_tables("USING bm25 (id, text, context, text_signals) WITH (key_field=id)"), pdb_literal=True
+    )
+    monkeypatch.setattr(migrations, "create_engine", lambda *args, **kwargs: _Engine(conn))
+    migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="pg_search")
+
+    assert conn.ddl == []
+    assert any("lock_timeout = '5s'" in sql for sql in conn.statements)

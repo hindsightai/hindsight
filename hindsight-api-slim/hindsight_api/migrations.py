@@ -33,6 +33,7 @@ from alembic.config import Config
 from alembic.script.revision import ResolutionError
 from alembic.util.exc import CommandError
 from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.pool import NullPool
 
 from ._pg_extensions import (
@@ -1255,6 +1256,14 @@ def _ensure_vchord_tokenizer(conn: Connection) -> None:
     conn.commit()
 
 
+_PG_SEARCH_REBUILD_LOCK_TIMEOUT = "5s"
+_LOCK_NOT_AVAILABLE = "55P03"
+# What a pg_search index with its filter columns has in its definition (pg_get_indexdef renders the
+# column cast this way). Not "bank_id" alone, which a schema name can hold, nor "::pdb.literal"
+# alone, which text columns have under the ``literal`` tokenizer.
+_PG_SEARCH_FILTER_MARK = "(bank_id)::pdb.literal"
+
+
 def _rebuild_pg_search_index(conn: Connection, schema_name: str, table_name: str, tokenizer: str) -> None:
     """Rebuild a pg_search index to add its filter columns (#7479).
 
@@ -1263,13 +1272,30 @@ def _rebuild_pg_search_index(conn: Connection, schema_name: str, table_name: str
     Reads and writes wait for the build (~2 s per million rows), once. The lock comes first and the
     definition is read again under it, so of replicas booting together only the first rebuilds; the
     others wait, then find the new index and leave it alone.
+
+    The lock is waited for at most ``_PG_SEARCH_REBUILD_LOCK_TIMEOUT``: queued behind a long
+    transaction of a replica still serving, it would hold every read and write of the table behind
+    it. Past that the rebuild is skipped, the old index keeps serving, and the next start tries again.
     """
     index_name = text_search_index_name(table_name)
-    conn.execute(text(f"LOCK TABLE {schema_name}.{table_name} IN ACCESS EXCLUSIVE MODE"))
+    try:
+        with conn.begin_nested():
+            conn.execute(text(f"SET LOCAL lock_timeout = '{_PG_SEARCH_REBUILD_LOCK_TIMEOUT}'"))
+            conn.execute(text(f"LOCK TABLE {schema_name}.{table_name} IN ACCESS EXCLUSIVE MODE"))
+    except DBAPIError as e:
+        if getattr(e.orig, "pgcode", None) != _LOCK_NOT_AVAILABLE:
+            raise
+        conn.rollback()
+        logger.warning(
+            f"pg_search index on {schema_name}.{table_name} lacks its filter columns, but the table stayed "
+            f"busy for {_PG_SEARCH_REBUILD_LOCK_TIMEOUT}; rebuilding it on a later start"
+        )
+        return
+    conn.execute(text("SET LOCAL lock_timeout = 0"))
     indexdef = conn.execute(
         text("SELECT pg_get_indexdef(to_regclass(:index))"), {"index": f"{schema_name}.{index_name}"}
     ).scalar()
-    if indexdef and "bank_id" in indexdef:
+    if indexdef and _PG_SEARCH_FILTER_MARK in indexdef:
         conn.commit()
         return
     logger.info(f"Rebuilding the pg_search index on {table_name} with its filter columns; the table waits for it")
@@ -1744,7 +1770,7 @@ def ensure_text_search_extension(
                 and index_matches
                 and want_pg_search
                 and table_name in PG_SEARCH_FILTER_FIELDS
-                and "bank_id" not in (current_index_def or "")
+                and _PG_SEARCH_FILTER_MARK not in (current_index_def or "")
                 and _pg_search_has_literal(conn)
             ):
                 _rebuild_pg_search_index(conn, schema_name, table_name, pg_search_tokenizer)

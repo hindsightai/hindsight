@@ -377,6 +377,22 @@ def test_text_search_extension_native_max_term_doc_freq_defaults_off_reads_env_a
             HindsightConfig.from_env()
 
 
+def test_text_search_extension_pgroonga_max_query_matches_defaults_reads_env_and_rejects_negative(monkeypatch):
+    """The #7440 pgroonga match budget is 3000 unless set, 0 turns it off, and it cannot be negative."""
+    from hindsight_api.config import ENV_TEXT_SEARCH_EXTENSION_PGROONGA_MAX_QUERY_MATCHES, HindsightConfig
+
+    monkeypatch.delenv(ENV_TEXT_SEARCH_EXTENSION_PGROONGA_MAX_QUERY_MATCHES, raising=False)
+    assert HindsightConfig.from_env().text_search_extension_pgroonga_max_query_matches == 3000
+
+    for value in ("0", "20000"):
+        monkeypatch.setenv(ENV_TEXT_SEARCH_EXTENSION_PGROONGA_MAX_QUERY_MATCHES, value)
+        assert HindsightConfig.from_env().text_search_extension_pgroonga_max_query_matches == int(value)
+
+    monkeypatch.setenv(ENV_TEXT_SEARCH_EXTENSION_PGROONGA_MAX_QUERY_MATCHES, "-1")
+    with pytest.raises(ValueError):
+        HindsightConfig.from_env()
+
+
 def test_consolidation_max_completion_tokens_defaults_to_unset():
     """By default consolidation sends no explicit output budget (backwards compatible)."""
     from hindsight_api.config import HindsightConfig

@@ -381,7 +381,8 @@ def test_postgresql_extension_bm25_keeps_raw_query_text():
 
 def test_pgroonga_query_tokenizes_like_the_index():
     expr = pgroonga_query_expr("$4", "idx_memory_units_text_search", 16, 3000)
-    assert "pgroonga_tokenize($4, 'tokenizer', 'TokenBigram', 'normalizer', 'NormalizerNFKC150')" in expr
+    assert "pgroonga_tokenize(regexp_replace($4, " in expr
+    assert "'tokenizer', 'TokenBigram', 'normalizer', 'NormalizerNFKC150'" in expr
     # The rarest terms, counted against the index's lexicon, OR-joined (#7440).
     assert "pgroonga_table_name('idx_memory_units_text_search')" in expr
 
@@ -486,6 +487,7 @@ async def test_selective_terms_flag_gates_the_pg_stats_lookup(monkeypatch, selec
         text_search_extension_native_language="english",
         text_search_extension_pg_search_function_schema="paradedb",
         text_search_extension_pg_search_tokenizer="",
+        text_search_extension_pgroonga_max_query_matches=3000,
         bm25_max_query_terms=16,
         bm25_selective_terms=selective,
         text_search_extension_native_max_term_doc_freq=1.0,

@@ -91,7 +91,8 @@ def pgroonga_query_expr(text_param: str, index: str, max_query_terms: int, max_q
     punctuation dropped. Each is counted against the index's lexicon (``limit 0`` select), terms
     matching nothing are dropped, and the rest are kept rarest first while their summed matches stay
     within ``max_query_matches`` (0: no budget) and their number within ``max_query_terms`` (0: no
-    cap). The rarest term is always kept, so a query of common words still searches.
+    cap). The rarest term is always kept, so a query of common words still searches — and is not
+    bounded: a query whose rarest word is in most rows still costs about those rows.
 
     A scalar subquery, so a statement computes it once (an InitPlan). Page, passage and session-turn
     search inline it in their one arm; recall, which has an arm per fact type, runs it once and binds
@@ -109,7 +110,7 @@ def pgroonga_query_expr(text_param: str, index: str, max_query_terms: int, max_q
     if max_query_terms > 0:
         limits.append(f"rn <= {int(max_query_terms)}")
     keep = "rn = 1 OR (" + " AND ".join(limits) + ")" if limits else "true"
-    identifier = _PGROONGA_QUOTE.format(v="m[1]")
+    identifier = _PGROONGA_QUOTE.format(v="lower(m[1])")
     token = _PGROONGA_QUOTE.format(v="e->>'value'")
     return (
         f"(SELECT string_agg(q, ' OR ' ORDER BY rn) FROM ("
@@ -119,7 +120,10 @@ def pgroonga_query_expr(text_param: str, index: str, max_query_terms: int, max_q
         f"SELECT {identifier} AS q, 0::bigint AS ord"
         f" FROM regexp_matches({p}, '({_PGROONGA_IDENTIFIER_RE})', 'g') AS m"
         f" UNION ALL SELECT {token}, o"
-        f" FROM unnest(pgroonga_tokenize({p}, 'tokenizer', 'TokenBigram', 'normalizer', 'NormalizerNFKC150'))"
+        # The rest of the query, identifiers taken out: their pieces (abc, 123) matched far more
+        # rows than the identifier does, and searching them brought back what the phrase avoids.
+        f" FROM unnest(pgroonga_tokenize(regexp_replace({p}, '{_PGROONGA_IDENTIFIER_RE}', ' ', 'g'),"
+        f" 'tokenizer', 'TokenBigram', 'normalizer', 'NormalizerNFKC150'))"
         f" WITH ORDINALITY AS u(e, o)"
         f" WHERE e->>'value' !~ '^[[:space:][:punct:]]*$'"
         f") c GROUP BY q ORDER BY min(ord) LIMIT {_PGROONGA_MAX_CANDIDATES}"
@@ -149,7 +153,7 @@ def page_bm25_arm(
     backend_type: str = "postgresql",
     table: str = "mental_models",
     index_name: str | None = None,
-    pgroonga_max_query_matches: int = 0,
+    pgroonga_max_query_matches: int,
 ) -> PageBm25Arm:
     """BM25 clauses for ``search_pages`` on a given text-search backend.
 

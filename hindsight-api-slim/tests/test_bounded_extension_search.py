@@ -21,13 +21,16 @@ _MATCHES = {
     '"the"': 1_000_000,
     '"agent"': 500_000,
     '"quokka"': 10,
-    '"ABC-123"': 3,
     '"abc-123"': 3,
+    # The identifier's pieces match far more rows than it does; they must not be searched.
+    '"abc"': 50,
+    '"123"': 80,
     '"say\\"hi\\\\"': 5,
 }
 
-# Stand-ins with pgroonga's signatures and result shapes. Tokens split on whitespace, lower-cased,
-# so a token can carry the quote and backslash the real TokenBigram emits as separate tokens.
+# Stand-ins with pgroonga's signatures and result shapes. Tokens split on whitespace and "-" (as
+# TokenBigram splits ABC-123 into abc, -, 123), lower-cased, so a token can carry the quote and
+# backslash the real TokenBigram emits as separate tokens.
 _STAND_INS = """
 CREATE SCHEMA pgroonga_stand_in;
 CREATE TABLE pgroonga_stand_in.matches (q text PRIMARY KEY, n bigint);
@@ -36,7 +39,7 @@ CREATE FUNCTION pgroonga_stand_in.pgroonga_table_name(text) RETURNS text
 CREATE FUNCTION pgroonga_stand_in.pgroonga_tokenize(text, VARIADIC text[]) RETURNS jsonb[]
     LANGUAGE sql AS $$
     SELECT coalesce(array_agg(jsonb_build_object('value', t) ORDER BY o), '{}')
-    FROM regexp_split_to_table(lower($1), '\\s+') WITH ORDINALITY AS s(t, o) WHERE t <> '' $$;
+    FROM regexp_split_to_table(lower($1), '[\\s-]+') WITH ORDINALITY AS s(t, o) WHERE t <> '' $$;
 CREATE FUNCTION pgroonga_stand_in.pgroonga_command(text, text[]) RETURNS text
     LANGUAGE sql AS $$
     SELECT '[[0,0,0],[[[' || coalesce((SELECT n FROM pgroonga_stand_in.matches
@@ -65,8 +68,10 @@ async def _query(conn, text: str, *, max_terms: int = 16, max_matches: int = 300
 
 async def test_pgroonga_keeps_the_rarest_terms_within_the_budget(pgroonga_conn):
     # 3 + 10 = 13 rows fit the budget; "agent" (500k) and "the" (1M) would not. "zzz" matches nothing.
+    # ABC-123 is one lower-cased phrase; its pieces "abc" and "123" would fit too, but are not searched.
     long = "You are the agent . Check the ticket ABC-123 about the quokka zzz"
-    assert await _query(pgroonga_conn, long) == '"ABC-123" OR "abc-123" OR "quokka"'
+    assert await _query(pgroonga_conn, long) == '"abc-123" OR "quokka"'
+    assert await _query(pgroonga_conn, long, max_matches=0) == '"abc-123" OR "quokka" OR "agent" OR "the"'
 
 
 async def test_pgroonga_query_of_common_words_keeps_its_rarest(pgroonga_conn):
@@ -117,3 +122,56 @@ async def test_temporal_pool_floors_the_nearest_rows_not_the_scan():
     start, end = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
     await retrieve_temporal_combined_sql(conn, "[0.1]", "bank", ["world"], start, end, budget=10)
     _floor_after_limit(conn.sql[0], "$5")
+
+
+class _PgroongaRecallConn:
+    backend_type = "postgresql"
+
+    def __init__(self) -> None:
+        self.fetchvals: list[tuple[str, tuple]] = []
+        self.query = ""
+        self.params: tuple = ()
+
+    async def fetchval(self, sql: str, *args):
+        self.fetchvals.append((sql, args))
+        return '"quokka"'
+
+    async def fetch(self, sql: str, *args):
+        self.query, self.params = sql, args
+        return []
+
+
+async def test_pgroonga_recall_builds_the_query_once_and_binds_it(monkeypatch):
+    """One count of the query's terms per recall, not one per fact-type arm, and the arms bind the
+    built query: raw text in &@~ would reach Groonga's query parser (`a OR (` fails the recall)."""
+    from types import SimpleNamespace
+
+    from hindsight_api.engine.memories.pg import recall as recall_mod
+
+    config = SimpleNamespace(
+        semantic_min_similarity=0.0,
+        bm25_min_score=0.0,
+        text_search_extension="pgroonga",
+        text_search_extension_native_language="english",
+        text_search_extension_pg_search_function_schema="paradedb",
+        text_search_extension_pg_search_tokenizer="",
+        bm25_max_query_terms=16,
+        bm25_selective_terms=True,
+        text_search_extension_native_max_term_doc_freq=1.0,
+        text_search_extension_pgroonga_max_query_matches=3000,
+    )
+    monkeypatch.setattr(recall_mod, "get_config", lambda: config)
+    monkeypatch.setattr(recall_mod, "fq_table", lambda name: f"tenant.{name}")
+    conn = _PgroongaRecallConn()
+
+    await recall_mod.retrieve_semantic_bm25_combined_sql(
+        conn, "[0.0]", "a OR ( quokka", "bank-1", ["world", "experience", "observation"], 10
+    )
+
+    assert len(conn.fetchvals) == 1
+    sql, args = conn.fetchvals[0]
+    assert "pgroonga_table_name('tenant.idx_memory_units_text_search')" in sql
+    assert args == ("a OR ( quokka",)
+    assert conn.query.count("&@~ $4") == 3
+    assert "pgroonga_tokenize" not in conn.query
+    assert conn.params[3] == '"quokka"'
