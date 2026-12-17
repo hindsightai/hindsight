@@ -790,7 +790,6 @@ def _load_config() -> dict:
         "recall_sync": _scoped_flag("HINDSIGHT_RECALL_SYNC", False),
         "sessions_api": _scoped_flag("HINDSIGHT_SESSIONS_API", True),
         "thoughts": _scoped_flag("HINDSIGHT_THOUGHTS", False),
-        "thoughts_wait": _parse_float_setting(os.environ.get("HINDSIGHT_THOUGHTS_WAIT"), 0.0),
         "banks": {
             "hermes": {
                 "bankId": get_secret("HINDSIGHT_BANK_ID", "") or "hermes",
@@ -953,7 +952,7 @@ class HindsightMemoryProvider(MemoryProvider):
         self._tags: list[str] | None = None
         self._observation_scopes: Any = None
         # Live session mode (see _apply_retain_policy); set here so a disabled provider reads it too.
-        self._sessions_api, self._thoughts, self._thoughts_wait = False, False, 0.0
+        self._sessions_api, self._thoughts = False, False
         self._session_link: SessionLink | None = None
         self._session_turn = 0
         self._turn_started = False
@@ -1262,11 +1261,6 @@ class HindsightMemoryProvider(MemoryProvider):
                 "key": "thoughts",
                 "description": "With sessions_api on: the session also checks each turn against memory and sends notes when the agent goes against what it records (one model call per check)",
                 "default": False,
-            },
-            {
-                "key": "thoughts_wait",
-                "description": "Seconds a turn waits for the live session's heads-up on the new prompt (0 never delays a reply; the note then arrives next turn)",
-                "default": 0,
             },
             {
                 "key": "recall_indicator",
@@ -2298,9 +2292,6 @@ class HindsightMemoryProvider(MemoryProvider):
         # The session's checks and notes: off, the session only saves the turns, and the prompt and
         # tool calls are no longer sent mid-turn (only a check reads them before the turn ends).
         self._thoughts = bool(cfg.get("thoughts", False))
-        # How long the turn-start context waits for the live session's check of the prompt: a heads-up found
-        # in time reaches the agent in this turn instead of the next. 0 never delays a reply.
-        self._thoughts_wait = _parse_float_setting(cfg.get("thoughts_wait"), 0.0)
 
     def _apply_recall_settings(self, cfg: dict) -> None:
         """Recall knobs are pure config too (``{}`` yields the defaults)."""
@@ -2689,7 +2680,7 @@ class HindsightMemoryProvider(MemoryProvider):
 
     def on_turn_start(self, turn_number: int, message: str, **kwargs) -> None:
         """The prompt goes into the session as soon as the turn starts, so the live session's heads-up check
-        runs while the agent reads it (and, with ``thoughts_wait``, can land in this turn)."""
+        runs while the agent reads it; a note it writes reaches the agent on a later tool result or turn."""
         link = self._session() if self._thoughts else None
         if link is None or not message:
             return
@@ -2705,7 +2696,7 @@ class HindsightMemoryProvider(MemoryProvider):
         if link is None:
             return ""
         try:
-            notes = link.take_notes(self._thoughts_wait if self._turn_started else 0.0)
+            notes = link.take_notes()
         except Exception as exc:
             logger.warning("Hindsight session: notes not fetched: %s", exc)
             return ""
