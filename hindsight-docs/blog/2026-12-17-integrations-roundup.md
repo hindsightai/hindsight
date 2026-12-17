@@ -11,6 +11,18 @@ Three of our most used integrations shipped new versions in the last few weeks. 
 
 <!-- truncate -->
 
+<!-- TODO: replace VIDEO_ID with the YouTube video id before publishing -->
+<div style={{position: "relative", paddingBottom: "56.25%", height: 0, margin: "1rem 0 2rem", borderRadius: "8px", overflow: "hidden"}}>
+  <iframe
+    style={{position: "absolute", top: 0, left: 0, width: "100%", height: "100%"}}
+    src="https://www.youtube.com/embed/VIDEO_ID"
+    title="What's new in the Hindsight integrations for Pydantic AI, OpenClaw and Obsidian"
+    frameBorder="0"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowFullScreen
+  ></iframe>
+</div>
+
 - [**Pydantic AI 0.5.0**](#pydantic-ai-050): tools and auto-recall from one `HindsightMemory`, configured once, and Pydantic AI 2.x tested in CI.
 - [**OpenClaw 1.2.1 to 1.3.0**](#openclaw-121-to-130): less noise saved and recalled, source text on recall, fewer lost turns, and setup and backfill that work on OpenClaw 2026.11.
 - [**Obsidian 0.4.1**](#obsidian-041): keep a note out of the bank with a tag, and pick a retain strategy per vault or per note.
