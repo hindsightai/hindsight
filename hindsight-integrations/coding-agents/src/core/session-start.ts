@@ -458,7 +458,7 @@ export async function buildSessionStartContext(args: {
   // reflect (#5209), so only the confirmed-empty probe above defers it.
   const deferInitialReflect = bankEmpty;
 
-  // The banner shows on EVERY session — Hindsight's presence is part of the product, not a
+  // By default the banner shows on EVERY session — Hindsight's presence is part of the product, not a
   // one-time setup note. Wording tracks the bank state: cold = "learning", else "remembering";
   // warm banners also condense the syncStatus contract into a git-sync phrase.
   // showHookNotices: false drops the routine banner (Codex renders every systemMessage as a
