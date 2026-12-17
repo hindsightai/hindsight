@@ -892,7 +892,9 @@ export class HindsightClient {
         if (r.status === 400) {
           // Servers before #7278 compared the strategies' chunk size (characters) with their
           // output-token cap, so a low cap rejects the whole import. Retry without the chunk
-          // sizes of the plugin's own strategies: they keep their missions and use the bank's chunk size.
+          // sizes of the plugin's own strategies: they keep their missions and use the bank's
+          // chunk size. That sticks after a server upgrade (the manifest only adds what is
+          // missing), which costs bigger chunks, not a working bank.
           const detail = await r.text();
           const strategies = manifest.bank.retain_strategies as
             | Record<string, Record<string, unknown>>
