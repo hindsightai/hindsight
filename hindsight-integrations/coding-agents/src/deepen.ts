@@ -17,7 +17,8 @@
  *   5. drain this run's extractions, then create the pages if the bank has none —
  *      pages-last makes `syncStatus().synced` a real completion marker
  *
- * A per-bank heartbeat lease makes concurrent session starts a no-op.
+ * A per-bank heartbeat lease makes concurrent session starts a no-op. It is released once this
+ * run's own work drains, before the bounded wait for the whole bank to settle (#7237).
  */
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
