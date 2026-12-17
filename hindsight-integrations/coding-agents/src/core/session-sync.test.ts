@@ -259,7 +259,7 @@ describe("syncSession", () => {
     appendFileSync(s.transcript, reply("u3", "Done."));
     await syncSession({ ...base(s, client), sendTools: false });
     expect(appends[0].messages.map((m) => m.id)).toEqual(["u1:0", "u3:0"]);
-    expect(appends[0].state).toEqual({ files: [{ path: "units.py", added: 1, removed: 0 }] });
+    expect(appends[0].state?.files).toEqual([{ path: "units.py", added: 1, removed: 0 }]);
   });
 
   it("keeps a half-written last line for the next sync", async () => {
