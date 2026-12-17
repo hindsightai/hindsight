@@ -20303,7 +20303,7 @@ components:
         detail: ""
       properties:
         kind:
-          description: "search, or the model call's scope (e.g. decision_pick, final)."
+          description: "search, or the model call's scope (e.g. round_query, final)."
           title: Kind
           type: string
         ms:

@@ -9906,7 +9906,7 @@ export type TraceStep = {
   /**
    * Kind
    *
-   * search, or the model call's scope (e.g. decision_pick, final).
+   * search, or the model call's scope (e.g. round_query, final).
    */
   kind: string;
   /**

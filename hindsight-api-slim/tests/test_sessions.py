@@ -1410,6 +1410,12 @@ async def test_a_note_keeps_every_step_that_made_it_and_each_check_leaves_a_shor
         ("work", "silent", None),
     ]
     assert detail.recent_moments[1].moment.startswith("agent said: I changed p (2)")
+    # A sent thought keeps its trace on the thought; a silent check keeps its own on the record, so a
+    # wrong silence can be read.
+    assert detail.recent_moments[0].trace is None
+    silent = detail.recent_moments[1].trace
+    assert silent is not None and silent.question == QUESTION and silent.answer == ""
+    assert "agent said: I changed p (2)" in silent.context
 
 
 async def test_turns_are_read_by_seq_in_pages(memory, request_context, api_client):
