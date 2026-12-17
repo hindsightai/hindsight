@@ -24,7 +24,7 @@ type TraceStep struct {
 	// search, or the model call's scope (e.g. decision_pick, final).
 	Kind string `json:"kind"`
 	Ms int32 `json:"ms"`
-	// The search's query and how many memories it found, or the decision.
+	// For a search: its query and how many memories it found.
 	Detail *string `json:"detail,omitempty"`
 }
 
