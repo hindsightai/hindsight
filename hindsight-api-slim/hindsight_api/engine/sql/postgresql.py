@@ -94,6 +94,9 @@ def pgroonga_query_expr(text_param: str, index: str, max_query_terms: int, max_q
     cap). The rarest term is always kept, so a query of common words still searches — and is not
     bounded: a query whose rarest word is in most rows still costs about those rows.
 
+    NULL when no term matches anything; ``&@~ NULL`` matches no row, on a bitmap and on a plain
+    pgroonga index scan alike (checked on pgroonga 4.0.8), so the arm is simply empty.
+
     A scalar subquery, so a statement computes it once (an InitPlan). Page, passage and session-turn
     search inline it in their one arm; recall, which has an arm per fact type, runs it once and binds
     the result (``PostgreSQLDialect.build_bm25_arm``). ``index`` is a trusted index name
@@ -537,11 +540,12 @@ class PostgreSQLDialect(SQLDialect):
         elif text_search_extension == "pg_search":
             # ParadeDB pg_search: BM25 index over (id, text, text_signals) plus the
             # bank_id / fact_type filter columns (PG_SEARCH_FILTER_FIELDS), with
-            # key_field='id'; an index from before #7479 also holds `context`. The @@@ operator on the key_field requires a
-            # field-qualified query (`text:foo`); to keep the bind-parameter form,
-            # we fan the query out with paradedb.boolean over `text` and
-            # `text_signals` (`context` is left out: it multiplies the postings
-            # scanned for little recall signal — #4313).
+            # key_field='id'; an index from before #7479 also holds `context`.
+            # The @@@ operator on the key_field requires a field-qualified query
+            # (`text:foo`); to keep the bind-parameter form, we fan the query out
+            # with paradedb.boolean over `text` and `text_signals` (`context` is
+            # left out: it multiplies the postings scanned for little recall
+            # signal — #4313).
             bm25_score_expr = f"{pg_search_function_schema}.score(id)"
             bm25_order_by = f"{pg_search_function_schema}.score(id) DESC"
             should = pg_search_should(

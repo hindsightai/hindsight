@@ -152,6 +152,10 @@ _ANN_TUNING_HIGH_RECALL: dict[str, tuple[tuple[str, str], ...]] = {
     # rows walked the whole (bank, fact_type) index — ~100 s on a 594k-row bank
     # (#7005). Same knob, same value as pgvector's. With vchordrq.prefilter off (the
     # default) every candidate counts toward it, so the scan stops after that many.
+    # Like pgvector's, it is per session, so it also caps searches over the one
+    # mental_models vector index all banks share (page search): there, as on
+    # pgvector, a bank with few pages in a large table can get fewer vector hits
+    # than it has — bounded rather than a walk of every bank's pages.
     "vchord": (("vchordrq.max_scan_tuples", ""),),
 }
 

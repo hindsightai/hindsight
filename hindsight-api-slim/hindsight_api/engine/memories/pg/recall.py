@@ -187,7 +187,8 @@ async def retrieve_semantic_bm25_combined_sql(
         text_ext = config.text_search_extension
         # Shared with page search (search_pages) so the two BM25
         # paths cannot drift apart on query shape again — see build_bm25_query_text.
-        bm25_text_param: str = await build_bm25_query_text(
+        # None when pgroonga finds no query term in the index: the arms then match no row.
+        bm25_text_param: str | None = await build_bm25_query_text(
             conn,
             dialect,
             tokens=tokens,
