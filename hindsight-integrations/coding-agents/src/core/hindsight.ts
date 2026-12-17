@@ -663,22 +663,28 @@ export class HindsightClient {
         ...(dispatcher ? { dispatcher } : {}),
       } as RequestInit);
     let r = await send();
+    // 403 too, not only 401: an auth proxy rejects a stale header with 403. The cost on a real
+    // permission 403 is one re-run of the header command (cached otherwise) and no retry, since
+    // nothing changed.
     if (r.status === 401 || r.status === 403 || offHostRedirect(r, url)) {
       const tokenChanged = this.refreshToken();
       const fresh = (await this.headersProvider?.(true)) ?? {};
       const headersChanged = JSON.stringify(fresh) !== JSON.stringify(fromCommands);
       if (tokenChanged || headersChanged) {
         fromCommands = fresh;
+        await r.body?.cancel(); // free the connection; the retry replaces this answer
         r = await send();
       }
     }
-    if (offHostRedirect(r, url))
+    if (offHostRedirect(r, url)) {
+      await r.body?.cancel();
       throw new Error(
         `${init.method ?? "GET"} ${url.split("?")[0]} was redirected to ${new URL(r.url).origin} ` +
           "and never reached Hindsight — most likely an auth proxy (e.g. Cloudflare Access) " +
           "sending an expired or missing credential to its login page. Check apiHeaders / " +
           "apiHeadersCommand in ~/.hindsight/coding-agent.json"
       );
+    }
     return r;
   }
 
