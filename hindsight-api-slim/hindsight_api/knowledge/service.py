@@ -2267,8 +2267,9 @@ class KnowledgeService:
         hits short of ``depth`` things, the store is asked once more, deeper by the views per thing those hits
         showed (at most ``MAX_VIEWS_PER_THING``), and the views it finds of the first ``depth`` things are kept.
         Still short after that, the search returns what it holds. The deeper search is the store's own ranking at
-        that depth, as a deeper budget is: it may score close candidates differently than the first. Grouped search in vector databases does the
-        same: it asks again, excluding or past what it has, until it holds enough groups."""
+        that depth, as a deeper budget is: it may score close candidates differently than the first. Grouped
+        search in vector databases does the same: it asks again, excluding or past what it has, until it holds
+        enough groups."""
         depth = SEARCH_CANDIDATES[request.budget]
 
         async def ask(top_k: int) -> StoreSearchResult:

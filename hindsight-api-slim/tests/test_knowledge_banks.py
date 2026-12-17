@@ -2270,8 +2270,6 @@ async def test_staged_pieces_stay_out_of_sight_until_their_commit(api_client, me
 async def test_staged_pieces_keep_what_their_views_are_of(api_client, memory, kb, fake_embedder):
     """A file too big for one batch's memory is staged in pieces and moved in at its commit. Views marked in an
     early piece keep their ``view_of`` through the move, so search still returns their thing once."""
-    from dataclasses import replace
-
     from hindsight_api.knowledge.store import PassageReplacement, PassageStage
 
     store = get_knowledge_service(memory).store
