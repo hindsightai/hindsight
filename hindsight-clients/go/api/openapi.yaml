@@ -15724,20 +15724,18 @@ components:
           source_query: source_query
           updated_at: updated_at
           scores:
-            semantic: 1.4658129805029452
-            reranker: 6.027456183070403
+            semantic: 6.027456183070403
             final: 0.8008281904610115
-            keyword: 5.962133916683182
+            keyword: 1.4658129805029452
           name: name
           id: id
         - snippet: snippet
           source_query: source_query
           updated_at: updated_at
           scores:
-            semantic: 1.4658129805029452
-            reranker: 6.027456183070403
+            semantic: 6.027456183070403
             final: 0.8008281904610115
-            keyword: 5.962133916683182
+            keyword: 1.4658129805029452
           name: name
           id: id
       properties:
@@ -15760,10 +15758,9 @@ components:
         source_query: source_query
         updated_at: updated_at
         scores:
-          semantic: 1.4658129805029452
-          reranker: 6.027456183070403
+          semantic: 6.027456183070403
           final: 0.8008281904610115
-          keyword: 5.962133916683182
+          keyword: 1.4658129805029452
         name: name
         id: id
       properties:
@@ -15782,7 +15779,7 @@ components:
           title: Snippet
           type: string
         scores:
-          $ref: '#/components/schemas/RecallScores'
+          $ref: '#/components/schemas/PageSearchScores'
         updated_at:
           nullable: true
           type: string
@@ -17053,10 +17050,9 @@ components:
           source_query: source_query
           updated_at: updated_at
           scores:
-            semantic: 1.4658129805029452
-            reranker: 6.027456183070403
+            semantic: 6.027456183070403
             final: 0.8008281904610115
-            keyword: 5.962133916683182
+            keyword: 1.4658129805029452
           name: name
           id: id
           mental_model_id: mental_model_id
@@ -17064,10 +17060,9 @@ components:
           source_query: source_query
           updated_at: updated_at
           scores:
-            semantic: 1.4658129805029452
-            reranker: 6.027456183070403
+            semantic: 6.027456183070403
             final: 0.8008281904610115
-            keyword: 5.962133916683182
+            keyword: 1.4658129805029452
           name: name
           id: id
           mental_model_id: mental_model_id
@@ -17090,10 +17085,9 @@ components:
         source_query: source_query
         updated_at: updated_at
         scores:
-          semantic: 1.4658129805029452
-          reranker: 6.027456183070403
+          semantic: 6.027456183070403
           final: 0.8008281904610115
-          keyword: 5.962133916683182
+          keyword: 1.4658129805029452
         name: name
         id: id
         mental_model_id: mental_model_id
@@ -17119,7 +17113,7 @@ components:
           title: Snippet
           type: string
         scores:
-          $ref: '#/components/schemas/RecallScores'
+          $ref: '#/components/schemas/PageSearchScores'
         updated_at:
           nullable: true
           type: string
@@ -17129,6 +17123,34 @@ components:
       - scores
       - snippet
       title: PageSearchResult
+    PageSearchScores:
+      description: |-
+        Per-hit scores of page and mental-model search: recall's ``RecallScores`` without
+        ``reranker``, since page search never runs one. Same field names and meanings, so a
+        caller reads a page hit the way it reads a memory.
+
+        ``final`` is the value hits are ranked by; ``semantic`` and ``keyword`` are the raw
+        per-arm scores the ``min_scores`` floors compare against.
+      example:
+        semantic: 6.027456183070403
+        final: 0.8008281904610115
+        keyword: 1.4658129805029452
+      properties:
+        final:
+          description: "Final ranking score: rank fusion of the semantic and keyword\
+            \ arms, 0-1, where 1.0 means every arm placed this hit first. A rank,\
+            \ not a match quality, so only comparable within one result set."
+          title: Final
+          type: number
+        semantic:
+          nullable: true
+          type: number
+        keyword:
+          nullable: true
+          type: number
+      required:
+      - final
+      title: PageSearchScores
     PageTreeResponse:
       description: The pages as a nested folder/page tree.
       example:
@@ -17739,11 +17761,6 @@ components:
         and ``keyword`` are the raw per-strategy retrieval scores (``None`` when that
         strategy did not surface this result); ``reranker`` is the cross-encoder's
         normalized relevance.
-      example:
-        semantic: 1.4658129805029452
-        reranker: 6.027456183070403
-        final: 0.8008281904610115
-        keyword: 5.962133916683182
       properties:
         final:
           description: Final ranking score (combined reranker + recency/temporal/proof

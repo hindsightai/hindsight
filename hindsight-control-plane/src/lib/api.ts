@@ -1303,12 +1303,11 @@ export class ControlPlaneClient {
         name: string;
         mental_model_id: string | null;
         snippet: string;
-        /** Recall's score shape. `final` is the rank-fusion score hits are ordered by; `semantic`
-         *  (vector similarity) and `keyword` (raw BM25) are null when that arm did not find the
-         *  page; `reranker` is always null, as page search runs no reranker. */
+        /** Named like recall's scores, minus `reranker` (page search runs none). `final` is the
+         *  rank-fusion score hits are ordered by; `semantic` (vector similarity) and `keyword` (raw
+         *  BM25) are null when that arm did not find the page. */
         scores: {
           final: number;
-          reranker: number | null;
           semantic: number | null;
           keyword: number | null;
         };

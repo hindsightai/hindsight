@@ -299,7 +299,7 @@ def mock_memory():
                 "name": "Deploys",
                 "mental_model_id": "mm-page",
                 "snippet": "How the service is deployed",
-                "scores": {"final": 0.9, "reranker": None, "semantic": None, "keyword": None},
+                "scores": {"final": 0.9, "semantic": None, "keyword": None},
                 "updated_at": "2026-01-02T00:00:00+00:00",
             }
         ]
@@ -312,7 +312,7 @@ def mock_memory():
                 "mental_model_id": "mm-refunds",
                 "source_query": "How are refunds handled?",
                 "snippet": "Refunds go out within 14 days",
-                "scores": {"final": 0.9, "reranker": None, "semantic": None, "keyword": None},
+                "scores": {"final": 0.9, "semantic": None, "keyword": None},
                 "updated_at": "2026-01-02T00:00:00+00:00",
             }
         ]

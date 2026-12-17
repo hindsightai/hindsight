@@ -677,6 +677,8 @@ class TestSearchMinScores:
         results = resp.json()["results"]
         # The bug as reported: an unrelated query still returns every page, top one near 1.0.
         assert len(results) == 3
+        # Recall's score names, minus `reranker`: page search runs none.
+        assert all(set(r["scores"]) == {"final", "semantic", "keyword"} for r in results)
         assert all(r["scores"]["semantic"] is not None for r in results)
         assert all(r["scores"]["keyword"] is None for r in results), "no page shares a word with the query"
 

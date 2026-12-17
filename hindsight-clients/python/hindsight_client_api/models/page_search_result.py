@@ -19,7 +19,7 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
-from hindsight_client_api.models.recall_scores import RecallScores
+from hindsight_client_api.models.page_search_scores import PageSearchScores
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -32,7 +32,7 @@ class PageSearchResult(BaseModel):
     mental_model_id: Optional[StrictStr] = None
     source_query: Optional[StrictStr] = None
     snippet: StrictStr = Field(description="The page's opening text. A page whose body is still empty says so in words — 'No content yet.' — rather than coming back blank, so a caller can tell an unwritten page from a page whose snippet simply did not render. The marker is produced on the way out; the stored body stays empty and out of the search index.")
-    scores: RecallScores = Field(description="Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this page first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. `reranker` is always null: page search runs no reranker.")
+    scores: PageSearchScores = Field(description="Per-hit scores, named like recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this page first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. No `reranker`: page search runs none.")
     updated_at: Optional[StrictStr] = None
     __properties: ClassVar[List[str]] = ["id", "name", "mental_model_id", "source_query", "snippet", "scores", "updated_at"]
 
@@ -110,7 +110,7 @@ class PageSearchResult(BaseModel):
             "mental_model_id": obj.get("mental_model_id"),
             "source_query": obj.get("source_query"),
             "snippet": obj.get("snippet"),
-            "scores": RecallScores.from_dict(obj["scores"]) if obj.get("scores") is not None else None,
+            "scores": PageSearchScores.from_dict(obj["scores"]) if obj.get("scores") is not None else None,
             "updated_at": obj.get("updated_at")
         })
         return _obj

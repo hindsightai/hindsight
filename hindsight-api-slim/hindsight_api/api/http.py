@@ -246,6 +246,7 @@ from hindsight_api.engine.response_models import (
     MemoryFact,
     MentalModelTrigger,
     MinScores,
+    PageSearchScores,
     RecallScores,
     ReflectDefaultOptions,
     RerankOptions,
@@ -3943,15 +3944,15 @@ class PageSearchResult(BaseModel):
             "produced on the way out; the stored body stays empty and out of the search index."
         )
     )
-    scores: RecallScores = Field(
+    scores: PageSearchScores = Field(
         description=(
-            "Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the "
+            "Per-hit scores, named like recall's. `final` is the rank-fusion score in 0..1 the "
             "results are ordered by, where 1.0 means every search arm placed this page first; it "
             "reflects where it ranked for this query, not how well its text matched, so it is only "
             "comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw "
             "BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / "
-            "`min_scores.keyword` compare against, null when that arm did not find it. `reranker` is "
-            "always null: page search runs no reranker."
+            "`min_scores.keyword` compare against, null when that arm did not find it. No `reranker`: "
+            "page search runs none."
         )
     )
     updated_at: str | None = None
@@ -3976,15 +3977,15 @@ class MentalModelSearchResult(BaseModel):
             "'No content yet.' — rather than coming back blank."
         )
     )
-    scores: RecallScores = Field(
+    scores: PageSearchScores = Field(
         description=(
-            "Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the "
+            "Per-hit scores, named like recall's. `final` is the rank-fusion score in 0..1 the "
             "results are ordered by, where 1.0 means every search arm placed this mental model first; it "
             "reflects where it ranked for this query, not how well its text matched, so it is only "
             "comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw "
             "BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / "
-            "`min_scores.keyword` compare against, null when that arm did not find it. `reranker` is "
-            "always null: page search runs no reranker."
+            "`min_scores.keyword` compare against, null when that arm did not find it. No `reranker`: "
+            "page search runs none."
         )
     )
     updated_at: str | None = None

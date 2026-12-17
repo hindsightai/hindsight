@@ -41,7 +41,6 @@ async def test_an_unrelated_query_finds_no_page_once_a_floor_is_set(client, llm,
     assert scores.final >= 0.5  # first place in the one arm that found it
     assert scores.semantic is not None and scores.semantic < 0.3
     assert scores.keyword is None
-    assert scores.reranker is None  # page search runs no reranker
 
     floored = await client.pages.search_pages(bank_id, q=UNRELATED, min_scores=FLOOR)
     assert floored.results == [] and floored.total == 0

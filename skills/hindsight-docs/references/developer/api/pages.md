@@ -434,7 +434,6 @@ for _, hit := range results.Results {
       "snippet": "The API is deployed via ...",
       "scores": {
         "final": 0.98,
-        "reranker": null,
         "semantic": 0.61,
         "keyword": 0.4
       },
@@ -463,7 +462,7 @@ This searches whole pages. To search individual memories, use [recall](./recall.
 - `semantic`: the lowest vector similarity (0–1) the vector search keeps.
 - `keyword`: the lowest keyword (BM25) score the keyword search keeps. Its scale depends on the text search backend.
 
-Each floor only drops results from its own half of the search. A page the other half found still comes back. So a semantic floor alone empties the result only when no page shares a word with the query either. Each hit carries a `scores` object shaped like recall's: `final` is the rank score results are ordered by, `semantic` and `keyword` are the scores from each half (`null` when that half did not find it), so you can pick a floor from real queries, and `reranker` is always `null` because page search runs no reranker. Leave `min_scores` out to filter nothing.
+Each floor only drops results from its own half of the search. A page the other half found still comes back. So a semantic floor alone empties the result only when no page shares a word with the query either. Each hit carries a `scores` object named like recall's: `final` is the rank score results are ordered by, and `semantic` and `keyword` are the scores from each half (`null` when that half did not find it), so you can pick a floor from real queries. There is no `reranker` score: page search runs no reranker. Leave `min_scores` out to filter nothing.
 
 ### Python
 

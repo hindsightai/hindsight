@@ -26,8 +26,8 @@ type MentalModelSearchResult struct {
 	SourceQuery NullableString `json:"source_query,omitempty"`
 	// The mental model's opening text. One whose body is still empty says so in words — 'No content yet.' — rather than coming back blank.
 	Snippet string `json:"snippet"`
-	// Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this mental model first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. `reranker` is always null: page search runs no reranker.
-	Scores RecallScores `json:"scores"`
+	// Per-hit scores, named like recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this mental model first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. No `reranker`: page search runs none.
+	Scores PageSearchScores `json:"scores"`
 	UpdatedAt NullableString `json:"updated_at,omitempty"`
 }
 
@@ -37,7 +37,7 @@ type _MentalModelSearchResult MentalModelSearchResult
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewMentalModelSearchResult(id string, name string, snippet string, scores RecallScores) *MentalModelSearchResult {
+func NewMentalModelSearchResult(id string, name string, snippet string, scores PageSearchScores) *MentalModelSearchResult {
 	this := MentalModelSearchResult{}
 	this.Id = id
 	this.Name = name
@@ -169,9 +169,9 @@ func (o *MentalModelSearchResult) SetSnippet(v string) {
 }
 
 // GetScores returns the Scores field value
-func (o *MentalModelSearchResult) GetScores() RecallScores {
+func (o *MentalModelSearchResult) GetScores() PageSearchScores {
 	if o == nil {
-		var ret RecallScores
+		var ret PageSearchScores
 		return ret
 	}
 
@@ -180,7 +180,7 @@ func (o *MentalModelSearchResult) GetScores() RecallScores {
 
 // GetScoresOk returns a tuple with the Scores field value
 // and a boolean to check if the value has been set.
-func (o *MentalModelSearchResult) GetScoresOk() (*RecallScores, bool) {
+func (o *MentalModelSearchResult) GetScoresOk() (*PageSearchScores, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -188,7 +188,7 @@ func (o *MentalModelSearchResult) GetScoresOk() (*RecallScores, bool) {
 }
 
 // SetScores sets field value
-func (o *MentalModelSearchResult) SetScores(v RecallScores) {
+func (o *MentalModelSearchResult) SetScores(v PageSearchScores) {
 	o.Scores = v
 }
 

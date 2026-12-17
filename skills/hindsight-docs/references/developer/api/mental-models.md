@@ -573,7 +573,7 @@ for _, hit := range results.Results {
 | `tags_match` | string | `any` | `any`, `all`, `any_strict`, `all_strict`, or `exact`. |
 | `tag_groups` | string | — | JSON-encoded compound filter, same shape as recall's `tag_groups`. |
 
-Each result has `id`, `name`, `source_query`, `snippet`, `scores` (recall's score object: `final` is a 0..1 rank score comparable only within one result set, `semantic` and `keyword` come from each search half, `reranker` is always null) and `updated_at`.
+Each result has `id`, `name`, `source_query`, `snippet`, `scores` (named like recall's, without `reranker`: `final` is a 0..1 rank score comparable only within one result set, `semantic` and `keyword` come from each search half) and `updated_at`.
 
 ---
 

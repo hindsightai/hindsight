@@ -27,8 +27,8 @@ type PageSearchResult struct {
 	SourceQuery NullableString `json:"source_query,omitempty"`
 	// The page's opening text. A page whose body is still empty says so in words — 'No content yet.' — rather than coming back blank, so a caller can tell an unwritten page from a page whose snippet simply did not render. The marker is produced on the way out; the stored body stays empty and out of the search index.
 	Snippet string `json:"snippet"`
-	// Per-hit scores, same shape as recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this page first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. `reranker` is always null: page search runs no reranker.
-	Scores RecallScores `json:"scores"`
+	// Per-hit scores, named like recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm placed this page first; it reflects where it ranked for this query, not how well its text matched, so it is only comparable within one result set. `semantic` (vector similarity, 0-1) and `keyword` (raw BM25 score, scale depends on the text-search backend) are what `min_scores.semantic` / `min_scores.keyword` compare against, null when that arm did not find it. No `reranker`: page search runs none.
+	Scores PageSearchScores `json:"scores"`
 	UpdatedAt NullableString `json:"updated_at,omitempty"`
 }
 
@@ -38,7 +38,7 @@ type _PageSearchResult PageSearchResult
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewPageSearchResult(id string, name string, snippet string, scores RecallScores) *PageSearchResult {
+func NewPageSearchResult(id string, name string, snippet string, scores PageSearchScores) *PageSearchResult {
 	this := PageSearchResult{}
 	this.Id = id
 	this.Name = name
@@ -212,9 +212,9 @@ func (o *PageSearchResult) SetSnippet(v string) {
 }
 
 // GetScores returns the Scores field value
-func (o *PageSearchResult) GetScores() RecallScores {
+func (o *PageSearchResult) GetScores() PageSearchScores {
 	if o == nil {
-		var ret RecallScores
+		var ret PageSearchScores
 		return ret
 	}
 
@@ -223,7 +223,7 @@ func (o *PageSearchResult) GetScores() RecallScores {
 
 // GetScoresOk returns a tuple with the Scores field value
 // and a boolean to check if the value has been set.
-func (o *PageSearchResult) GetScoresOk() (*RecallScores, bool) {
+func (o *PageSearchResult) GetScoresOk() (*PageSearchScores, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -231,7 +231,7 @@ func (o *PageSearchResult) GetScoresOk() (*RecallScores, bool) {
 }
 
 // SetScores sets field value
-func (o *PageSearchResult) SetScores(v RecallScores) {
+func (o *PageSearchResult) SetScores(v PageSearchScores) {
 	o.Scores = v
 }
 
