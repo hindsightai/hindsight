@@ -10,7 +10,6 @@ call on one batch holding all three, and judges the writes it turns into.
 from __future__ import annotations
 
 import dataclasses
-import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -187,7 +186,28 @@ async def test_real_model_keeps_an_older_repeat_out_of_the_earlier_states() -> N
     )
 
     assert result.failed is False, "the consolidation batch call failed outright"
-    updated = {u.observation_id: u.text for u in result.updates}
-    earlier_state = re.compile(r"\(\d{4}-\d{2}-\d{2} \d{2}:\d{2}: ")
-    assert not earlier_state.search(updated.get(same, observations[same])), updated.get(same)
-    assert earlier_state.search(updated.get(different, "")) and "React" in updated[different], updated.get(different)
+    touched = {u.observation_id for u in result.updates}
+    writes = "\n".join(
+        [f"- CREATE: {c.text}" for c in result.creates]
+        + [f"- UPDATE of '{observations[u.observation_id]}' -> '{u.text}'" for u in result.updates]
+        + [f"- UNCHANGED: '{text}'" for oid, text in observations.items() if oid not in touched]
+    )
+    await assert_meets_criteria(
+        response=writes,
+        criteria=(
+            "1. The standup observation still says 9:30 every weekday, with no earlier, dated state added "
+            "to it (a bracket like '(YYYY-MM-DD HH:MM: ...)') and nothing saying the time changed. "
+            "2. The favorite-framework observation still says Svelte is the favorite, and records React "
+            "as an earlier state (a dated bracket after the text). "
+            "3. No CREATE presents React as the user's current favorite framework."
+        ),
+        context=(
+            "Existing observations, stated today: "
+            + "; ".join(observations.values())
+            + ". New facts, stated 30 days ago: "
+            + repeat["text"]
+            + " "
+            + older["text"]
+            + " The code appends an older fact that changes an observation as a dated bracket after its text."
+        ),
+    )

@@ -1050,14 +1050,14 @@ class _FactBatchResponse(BaseModel):
         ``stated_after(fact_id, observation_id)``: the observation was stated after the fact — the
         code compares the times, gemma-4 got them wrong both ways. The prompt does not tell the
         model: told, gemma-4 filed an older fact that said the same as a later observation as its
-        earlier state (#7302). A change or end of an observation stated after the fact adds
-        the fact to the observation as its earlier state, in brackets after the current text, most
-        recent first and at most :data:`_MAX_EARLIER_STATES` of them, and the fact creates nothing — its ``new`` would restate that earlier state as
-        current. The code writes that note, not the model: asked for it, gemini-3.1-flash-lite
-        wrote an older rule as the removal of the newer one ("until it was removed"), or repeated
-        the whole observation. ``earlier_states`` holds the batch's
-        facts as such notes (their date and sentence, no words of ours: the observation keeps its
-        own language), in the order they were listed.
+        earlier state (#7302). A change or end of an observation stated after the fact adds the
+        fact to the observation as its earlier state, in brackets after the current text, most
+        recent first and at most :data:`_MAX_EARLIER_STATES` of them, and the fact creates
+        nothing — its ``new`` would restate that earlier state as current. The code writes that
+        note, not the model: asked for it, gemini-3.1-flash-lite wrote an older rule as the removal
+        of the newer one ("until it was removed"), or repeated the whole observation.
+        ``earlier_states`` holds the batch's facts as such notes (their date and sentence, no words
+        of ours: the observation keeps its own language), in the order they were listed.
         """
         fact_ids = list(earlier_states)
         notes: dict[str, list[str]] = {}
