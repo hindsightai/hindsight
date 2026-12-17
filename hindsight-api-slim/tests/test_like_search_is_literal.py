@@ -34,6 +34,12 @@ async def test_search_inputs_do_not_act_as_like_wildcards(memory, request_contex
         assert [t["tag"] for t in tags["items"]] == ["team_alpha"]  # "_" still matches itself
         tags = await memory.list_tags(bank_id, pattern="team*", request_context=request_context)
         assert [t["tag"] for t in tags["items"]] == ["team_alpha"]  # "*" is still the wildcard
+
+        banks = await memory.list_banks(search_query=bank_id, request_context=request_context)
+        assert [b["bank_id"] for b in banks["banks"]] == [bank_id]
+        for q in ("%", bank_id.replace("_", "%", 1)):
+            banks = await memory.list_banks(search_query=q, request_context=request_context)
+            assert banks["banks"] == [], q
     finally:
         await memory.delete_bank(bank_id, request_context=request_context)
 
