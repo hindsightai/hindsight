@@ -727,7 +727,10 @@ function resolveInjectQueryStrip(raw: unknown): string[] {
   }
   return raw.filter((re): re is string => {
     try {
-      if (typeof re === "string" && re) return Boolean(new RegExp(re, "gm"));
+      if (typeof re === "string" && re) {
+        new RegExp(re, "gm");
+        return true;
+      }
     } catch {
       /* warned below */
     }
