@@ -725,7 +725,8 @@ class PostgresKnowledgeStore(KnowledgeStore):
         where = "bank_id = $1"
         if query:
             params.append(f"%{escape_like(query)}%")
-            where += f" AND (document_id ILIKE ${len(params)} ESCAPE '!' OR filename ILIKE ${len(params)} ESCAPE '!')"  # fmt: skip
+            like = f"ILIKE ${len(params)} ESCAPE '!'"
+            where += f" AND (document_id {like} OR filename {like})"
         if status:
             params.append(status)
             where += f" AND status = ${len(params)}"
