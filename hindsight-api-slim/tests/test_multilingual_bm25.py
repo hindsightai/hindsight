@@ -390,7 +390,9 @@ def test_postgresql_pgroonga_bm25_arm_uses_pgroonga_tokenize():
         text_search_extension="pgroonga",
     )
     assert "pgroonga_tokenize($4, 'tokenizer', 'TokenBigram', 'normalizer', 'NormalizerNFKC150')" in arm
-    assert "string_agg(pgroonga_query_escape(elem->>'value'), ' OR ')" in arm
+    # The rarest terms, counted against the index's lexicon, OR-joined (#7440).
+    assert "&@~ (SELECT string_agg(q, ' OR ')" in arm
+    assert "pgroonga_table_name('idx_memory_units_text_search')" in arm
 
 
 @pytest.mark.asyncio

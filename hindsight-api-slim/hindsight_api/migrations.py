@@ -44,7 +44,7 @@ from ._pg_extensions import (
     stranded_extension_schemas,
     vchord_search_path,
 )
-from ._pg_search import normalize_pg_search_tokenizer, pg_search_bm25_columns
+from ._pg_search import PG_SEARCH_FILTER_FIELDS, normalize_pg_search_tokenizer, pg_search_bm25_columns
 from ._text_search import (
     SINGLE_TEXT_TABLES,
     create_session_turns_native_index,
@@ -1230,8 +1230,25 @@ def _ensure_text_search_backend_installed(conn: Connection, text_search_extensio
     for a schema created on that backend: one that started on another (a backend switch, or a
     knowledge bank from before 1.3.1 under ``hindsight-admin repair-knowledge-bank``) has none yet."""
     name = _TEXT_SEARCH_BACKEND_EXTENSION.get(text_search_extension)
-    if name is None:
+    if name is not None:
+        _ensure_extension(conn, name)
+
+
+def _ensure_vchord_tokenizer(conn: Connection) -> None:
+    """VectorChord BM25 tokenizes every write and every query with ``tokenize(..., 'llmlingua2')``,
+    which needs the pg_tokenizer extension and that tokenizer. Nothing created them but the docker
+    compose recipe's init step, so any other vchord install failed every keyword search and every
+    write it tokenizes ("function tokenize(unknown, unknown) does not exist")."""
+    if conn.execute(text("SELECT to_regclass('tokenizer_catalog.tokenizer')")).scalar() is None:
+        _ensure_extension(conn, "pg_tokenizer")
+    elif conn.execute(text("SELECT 1 FROM tokenizer_catalog.tokenizer WHERE name = 'llmlingua2'")).fetchone():
         return
+    logger.info("Creating the llmlingua2 tokenizer for VectorChord BM25")
+    conn.execute(text("SELECT tokenizer_catalog.create_tokenizer('llmlingua2', 'model = \"llmlingua2\"')"))
+    conn.commit()
+
+
+def _ensure_extension(conn: Connection, name: str) -> None:
     try:
         # In a savepoint: a failed CREATE aborts the transaction, and the check below must still run.
         with conn.begin_nested():
@@ -1241,6 +1258,11 @@ def _ensure_text_search_backend_installed(conn: Connection, text_search_extensio
         has_ext = conn.execute(text("SELECT 1 FROM pg_extension WHERE extname = :name"), {"name": name}).fetchone()
         if not has_ext:
             raise
+
+
+def _pg_search_has_literal(conn: Connection) -> bool:
+    """Whether this pg_search defines ``pdb.literal``, which its filter columns are indexed as."""
+    return bool(conn.execute(text("SELECT to_regtype('pdb.literal') IS NOT NULL")).scalar())
 
 
 def _create_text_search_index(
@@ -1333,12 +1355,17 @@ def _create_text_search_index(
             """)
         )
     elif text_search_extension == "pg_search":
-        # ParadeDB BM25 index over the table's primary key and text columns.
-        # Column list mirrors what the initial / text_signals migrations create.
+        # ParadeDB BM25 index over the table's primary key, the text columns its arm searches, and
+        # the columns the arm filters on (PG_SEARCH_FILTER_FIELDS, #7479). memory_units leaves out
+        # `context`: the pg_search arm never searches it (#4313), so it was index size and write
+        # cost with no reader. A pg_search without pdb.literal (one without the pdb.* types) gets
+        # the text columns only, as before.
+        filters = PG_SEARCH_FILTER_FIELDS[table_name] if _pg_search_has_literal(conn) else ()
         if table_name == "memory_units":
-            bm25_cols = pg_search_bm25_columns("id", ("text", "context", "text_signals"), pg_search_tokenizer)
+            text_fields = ("text", "text_signals") if filters else ("text", "context", "text_signals")
         else:  # mental_models
-            bm25_cols = pg_search_bm25_columns("id", ("name", "content"), pg_search_tokenizer)
+            text_fields = ("name", "content")
+        bm25_cols = pg_search_bm25_columns("id", text_fields, pg_search_tokenizer, filters)
 
         logger.info(f"Creating ParadeDB BM25 index on {table_name}")
         conn.execute(
@@ -1591,6 +1618,9 @@ def ensure_text_search_extension(
             conn.commit()
             tables_to_check = ["kb_passages", "session_turns"]
 
+        if text_search_extension == "vchord":
+            _ensure_vchord_tokenizer(conn)
+
         shape = _TEXT_SEARCH_SHAPE[text_search_extension]
         target_column_type, target_index_type = shape.column_type, shape.index_type
 
@@ -1676,6 +1706,21 @@ def ensure_text_search_extension(
             if column_matches and index_matches and target_index_type == "bm25" and target_column_type == "text":
                 if current_is_pg_search != want_pg_search:
                     index_matches = False
+
+            # A pg_search index from before its filter columns (#7479): rebuilt in place, like a
+            # missing one. It is derived from the rows, so this is safe on a populated table.
+            if (
+                column_matches
+                and index_matches
+                and want_pg_search
+                and table_name in PG_SEARCH_FILTER_FIELDS
+                and "bank_id" not in (current_index_def or "")
+                and _pg_search_has_literal(conn)
+            ):
+                logger.info(f"pg_search index on {table_name} lacks its filter columns; rebuilding it")
+                conn.execute(text(f"DROP INDEX IF EXISTS {schema_name}.{text_search_index_name(table_name)}"))
+                missing_index_tables.append(table_name)
+                continue
 
             if column_matches and current_index_type is None:
                 logger.info(f"Text search index missing on {table_name}; rebuilding it")

@@ -44,8 +44,12 @@ class _TableState:
 
 
 class _Connection:
-    def __init__(self, tables: dict[str, _TableState]):
+    def __init__(self, tables: dict[str, _TableState], *, pdb_literal: bool = False, vchord_tokenizer: bool = True):
         self.tables = tables
+        # Whether pg_tokenizer and its llmlingua2 tokenizer exist (VectorChord BM25 needs both).
+        self.vchord_tokenizer = vchord_tokenizer
+        # Whether the fake pg_search defines pdb.literal; off, it is one without the pdb.* types.
+        self.pdb_literal = pdb_literal
         self.statements: list[str] = []
         self.table_checks: list[str] = []
         self.commits = 0
@@ -63,6 +67,12 @@ class _Connection:
         if "information_schema.columns" in sql:
             column_type = self.tables[params["table_name"]].column
             return _Result(row=("USER-DEFINED", column_type) if column_type else None)
+        if "to_regclass('tokenizer_catalog.tokenizer')" in sql:
+            return _Result(scalar="tokenizer_catalog.tokenizer" if self.vchord_tokenizer else None)
+        if "FROM tokenizer_catalog.tokenizer" in sql:
+            return _Result(row=(1,) if self.vchord_tokenizer else None)
+        if "to_regtype('pdb.literal')" in sql:
+            return _Result(scalar=self.pdb_literal)
         if "pg_get_indexdef" in sql:
             table = self.tables[params["table_name"]]
             return _Result(row=(table.index, table.indexdef) if table.index else None)
@@ -89,8 +99,8 @@ class _Engine:
         yield self.conn
 
 
-def _connect(monkeypatch, tables: dict[str, _TableState]) -> _Connection:
-    conn = _Connection(tables)
+def _connect(monkeypatch, tables: dict[str, _TableState], *, pdb_literal: bool = False) -> _Connection:
+    conn = _Connection(tables, pdb_literal=pdb_literal)
     monkeypatch.setattr(migrations, "create_engine", lambda *args, **kwargs: _Engine(conn))
     return conn
 
@@ -446,3 +456,69 @@ def test_a_knowledge_only_refusal_names_the_passages_own_backend(monkeypatch):
 
     with pytest.raises(RuntimeError, match="passages are on text search native, but pgroonga is configured"):
         migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="pgroonga")
+
+
+# --- pg_search filter columns (#7479) -----------------------------------------------------------
+
+
+def _pg_search_tables(indexdef: str) -> dict[str, _TableState]:
+    state = _TableState(column="text", index="bm25", rows=3, indexdef=indexdef)
+    return {"memory_units": state, "mental_models": state}
+
+
+def test_populated_pg_search_index_without_filter_columns_is_rebuilt_with_them(monkeypatch):
+    """bank_id / fact_type / tags outside the BM25 index each cost a match-all scan with a heap
+    fetch per row. An index built before them is rebuilt in place: it needs no backfill, so a
+    populated table neither refuses (as a backend switch would) nor loses its column."""
+    conn = _connect(
+        monkeypatch,
+        _pg_search_tables("USING bm25 (id, text, context, text_signals) WITH (key_field=id)"),
+        pdb_literal=True,
+    )
+    migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="pg_search")
+
+    assert conn.ddl == [
+        "DROP INDEX IF EXISTS public.idx_memory_units_text_search",
+        "DROP INDEX IF EXISTS public.idx_mental_models_text_search",
+        "CREATE EXTENSION IF NOT EXISTS pg_search CASCADE",
+        "CREATE INDEX IF NOT EXISTS idx_memory_units_text_search ON public.memory_units USING bm25 "
+        "(id, text, text_signals, (bank_id::pdb.literal), (fact_type::pdb.literal), tags) WITH (key_field='id')",
+        "CREATE INDEX IF NOT EXISTS idx_mental_models_text_search ON public.mental_models USING bm25 "
+        "(id, name, content, (bank_id::pdb.literal), tags) WITH (key_field='id')",
+    ]
+    assert conn.commits == 1
+
+
+def test_pg_search_index_with_filter_columns_is_left_alone(monkeypatch):
+    conn = _connect(
+        monkeypatch,
+        _pg_search_tables("USING bm25 (id, text, text_signals, ((bank_id)::pdb.literal)) WITH (key_field=id)"),
+        pdb_literal=True,
+    )
+    migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="pg_search")
+
+    _assert_no_schema_changes(conn)
+
+
+def test_pg_search_without_pdb_literal_keeps_its_index(monkeypatch):
+    """A pg_search older than the pdb.* types cannot index the filter columns: no rebuild."""
+    conn = _connect(monkeypatch, _pg_search_tables("USING bm25 (id, text, context, text_signals) WITH (key_field=id)"))
+    migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="pg_search")
+
+    _assert_no_schema_changes(conn)
+
+
+def test_vchord_without_its_tokenizer_gets_one(monkeypatch):
+    """VectorChord BM25 calls tokenize(..., 'llmlingua2') on every write and query; only the docker
+    compose recipe's init step used to create pg_tokenizer and that tokenizer."""
+    conn = _Connection(_memory_on("vchord"), vchord_tokenizer=False)
+    monkeypatch.setattr(migrations, "create_engine", lambda *args, **kwargs: _Engine(conn))
+    migrations.ensure_text_search_extension("postgresql://unused", text_search_extension="vchord")
+
+    assert conn.ddl == ["CREATE EXTENSION IF NOT EXISTS pg_tokenizer CASCADE"]
+    assert any("create_tokenizer('llmlingua2'" in sql for sql in conn.statements)
+    assert conn.commits == 1
+
+
+def test_vchord_with_its_tokenizer_is_left_alone(monkeypatch):
+    _assert_no_schema_changes(_run(monkeypatch, _memory_on("vchord"), extension="vchord"))

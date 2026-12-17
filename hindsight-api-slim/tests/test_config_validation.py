@@ -621,6 +621,11 @@ def test_pg_search_bm25_columns_apply_tokenizer():
     assert pg_search_bm25_columns("id", ("text", "context"), "jieba") == "id, (text::pdb.jieba), (context::pdb.jieba)"
     assert pg_search_bm25_columns("id", ("text",), "ngram(2, 3)") == "id, (text::pdb.ngram(2,3))"
     assert pg_search_bm25_columns("id", ("text",), "edge_ngram(2, 5)") == "id, (text::pdb.edge_ngram(2,5))"
+    # Filter columns go last, verbatim, whatever the tokenizer (#7479).
+    assert (
+        pg_search_bm25_columns("id", ("text",), "jieba", ("(bank_id::pdb.literal)", "tags"))
+        == "id, (text::pdb.jieba), (bank_id::pdb.literal), tags"
+    )
 
 
 def test_pg_search_function_schema_defaults_to_paradedb(monkeypatch):

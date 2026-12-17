@@ -504,6 +504,7 @@ async def retrieve_temporal_combined_sql(
     table = fq_table("memory_units")
     arms = [
         f"""(
+        SELECT * FROM (
         SELECT {pool_cols}, 1 - (embedding <=> $1::vector) AS similarity
         FROM {table}
         WHERE bank_id = $2
@@ -519,12 +520,14 @@ async def retrieve_temporal_combined_sql(
               OR
               (occurred_end IS NOT NULL AND occurred_end BETWEEN $3 AND $4)
           )
-          AND (1 - (embedding <=> $1::vector)) >= $5
           {tags_clause}
           {groups_clause}
           {updated_range_clause}
         ORDER BY embedding <=> $1::vector
         LIMIT {_TEMPORAL_POOL_SIZE}
+        ) temporal_{ft}
+        WHERE similarity >= $5
+        ORDER BY similarity DESC
         )"""
         for ft in fact_types
     ]
