@@ -1244,7 +1244,37 @@ def _ensure_vchord_tokenizer(conn: Connection) -> None:
     elif conn.execute(text("SELECT 1 FROM tokenizer_catalog.tokenizer WHERE name = 'llmlingua2'")).fetchone():
         return
     logger.info("Creating the llmlingua2 tokenizer for VectorChord BM25")
-    conn.execute(text("SELECT tokenizer_catalog.create_tokenizer('llmlingua2', 'model = \"llmlingua2\"')"))
+    try:
+        # In a savepoint: a replica booting alongside may create it first, and its "already exists"
+        # error must not abort this transaction before the check below.
+        with conn.begin_nested():
+            conn.execute(text("SELECT tokenizer_catalog.create_tokenizer('llmlingua2', 'model = \"llmlingua2\"')"))
+    except Exception:
+        if not conn.execute(text("SELECT 1 FROM tokenizer_catalog.tokenizer WHERE name = 'llmlingua2'")).fetchone():
+            raise
+    conn.commit()
+
+
+def _rebuild_pg_search_index(conn: Connection, schema_name: str, table_name: str, tokenizer: str) -> None:
+    """Rebuild a pg_search index to add its filter columns (#7479).
+
+    pg_search allows one BM25 index per table, so the new one cannot be built beside the old and
+    swapped in: the table is locked, the old index dropped and the new one built in one transaction.
+    Reads and writes wait for the build (~2 s per million rows), once. The lock comes first and the
+    definition is read again under it, so of replicas booting together only the first rebuilds; the
+    others wait, then find the new index and leave it alone.
+    """
+    index_name = text_search_index_name(table_name)
+    conn.execute(text(f"LOCK TABLE {schema_name}.{table_name} IN ACCESS EXCLUSIVE MODE"))
+    indexdef = conn.execute(
+        text("SELECT pg_get_indexdef(to_regclass(:index))"), {"index": f"{schema_name}.{index_name}"}
+    ).scalar()
+    if indexdef and "bank_id" in indexdef:
+        conn.commit()
+        return
+    logger.info(f"Rebuilding the pg_search index on {table_name} with its filter columns; the table waits for it")
+    conn.execute(text(f"DROP INDEX IF EXISTS {schema_name}.{index_name}"))
+    _create_text_search_index(conn, schema_name, table_name, "pg_search", tokenizer)
     conn.commit()
 
 
@@ -1707,8 +1737,8 @@ def ensure_text_search_extension(
                 if current_is_pg_search != want_pg_search:
                     index_matches = False
 
-            # A pg_search index from before its filter columns (#7479): rebuilt in place, like a
-            # missing one. It is derived from the rows, so this is safe on a populated table.
+            # A pg_search index from before its filter columns (#7479). It is derived from the rows,
+            # so rebuilding it is safe on a populated table.
             if (
                 column_matches
                 and index_matches
@@ -1717,9 +1747,7 @@ def ensure_text_search_extension(
                 and "bank_id" not in (current_index_def or "")
                 and _pg_search_has_literal(conn)
             ):
-                logger.info(f"pg_search index on {table_name} lacks its filter columns; rebuilding it")
-                conn.execute(text(f"DROP INDEX IF EXISTS {schema_name}.{text_search_index_name(table_name)}"))
-                missing_index_tables.append(table_name)
+                _rebuild_pg_search_index(conn, schema_name, table_name, pg_search_tokenizer)
                 continue
 
             if column_matches and current_index_type is None:

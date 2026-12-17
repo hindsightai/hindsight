@@ -340,11 +340,10 @@ class TestPostgreSQLDialect:
             text_param="$4",
             text_search_extension="pgroonga",
         )
-        # pgroonga uses the &@~ operator + pgroonga_score for ranking, over the query's
-        # rarest terms (pgroonga_query_expr), counted in the table's schema's index.
-        assert "&@~ (SELECT string_agg(q, ' OR ')" in arm
-        assert "pgroonga_table_name('schema.idx_memory_units_text_search')" in arm
-        assert "pgroonga_tokenize($4, 'tokenizer', 'TokenBigram', 'normalizer', 'NormalizerNFKC150')" in arm
+        # pgroonga uses the &@~ operator + pgroonga_score for ranking. $4 holds the query
+        # recall built once with pgroonga_query_expr, not re-counted in every arm (#7440).
+        assert "&@~ $4" in arm
+        assert "pgroonga_tokenize" not in arm
         assert "pgroonga_score(tableoid, ctid)" in arm
         assert "to_tsquery" not in arm
 

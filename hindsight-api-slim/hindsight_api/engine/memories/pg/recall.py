@@ -20,6 +20,7 @@ from ...search.retrieval import tokenize_query
 from ...search.tags import TagGroup, TagsMatch, build_tag_groups_where_clause, build_tags_where_clause_simple
 from ...search.types import RetrievalResult
 from ...sql import create_sql_dialect
+from ...sql.postgresql import memory_units_text_search_index, pgroonga_query_expr
 from ...stored_dates import finite_utc
 from ..base import GRAPH_SEED_LIMIT, SemanticBm25Result
 
@@ -195,6 +196,19 @@ async def retrieve_semantic_bm25_combined_sql(
             language=config.text_search_extension_native_language,
             config=config,
         )
+        if text_ext == "pgroonga":
+            # The rarest of the query's terms, counted against the index once here rather than
+            # once in every fact-type arm (#7440); the arms bind the result.
+            bm25_text_param = await conn.fetchval(
+                "SELECT "
+                + pgroonga_query_expr(
+                    "$1",
+                    memory_units_text_search_index(table),
+                    config.bm25_max_query_terms,
+                    config.text_search_extension_pgroonga_max_query_matches,
+                ),
+                bm25_text_param,
+            )
         for i, ft in enumerate(fact_types):
             arms.append(
                 dialect.build_bm25_arm(
@@ -527,7 +541,6 @@ async def retrieve_temporal_combined_sql(
         LIMIT {_TEMPORAL_POOL_SIZE}
         ) temporal_{ft}
         WHERE similarity >= $5
-        ORDER BY similarity DESC
         )"""
         for ft in fact_types
     ]

@@ -91,8 +91,10 @@ def ann_max_scan_tuples() -> int:
     default the memory ceiling is never approached: squeezing work_mem to 256kB
     changes neither the rows returned nor the latency.
 
-    Approximate, and the initial scan is not counted, so even 1 leaves intact the
-    depth a query had before scans could resume.
+    On pgvector it is approximate, and the initial scan is not counted, so even 1
+    leaves intact the depth a query had before scans could resume. On VectorChord
+    (vchordrq.max_scan_tuples) it counts every row the scan visits, the first ones
+    included, so a value below an arm's LIMIT returns fewer rows.
     """
     from .config import get_config
 

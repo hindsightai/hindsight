@@ -73,11 +73,13 @@ def normalize_pg_search_tokenizer(value: str | None) -> str:
 
 #: The structured columns each table's BM25 arm filters on, by table (#7479). Outside the index,
 #: pg_search evaluates each one as a match-all scan with a heap fetch per row, so an arm cost about
-#: (filters x table rows) whatever its LIMIT. In it, a plain WHERE on them is pushed into the scan.
-#: Text columns are indexed as ``pdb.literal`` (one exact term); ``tags`` (varchar[]) as is.
+#: (filters x table rows) whatever its LIMIT. Indexed as ``pdb.literal`` (one exact term), a plain
+#: ``bank_id = $n`` / ``fact_type = '...'`` is pushed into the scan as a term query. ``tags`` is left
+#: out: pg_search does not push ``tags && $n`` / ``tags @> $n`` into the scan, so indexing it would
+#: only grow the index; those filters now run over the bank's rows instead of the table's.
 PG_SEARCH_FILTER_FIELDS: dict[str, tuple[str, ...]] = {
-    "memory_units": ("(bank_id::pdb.literal)", "(fact_type::pdb.literal)", "tags"),
-    "mental_models": ("(bank_id::pdb.literal)", "tags"),
+    "memory_units": ("(bank_id::pdb.literal)", "(fact_type::pdb.literal)"),
+    "mental_models": ("(bank_id::pdb.literal)",),
 }
 
 

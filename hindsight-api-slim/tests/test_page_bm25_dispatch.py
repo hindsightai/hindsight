@@ -55,7 +55,7 @@ def test_native_uses_tsvector_operators():
 def test_pgroonga_uses_multilingual_expression_index():
     arm = _arm("pgroonga")
     assert "pgroonga_tokenize($3, 'tokenizer', 'TokenBigram', 'normalizer', 'NormalizerNFKC150')" in arm.match_filter
-    assert "&@~ (SELECT string_agg(q, ' OR ')" in arm.match_filter
+    assert "&@~ (SELECT string_agg(q, ' OR ' ORDER BY rn)" in arm.match_filter
     assert "pgroonga_table_name('idx_mental_models_text_search')" in arm.match_filter
     # pgroonga_score() reads 0 off any plan that did not use the pgroonga index,
     # so the ordering carries a tiebreak instead of collapsing to input order.

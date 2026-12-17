@@ -22616,6 +22616,7 @@ class MemoryEngine(MemoryEngineInterface):
                         pg_search_function_schema=pg_search_function_schema,
                         pg_search_tokenizer=cfg.text_search_extension_pg_search_tokenizer,
                         max_query_terms=cfg.bm25_max_query_terms,
+                        pgroonga_max_query_matches=cfg.text_search_extension_pgroonga_max_query_matches,
                         backend_type=backend_type,
                         index_name=fq_table(text_search_index_name("mental_models")),
                     )
@@ -22668,6 +22669,7 @@ class MemoryEngine(MemoryEngineInterface):
                         pg_search_function_schema=pg_search_function_schema,
                         pg_search_tokenizer=cfg.text_search_extension_pg_search_tokenizer,
                         max_query_terms=cfg.bm25_max_query_terms,
+                        pgroonga_max_query_matches=cfg.text_search_extension_pgroonga_max_query_matches,
                         backend_type=backend_type,
                         index_name=fq_table(text_search_index_name("mental_models")),
                     )
