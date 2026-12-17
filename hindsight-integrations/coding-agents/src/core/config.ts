@@ -1277,7 +1277,8 @@ export function applyBankConfig(
     log.warn(
       "config",
       "Hindsight Cloud needs an API key and none is set — memory is off. Set apiToken in " +
-        "~/.hindsight/coding-agent.json (or HINDSIGHT_API_TOKEN), or point apiUrl at your own server."
+        "~/.hindsight/coding-agent.json (or HINDSIGHT_API_TOKEN, or name a variable with apiTokenEnv), " +
+        "or point apiUrl at your own server."
     );
     return { cfg: { ...out.cfg, disabled: true }, bankId: out.bankId };
   }
