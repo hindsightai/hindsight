@@ -338,7 +338,7 @@ async def _dedup_adjudicate(
         if not embs:
             return _DedupOutcome(best_id=None, merged_text="", should_merge=False)
         anchor_emb_str = str(embs[0])
-    # Exactly this scope, as the recall below: a near-twin in another scope is not this one's to fold (#7546).
+    # Exactly this scope, like _find_related_observations: another scope's near-twin is not this one's to fold (#7546).
     tags_match = "exact"
     # Dedup reads only the dense arm over observations — no keyword, no graph, no temporal window.
     # The keyword arm would rank every matching observation just to be thrown away, which on
