@@ -525,10 +525,18 @@ def _trace_steps(result: Any) -> list[TraceStep]:
         query = str((t.input or {}).get("query") or "")[:200]
         steps.append((t.started_at_ms, TraceStep(kind=t.tool, ms=t.duration_ms, detail=f"{query} -> {found} found")))
     for c in result.llm_trace:
+        # Reflect's trace carries no tokens for a decision-model call or a failed turn (it records 0):
+        # None, not "billed 0". Their usage is on the check's llm_requests rows (``trace_id``).
+        billed = not c.scope.startswith("decision") and not c.scope.endswith("_err")
         steps.append(
             (
                 c.started_at_ms,
-                TraceStep(kind=c.scope, ms=c.duration_ms, input_tokens=c.input_tokens, output_tokens=c.output_tokens),
+                TraceStep(
+                    kind=c.scope,
+                    ms=c.duration_ms,
+                    input_tokens=c.input_tokens if billed else None,
+                    output_tokens=c.output_tokens if billed else None,
+                ),
             )
         )
     return [step for _, step in sorted(steps, key=lambda x: x[0])]

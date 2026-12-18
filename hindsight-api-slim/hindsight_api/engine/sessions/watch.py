@@ -439,6 +439,15 @@ def situation(
 ) -> str:
     """The moment as reflect's context: what the question is about, in the agent's own voice."""
     parts = [f"MY REQUEST:\n{goal[:3000]}"]
+    if request_file:
+        # Current, so it wins: in beta a check holding a job's file ("5 GiB since the last run") still
+        # cited an older memory of the same job ("10 GiB") against the run.
+        # Right after the request, before the work: reflect's decision model reads the head of this
+        # context (agent._DECISION_CONTEXT_MAX_CHARS), and a long batch of work pushed the file past it.
+        parts.append(
+            "THE FILE MY REQUEST POINTS TO (its rules are part of my request and are current: where memory "
+            "says otherwise, the file wins and memory is out of date):\n" + request_file
+        )
     if m.trigger != "request" and m.text.strip():
         # First, so reflect searches for what the step needs: with the request first it searched the
         # request's words, and an agent that wrote "the dev Gemma key isn't on this machine" got Gemma
@@ -456,13 +465,6 @@ def situation(
         # about one edited file, reworded, on 48 commands in an hour (beta).
         if m.files:
             parts.append("FILES I CHANGED SO FAR: " + files_line(m.files))
-    if request_file:
-        # Current, so it wins: in beta a check holding a job's file ("5 GiB since the last run") still
-        # cited an older memory of the same job ("10 GiB") against the run.
-        parts.append(
-            "THE FILE MY REQUEST POINTS TO (its rules are part of my request and are current: where memory "
-            "says otherwise, the file wins and memory is out of date):\n" + request_file
-        )
     if sent:
         parts.append("ALREADY TOLD ME:\n" + "\n".join(sent))
     if set_aside:

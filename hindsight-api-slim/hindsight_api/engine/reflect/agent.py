@@ -260,8 +260,8 @@ class ReflectToolCallError(RuntimeError):
 class ReflectLLMCallLimitError(RuntimeError):
     """A run capped at ``max_llm_calls`` LLM calls needed one more.
 
-    The cap is hard: the run fails rather than make the call. A session check (2 calls: the search
-    query and the answer) counts it as a failed check and the session goes on.
+    The cap is hard: the run fails rather than make the call. A session check (3 calls: the search
+    query, one follow-up search and the answer) counts it as a failed check and the session goes on.
     """
 
 
@@ -719,9 +719,11 @@ async def _run_reflect_agent_inner(
         evidence_text_only: the model reads each retrieved memory as its text and dates only,
             without its entities, tags and metadata (about half of a result's size).
         max_llm_calls: a hard cap on the run's LLM calls (decision-model calls aside), for an
-            internal caller with a fixed cost per run (a session check passes 3). Each iteration
-            but the last spends at most one call and the last one answers, so the run gets at most
-            this many iterations; a call past the cap raises ``ReflectLLMCallLimitError``.
+            internal caller with a fixed cost per run (a session check passes 3). The run gets at
+            most this many iterations, a ceiling only: a failed turn retried in place or a ``done``
+            asked again also spend calls. What enforces the cap is the wrapper around the LLM: a call
+            past it raises ``ReflectLLMCallLimitError``. It counts reflect's calls into the provider;
+            the provider's own retries (429/5xx) and a failover chain's members run inside one call.
 
     Returns:
         ReflectAgentResult with final answer and metadata
@@ -730,9 +732,10 @@ async def _run_reflect_agent_inner(
     decision_orchestrated = evidence_is_sufficient_fn is not None
     call_cap: _LLMCallCap | None = None
     if max_llm_calls is not None:
-        # With 2 (a session check): iteration 0 writes the search query (decision-orchestrated) or
-        # names the first search (agent turns), iteration 1 is the last and answers. The wrapper is
-        # what makes the cap hard on the paths that would spend more: retries, re-asks, fallbacks.
+        # With 3 (a session check): iteration 0 writes the search query (decision-orchestrated) or
+        # names the first search (agent turns), iteration 1 writes one follow-up search when the
+        # first round was not enough, and the last answers. The wrapper is what makes the cap hard on
+        # the paths that would spend more: retried turns, re-asked answers, the fallback answer.
         call_cap = _LLMCallCap(llm_config, max_llm_calls)
         llm_config = cast("AnyLLMProvider", call_cap)
         max_iterations = min(max_iterations, max_llm_calls)
@@ -2620,7 +2623,7 @@ async def _rewrite_to_length_budget(
     try:
         rewritten = await _call()
     except ReflectLLMCallLimitError:
-        # A run out of LLM calls (a session check spends its 2 on the search query and the answer)
+        # A run out of LLM calls (a session check spends its 3 on the search query, a follow-up search and the answer)
         # keeps the answer as written: over the length budget is better than no answer at all.
         return LengthRewrite(applied=False, markdown=answer, structure=None)
     # An empty rewrite must not empty the answer -- the document branch keeps the

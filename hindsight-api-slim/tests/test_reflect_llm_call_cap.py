@@ -1,8 +1,8 @@
 """``max_llm_calls``: a hard cap on a reflect's LLM calls (a session check passes 3).
 
-The search query and the answer are the two calls. No follow-up round, so no sufficiency verdict,
-and no path past the cap (a re-ask, a retry, the standalone synthesis, the length rewrite) makes a
-third call.
+With 3, the search query, one follow-up search and the answer. With 2, the search query and the
+answer: no follow-up round, so no sufficiency verdict. No path past the cap (a re-ask, a retry, the
+standalone synthesis, the length rewrite) makes one more call.
 """
 
 from unittest.mock import AsyncMock
@@ -53,7 +53,9 @@ def _functions() -> dict[str, AsyncMock]:
     }
 
 
-async def _reflect(llm: _CountingLLM, sufficient: AsyncMock, prune: AsyncMock | None = None, **kwargs):
+async def _reflect(
+    llm: _CountingLLM, sufficient: AsyncMock, prune: AsyncMock | None = None, max_llm_calls: int = 2, **kwargs
+):
     return await run_reflect_agent(
         llm_config=llm,
         bank_id="b",
@@ -63,14 +65,14 @@ async def _reflect(llm: _CountingLLM, sufficient: AsyncMock, prune: AsyncMock | 
         max_iterations=5,
         evidence_is_sufficient_fn=sufficient,
         prune_evidence_fn=prune,
-        max_llm_calls=2,
+        max_llm_calls=max_llm_calls,
         **_functions(),
         **kwargs,
     )
 
 
 @pytest.mark.asyncio
-async def test_a_capped_check_writes_the_query_and_the_answer_and_nothing_else():
+async def test_two_calls_write_the_query_and_the_answer_and_nothing_else():
     """A "not enough" verdict would buy a follow-up round: under the cap it is never asked."""
     llm = _CountingLLM([_done("A")])
     sufficient = AsyncMock(return_value=False)
@@ -87,7 +89,7 @@ async def test_a_capped_check_writes_the_query_and_the_answer_and_nothing_else()
 
 
 @pytest.mark.asyncio
-async def test_a_capped_check_with_an_empty_answer_abstains_instead_of_asking_again():
+async def test_two_calls_with_an_empty_answer_abstain_instead_of_asking_again():
     llm = _CountingLLM([_done("")])
 
     result = await _reflect(llm, AsyncMock(return_value=True), abstain=True)
@@ -97,7 +99,7 @@ async def test_a_capped_check_with_an_empty_answer_abstains_instead_of_asking_ag
 
 
 @pytest.mark.asyncio
-async def test_a_failed_closing_call_fails_the_check_instead_of_a_third_call():
+async def test_a_failed_closing_call_fails_the_run_instead_of_a_third_call():
     """Uncapped, a failed closing call falls back to the standalone synthesis prompt."""
     llm = _CountingLLM([RuntimeError("provider down")])
 
@@ -108,7 +110,7 @@ async def test_a_failed_closing_call_fails_the_check_instead_of_a_third_call():
 
 
 @pytest.mark.asyncio
-async def test_a_capped_answer_over_the_length_budget_is_kept_not_rewritten():
+async def test_an_answer_over_the_length_budget_is_kept_not_rewritten_when_out_of_calls():
     llm = _CountingLLM([_done("word " * 400)])
 
     result = await _reflect(llm, AsyncMock(return_value=True), max_tokens=50)
@@ -139,3 +141,26 @@ async def test_agent_turns_are_capped_too_a_retry_spends_the_answers_call():
         )
 
     assert llm.calls == ["call_with_tools", "call_with_tools"]
+
+
+@pytest.mark.asyncio
+async def test_a_session_checks_three_calls_buy_one_follow_up_search():
+    """The cap a session check ships with: "not enough" after the first round buys one follow-up
+    search, asked once; the last iteration answers without asking again."""
+    llm = _CountingLLM(
+        [
+            LLMToolCallResult(
+                tool_calls=[LLMToolCall(id="r", name="recall", arguments={"query": "Alice address"})],
+                finish_reason="tool_calls",
+            ),
+            _done("A"),
+        ]
+    )
+    sufficient = AsyncMock(return_value=False)
+    prune = AsyncMock(side_effect=lambda q, texts: [1.0] * len(texts))
+
+    result = await _reflect(llm, sufficient, prune, max_llm_calls=3)
+
+    assert result.text == "A"
+    assert llm.calls == ["call", "call_with_tools", "call_with_tools"]
+    assert sufficient.await_count == 1
