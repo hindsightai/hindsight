@@ -161,6 +161,9 @@ class SessionLink:
         return thoughts
 
 
+# The same lines the coding-agents plugin asks for. Until 2026-12-18 Hermes asked for its own
+# "From Hindsight memory (live session #N)" and "Hindsight note (live session #N)", from before
+# notes were renamed thoughts; the server still reads those for older plugin versions.
 THOUGHT_CREDIT = "> **Thanks to Hindsight thought #<number>**,"
 # Every thought is mentioned, so the user sees Hindsight at work even when it had nothing to add; the
 # server counts both lines (the session's verdicts).
