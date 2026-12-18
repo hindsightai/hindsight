@@ -1253,25 +1253,65 @@ describe("HindsightClient redirects", () => {
   });
 
   it.each([
-    [307, "POST", true],
-    [308, "POST", true],
-    [303, "GET", false],
-    [302, "GET", false],
-    [301, "GET", false],
-  ])("follows a same-host %i with fetch's method rules", async (status, method, keepsBody) => {
+    [307, "POST", "POST", true],
+    [308, "POST", "POST", true],
+    [303, "POST", "GET", false],
+    [302, "POST", "GET", false],
+    [301, "POST", "GET", false],
+    [302, "PUT", "PUT", true],
+  ])("follows a same-host %i %s as fetch does", async (status, sent, followed, keepsBody) => {
     const { apiUrl, seen, close } = await stubs((s) =>
       s.path.startsWith("/moved") ? { status: 200 } : { status, location: `/moved${s.path}` }
     );
     try {
       const client = new HindsightClient({ apiUrl, bank: "b" });
-      await client.req("POST", `${apiUrl}/x`, { a: 1 });
+      await client.req(sent, `${apiUrl}/x`, { a: 1 });
       expect(seen.map((s) => [s.path, s.method, s.body])).toEqual([
-        ["/x", "POST", '{"a":1}'],
-        ["/moved/x", method, keepsBody ? '{"a":1}' : ""],
+        ["/x", sent, '{"a":1}'],
+        ["/moved/x", followed, keepsBody ? '{"a":1}' : ""],
       ]);
     } finally {
       close();
     }
+  });
+
+  // What fetch did on these hops, kept: another port or scheme on the same hostname loses only
+  // `Authorization`, and a redirect that drops the body drops its `Content-Type` too.
+  it("follows another port on the same hostname without Authorization, like fetch", async () => {
+    const calls: { url: string; headers: Record<string, string> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, headers: init.headers as Record<string, string> });
+        return calls.length === 1
+          ? new Response(null, { status: 303, headers: { Location: "http://api.example:9000/y" } })
+          : jsonResponse(200, {});
+      })
+    );
+    const client = new HindsightClient({
+      apiUrl: "http://api.example",
+      bank: "b",
+      apiToken: "tok",
+      headers: { "x-secret": "s" },
+    });
+    await client.req("POST", "http://api.example/x", { a: 1 });
+    expect(calls.map((c) => c.url)).toEqual(["http://api.example/x", "http://api.example:9000/y"]);
+    expect(calls[0].headers).toMatchObject({ Authorization: "Bearer tok", "x-secret": "s" });
+    expect(calls[1].headers["x-secret"]).toBe("s");
+    expect(calls[1].headers).not.toHaveProperty("Authorization");
+    expect(calls[1].headers).not.toHaveProperty("Content-Type");
+  });
+
+  it("refuses an https -> http downgrade on the same hostname", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(null, { status: 301, headers: { Location: "http://api.example/x" } })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new HindsightClient({ apiUrl: "https://api.example", bank: "b" });
+    await expect(client.req("GET", "https://api.example/x")).rejects.toThrow(
+      /redirected to http:\/\/api\.example and never reached Hindsight/
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("gives up on a same-host redirect loop", async () => {

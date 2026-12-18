@@ -654,7 +654,8 @@ export class HindsightClient {
    * and the transcript lost (#7286). Redirects are followed here, not by fetch: fetch drops only
    * `Authorization` when it follows one to another host, so `apiHeaders` and the header command's
    * output (Cloudflare Access secrets) reached it (#7675). Same-host redirects (http -> https, a
-   * moved path) are followed with fetch's method rules; another host is never sent a request.
+   * moved path) are followed with fetch's method and header rules; another host is never sent a
+   * request, and neither is a plain-http downgrade of the API's own host.
    */
   private async fetchWithAuth(
     url: string,
@@ -671,7 +672,8 @@ export class HindsightClient {
     const bunTimeout = init.signal && "Bun" in globalThis ? { timeout: false as const } : {};
     let fromCommands = (await this.headersProvider?.(false)) ?? {};
     // Compared by hostname so an http -> https upgrade (port 80 -> 443) still counts as the same
-    // server. Set by send() when it stopped at a redirect to another host.
+    // server. Set by send() when it stopped at a redirect to another host, or at an https -> http
+    // downgrade: fetch followed that one, sending `apiHeaders` in clear text.
     const host = new URL(url).hostname;
     let offHost: URL | undefined;
     const send = async (): Promise<Response> => {
@@ -679,12 +681,22 @@ export class HindsightClient {
       let target = url;
       let method = init.method ?? "GET";
       let body = init.body;
+      // fetch's header rules once a hop changes origin (another port or scheme on the same
+      // hostname) or drops the body: `Authorization` and `Content-Type` stay behind for good.
+      let crossOrigin = false;
+      let bodyDropped = false;
       for (let hops = 0; ; hops++) {
+        const headers = this.headers(fromCommands);
+        for (const k of Object.keys(headers)) {
+          const name = k.toLowerCase();
+          if ((crossOrigin && name === "authorization") || (bodyDropped && name === "content-type"))
+            delete headers[k];
+        }
         const r = await fetch(target, {
           ...init,
           method,
           body,
-          headers: this.headers(fromCommands),
+          headers,
           redirect: "manual",
           ...bunTimeout,
           ...(dispatcher ? { dispatcher } : {}),
@@ -698,14 +710,15 @@ export class HindsightClient {
         const location = REDIRECT_STATUSES.has(r.status) ? r.headers.get("location") : null;
         if (!location) return r;
         const next = new URL(location, target);
-        if (next.hostname !== host) {
+        const from = new URL(target);
+        if (next.hostname !== host || (from.protocol === "https:" && next.protocol !== "https:")) {
           offHost = next;
           return r;
         }
         await r.body?.cancel();
         if (hops === MAX_REDIRECTS)
           throw new Error(
-            `${method} ${url.split("?")[0]} redirected more than ${MAX_REDIRECTS} times`
+            `${init.method ?? "GET"} ${url.split("?")[0]} redirected more than ${MAX_REDIRECTS} times`
           );
         // fetch's rules: 303 turns anything but GET/HEAD into a bodiless GET, 301/302 do so for POST
         // only, 307/308 replay the method and body as they were.
@@ -716,7 +729,9 @@ export class HindsightClient {
         ) {
           method = "GET";
           body = undefined;
+          bodyDropped = true;
         }
+        if (next.origin !== from.origin) crossOrigin = true;
         target = next.href;
       }
     };
