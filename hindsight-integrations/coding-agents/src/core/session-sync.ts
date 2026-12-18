@@ -15,11 +15,9 @@
 import { createHash } from "node:crypto";
 import {
   closeSync,
-  fstatSync,
   mkdirSync,
   openSync,
   readFileSync,
-  readSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -38,6 +36,8 @@ import type {
 } from "./session-events";
 import { ownSessionLines, stripInjectedMemory } from "./transcript-util";
 import { diag } from "./diag";
+import { jsonlLines } from "./jsonl";
+import { describeError } from "./log";
 import { sleep } from "./util";
 import { renderNote, sourceFiles } from "./live";
 
@@ -137,20 +137,14 @@ async function lock(path: string, waitMs: number): Promise<boolean> {
   }
 }
 
-/** A transcript line longer than this is skipped. One record that size is a tool's output or an
- *  image, not something said; and decoding it whole could pass V8's string limit (~512M chars). */
-const MAX_LINE_BYTES = 64 * 1024 * 1024;
-const CHUNK_BYTES = 64 * 1024;
-const NEWLINE = 0x0a;
-
 /**
  * The transcript's new complete lines as messages; a half-written last line waits for next time.
  *
- * Read a chunk at a time and decoded one line at a time, split on the newline byte. It used to read
- * the whole delta into one buffer and decode it as one string: a turn that wrote more than ~512MB
- * threw ERR_STRING_TOO_LONG, the offset never moved, and every later sync of that session failed the
- * same way (#7658). A line over `maxLineBytes` is skipped (with a diag line) and the offset moves
- * past it, so one huge record can not block the session either.
+ * Read and decoded one line at a time (jsonlLines). It used to read the whole delta into one buffer
+ * and decode it as one string: a turn that wrote more than ~512MB threw ERR_STRING_TOO_LONG, the
+ * offset never moved, and every later sync of that session failed the same way (#7658). A line over
+ * the cap, or one the harness's reader throws on, is skipped with a diag line and the offset moves
+ * past it, so one bad record can not block the session either.
  */
 function readNew(
   transcript: string | undefined,
@@ -158,15 +152,18 @@ function readNew(
   eventsOf: EventsOf,
   sessionId: string,
   harness: string,
-  maxLineBytes: number
+  maxLineBytes?: number
 ): { messages: SessionMessage[]; offset: number } {
   if (!transcript) return { messages: [], offset: state.offset };
-  let fd: number;
+  let from: number;
   try {
-    fd = openSync(transcript, "r");
+    // A transcript shorter than what was sent was replaced (a new file under the same path): start
+    // over; ids from the lines themselves keep the server from storing what it already has.
+    from = statSync(transcript).size < state.offset ? 0 : state.offset;
   } catch {
     return { messages: [], offset: state.offset };
   }
+  let offset = from;
   // Per line, only what the fork rule below reads and the line's messages: keeping the parsed lines
   // would keep every huge tool output in memory until the read ends.
   const lines: {
@@ -175,63 +172,33 @@ function readNew(
     forkedFrom?: unknown;
     events: SessionMessage[];
   }[] = [];
-  const take = (raw: string, at: number): void => {
+  for (const { text, at, end } of jsonlLines(transcript, { from, maxLineBytes })) {
+    offset = end;
+    if (text === undefined) {
+      diag(harness, "session_line_skipped", { offset: at, bytes: end - at - 1 });
+      continue;
+    }
     let line: unknown;
     try {
-      line = JSON.parse(raw);
+      line = JSON.parse(text);
     } catch {
-      return;
+      continue;
     }
-    if (!line || typeof line !== "object") return;
+    if (!line || typeof line !== "object") continue;
     const l = line as Record<string, unknown>;
+    let events: SessionMessage[];
+    try {
+      events = eventsOf(l, at);
+    } catch (e) {
+      diag(harness, "session_line_unreadable", { offset: at, error: describeError(e) });
+      continue;
+    }
     lines.push({
       sessionId: l.sessionId,
       requestSessionId: l.requestSessionId,
       forkedFrom: l.forkedFrom,
-      events: eventsOf(l, at),
+      events,
     });
-  };
-  // Where the unfinished line starts: the offset to resume from.
-  let lineStart = state.offset;
-  try {
-    const size = fstatSync(fd).size;
-    // A transcript shorter than what was sent was replaced (a new file under the same path): start
-    // over; ids from the lines themselves keep the server from storing what it already has.
-    let pos = size < state.offset ? 0 : state.offset;
-    lineStart = pos;
-    // The unfinished line's pieces, dropped once it is too long to keep.
-    let pending: Buffer[] = [];
-    let pendingBytes = 0;
-    while (pos < size) {
-      // A fresh buffer per read: the pieces kept in `pending` are views into it.
-      const buffer = Buffer.allocUnsafe(Math.min(CHUNK_BYTES, size - pos));
-      const n = readSync(fd, buffer, 0, buffer.length, pos);
-      if (n === 0) break;
-      const chunk = buffer.subarray(0, n);
-      let start = 0;
-      let newline: number;
-      while ((newline = chunk.indexOf(NEWLINE, start)) !== -1) {
-        const bytes = pendingBytes + newline - start;
-        if (bytes > maxLineBytes) {
-          diag(harness, "session_line_skipped", { offset: lineStart, bytes, max: maxLineBytes });
-        } else {
-          pending.push(chunk.subarray(start, newline));
-          take(Buffer.concat(pending).toString("utf8"), lineStart);
-        }
-        pending = [];
-        pendingBytes = 0;
-        start = newline + 1;
-        lineStart = pos + start;
-      }
-      pendingBytes += n - start;
-      if (pendingBytes > maxLineBytes) pending = [];
-      else if (start < n) pending.push(chunk.subarray(start));
-      pos += n;
-    }
-  } catch {
-    // What was read so far stands: the offset is the end of its last line.
-  } finally {
-    closeSync(fd);
   }
   // A fork's or a continuation's copied history is already in its parent's session: skip it, by the
   // same rule as the Stop hook's write-back (#7605). It sits at the top of the file, so in the first read.
@@ -258,7 +225,7 @@ function readNew(
       messages.push(m);
     }
   }
-  return { messages, offset: lineStart };
+  return { messages, offset };
 }
 
 export interface SyncResult {
@@ -297,7 +264,7 @@ export async function syncSession(args: {
   /** false = tool calls and their output are not sent (`retainActions`, #7588): the server would
    *  save each call as an action line. The files they changed still go as `state`. */
   sendTools?: boolean;
-  /** Tests only: a smaller cap than MAX_LINE_BYTES. */
+  /** Tests only: a smaller line cap than jsonl's MAX_LINE_BYTES. */
   maxLineBytes?: number;
 }): Promise<SyncResult> {
   const none: SyncResult = { notes: [], unsupported: false };
@@ -320,7 +287,7 @@ export async function syncSession(args: {
       args.eventsOf,
       args.sessionId,
       args.harness,
-      args.maxLineBytes ?? MAX_LINE_BYTES
+      args.maxLineBytes
     );
     const messages = read.messages;
     // Stripped like the transcript's copy (claudeEventsOf): the host's own wrappers in a prompt

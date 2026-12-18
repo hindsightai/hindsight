@@ -1,7 +1,7 @@
 import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   claudeEventsOf,
   codexEventsOf,
@@ -18,6 +18,10 @@ import {
 } from "./session-sync";
 import { NOTE_CREDIT, NOTE_DISMISS, NOTE_LEAD, noteCredit, noteDismiss } from "./live";
 import type { Config } from "./config";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const line = (o: unknown) => `${JSON.stringify(o)}\n`;
 const prompt = (uuid: string, text: string) =>
@@ -313,7 +317,6 @@ describe("syncSession", () => {
     await sync();
     appendFileSync(s.transcript, prompt("u4", "Next turn."));
     await sync();
-    vi.unstubAllEnvs();
     expect(appends.map((a) => a.messages.map((m) => m.id))).toEqual([["u1:0"], ["u3:0"], ["u4:0"]]);
     expect(appends[1].messages[0].content === wide).toBe(true);
     const skipped = readFileSync(diagFile, "utf8")
@@ -327,6 +330,27 @@ describe("syncSession", () => {
         bytes: huge.length - 1,
       },
     ]);
+  });
+
+  it("skips a line the harness reader throws on, and records it, instead of stopping there", async () => {
+    const s = session();
+    const { client, appends } = server();
+    const diagFile = join(s.dir, "..", "diag.jsonl");
+    vi.stubEnv("HINDSIGHT_DIAG_FILE", diagFile);
+    const eventsOf = (l: Record<string, unknown>, at: number) => {
+      if (l.uuid === "bad") throw new TypeError("odd line");
+      return claudeEventsOf(l, at);
+    };
+    appendFileSync(s.transcript, prompt("bad", "x") + prompt("u2", "After it."));
+    await syncSession({ ...base(s, client), eventsOf });
+    appendFileSync(s.transcript, prompt("u3", "Next."));
+    await syncSession({ ...base(s, client), eventsOf });
+    expect(appends.map((a) => a.messages.map((m) => m.id))).toEqual([["u2:0"], ["u3:0"]]);
+    expect(JSON.parse(readFileSync(diagFile, "utf8"))).toMatchObject({
+      event: "session_line_unreadable",
+      offset: 0,
+      error: expect.stringContaining("odd line"),
+    });
   });
 
   it("opens the session again in a new bank when it moves repo, without resending the transcript", async () => {
