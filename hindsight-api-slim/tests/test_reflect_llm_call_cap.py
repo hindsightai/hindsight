@@ -1,4 +1,4 @@
-"""``max_llm_calls``: a hard cap on a reflect's LLM calls (a session check passes 2).
+"""``max_llm_calls``: a hard cap on a reflect's LLM calls (a session check passes 3).
 
 The search query and the answer are the two calls. No follow-up round, so no sufficiency verdict,
 and no path past the cap (a re-ask, a retry, the standalone synthesis, the length rewrite) makes a

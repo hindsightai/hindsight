@@ -106,12 +106,13 @@ MAX_ROUNDS = 4
 # longer reports itself as checking. The operation itself is retried by the worker poller.
 CHECKING_STALE_S = 300
 REFLECT_MAX_TOKENS = 600
-# A check's whole LLM spend: one call writes the search query, one writes the answer. No follow-up
-# search, so no sufficiency verdict either (the decision model still prunes what the search found).
-# Budget.LOW alone allowed 5 iterations, and a check could run several follow-up rounds.
-# Without a decision model the first call names one search (observations, the first forced layer),
-# so such a check never reaches the raw facts: the decision model's parallel round searches every layer.
-CHECK_MAX_LLM_CALLS = 2
+# A check's whole LLM spend: one call writes the search query, at most one writes a follow-up search
+# when the decision model judges the first round not enough, and one writes the answer. Budget.LOW
+# alone allowed 5 iterations. Two calls (no follow-up) were tried first: replayed on the first checks
+# of 182 sde-bench sessions, 128 stated the task's rule in full against 143 with the follow-up allowed,
+# which a quarter of checks used (2.25 calls on average). Without a decision model the first call
+# names one search (observations, the first forced layer) and the second may reach the raw facts.
+CHECK_MAX_LLM_CALLS = 3
 # A check that has not answered by then gives up: its note would reach an agent that has long moved
 # on. Reflect's own limit is 300 s; in beta checks on a loaded machine took p90 97 s, p99 209 s, and
 # four ran the full 300 s. 60 s until 2026-12-17: once a check ran the full reflect loop, 4 of 50

@@ -719,7 +719,7 @@ async def _run_reflect_agent_inner(
         evidence_text_only: the model reads each retrieved memory as its text and dates only,
             without its entities, tags and metadata (about half of a result's size).
         max_llm_calls: a hard cap on the run's LLM calls (decision-model calls aside), for an
-            internal caller with a fixed cost per run (a session check passes 2). Each iteration
+            internal caller with a fixed cost per run (a session check passes 3). Each iteration
             but the last spends at most one call and the last one answers, so the run gets at most
             this many iterations; a call past the cap raises ``ReflectLLMCallLimitError``.
 

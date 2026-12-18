@@ -47,7 +47,7 @@ Your client does one thing: after something happens, it sends the new messages.
 - **Follow.** With `thoughts` on, each **moment** (a user's request, or a batch of the agent's work,
   closed when the agent says something or after 5 actions) is checked against memory in the
   background. Your append never waits for it. A check runs one [reflect](./reflect) with `abstain`
-  and at most two LLM calls (one writes the search, one the answer): most moments end silently, and a
+  and at most three LLM calls (one writes the search, one a follow-up search when the first found too little, one the answer): most moments end silently, and a
   thought is sent only when memory holds something the agent cannot see and has not been told already
   in this session. Sessions are independent: what the agent set aside in one never mutes a thought in
   another, even for the same request.

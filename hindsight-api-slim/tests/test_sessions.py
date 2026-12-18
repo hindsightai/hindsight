@@ -1408,8 +1408,8 @@ async def test_a_note_keeps_every_step_that_made_it_and_each_check_leaves_a_shor
     assert [(st.kind, st.ms, st.input_tokens, st.output_tokens) for st in trace.steps] == [("final", 5, 100, 10)]
     # Each check is its own trace: its model calls are the llm_requests rows with this trace_id.
     assert trace.trace_id is not None and trace.trace_id == calls[0]["trace_id"]
-    # Two LLM calls at most: the search query and the answer.
-    assert all(c["_max_llm_calls"] == 2 for c in calls)
+    # Three LLM calls at most: the search query, one follow-up search and the answer.
+    assert all(c["_max_llm_calls"] == 3 for c in calls)
     # The work's check stayed silent; its record names the newest step of the batch.
     assert [(c.trigger, c.outcome, c.thought_number) for c in detail.recent_moments] == [
         ("request", "thought", sent.number),
