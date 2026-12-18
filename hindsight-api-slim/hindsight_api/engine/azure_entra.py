@@ -44,7 +44,7 @@ async def azure_entra_token() -> str:
 
 
 def openai_api_key(api_key: str) -> str | Callable[[], Awaitable[str]]:
-    """What to give ``AsyncOpenAI(api_key=...)``: the key, or a token fetcher for ``azure-entra``."""
+    """The ``api_key`` to give the async OpenAI client: the key, or a token fetcher for ``azure-entra``."""
     return azure_entra_token if is_azure_entra(api_key) else api_key
 
 
