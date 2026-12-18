@@ -564,7 +564,7 @@ const opencode2: HarnessInstaller = {
  * at most one of several hosts is worse than none, so there is none; installer.test.ts holds that
  * line.
  *
- * The skills directory (SKILL_DIRS) is per-host rather than shared: both read `~/.agents/skills`
+ * The skills directory (SKILL_DIRS) is per-host rather than shared: each reads `~/.agents/skills`
  * too, but that is the root Codex and dsh install into, and uninstallSkill removes by a fixed
  * directory name — so putting ours there would make uninstalling one host delete the other hosts'
  * copy. Each writes its OWN skills directory instead.
