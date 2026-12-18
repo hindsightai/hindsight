@@ -1301,3 +1301,23 @@ class DocumentDeleteCounts(BaseModel):
         description="Distinct surviving facts (from other documents) reset for re-consolidation because an "
         "observation they fed was removed.",
     )
+
+
+# The most memory ids one bulk invalidate takes: Oracle caps an IN list at 1,000, so the
+# store reads and deletes the whole request in single statements.
+MAX_MEMORY_IDS_PER_INVALIDATE = 1000
+
+
+# What a bulk invalidate did with one memory id.
+MemoryInvalidateStatus = Literal["invalidated", "already_invalidated", "not_found", "not_curatable"]
+
+
+class MemoryInvalidateResult(BaseModel):
+    """One id's outcome in a bulk invalidate."""
+
+    memory_id: str
+    status: MemoryInvalidateStatus = Field(
+        description="'invalidated': moved to the archive by this call. 'already_invalidated': it was "
+        "archived before (its recorded reason is left as it was). 'not_found': no such memory in this "
+        "bank. 'not_curatable': an observation, which is derived and cannot be invalidated."
+    )
