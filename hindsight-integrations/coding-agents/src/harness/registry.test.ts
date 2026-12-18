@@ -15,6 +15,7 @@ describe("HARNESS_NAMES", () => {
         "kilo",
         "cline-cli",
         "pi",
+        "omo",
         "prime-agent",
         "dsh",
         "claude-code",
@@ -35,7 +36,7 @@ describe("HARNESS_NAMES", () => {
         "amp",
       ])
     );
-    expect(HARNESS_NAMES).toHaveLength(23);
+    expect(HARNESS_NAMES).toHaveLength(24);
   });
 
   // Family guard: a new harness that lands without a Docker E2E setup is never driven through its
@@ -106,11 +107,12 @@ describe("getHarness", () => {
     expect(() => adapter.createRuntime({} as never)).toThrow(/src\/cline\.ts/);
   });
 
-  it("resolves pi and Prime Agent to their own runtimes", async () => {
-    // pi is an extension (src/pi.ts); Prime Agent 0.10's runtime runs inside the MCP server
-    // (src/prime-agent.ts). Swapping them would retain one host's sessions under the other's bank.
+  it("resolves pi, omo and Prime Agent to their own runtimes", async () => {
+    // pi and omo are extensions (src/pi.ts, src/omo.ts); Prime Agent 0.10's runtime runs inside the
+    // MCP server (src/prime-agent.ts). Swapping them would file one host's sessions under another's.
     for (const [name, entry] of [
       ["pi", /src\/pi\.ts/],
+      ["omo", /src\/omo\.ts/],
       ["prime-agent", /src\/prime-agent\.ts/],
     ] as const) {
       const adapter = await getHarness(name);
@@ -201,6 +203,7 @@ const COMPACTION_SIGNAL: Record<string, string> = {
   kilo: "event session.compacted (opencode fork, same plugin entry)",
   opencode2: "event session.compaction.ended",
   pi: "event session_compact",
+  omo: "event session_compact (pi fork, same extension adapter)",
   // No documented compaction signal on these hosts. A Claude-style host among them that does send
   // SessionStart `source: "compact"` is still handled: runSessionStartHook checks it for every host.
   "copilot-cli": "none: sessionStart sources are startup/resume/new",
@@ -258,6 +261,7 @@ describe("persistent-plugin hosts that replay a failed session after a restart",
     // The host hands over the transcript in its own events and offers no read by session id.
     "cline-cli": { file: "src/cline.ts", replays: false },
     pi: { file: "src/harness/pi-extension.ts", replays: false },
+    omo: { file: "src/harness/pi-extension.ts", replays: false },
     // Its transcript source returns the turns of the run it was given, whatever id it is asked
     // for: as a past-session source it would write that run into another session's document.
     "prime-agent": { file: "src/prime-agent.ts", replays: false },

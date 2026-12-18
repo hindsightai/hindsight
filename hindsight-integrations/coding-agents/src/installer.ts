@@ -546,11 +546,11 @@ const opencode2: HarnessInstaller = {
 };
 
 /**
- * The pi-family extension hosts: pi and, before its 0.10 Rust rewrite, its fork Prime Agent
- * (PrimeIntellect, now wired by `primeAgent` below). Both load a
+ * The pi-family extension hosts: pi, oh-my-openagent's `omo` (on senpi, a pi fork) and, before its
+ * 0.10 Rust rewrite, the fork Prime Agent (PrimeIntellect, now wired by `primeAgent` below). All load a
  * persistent extension by absolute path from the `extensions` array of their own `settings.json`,
  * calling that file's default export at session start — they differ only in the config directory
- * (`~/.pi/agent` vs `~/.prime/agent`), the executable name, and which dist bundle reports which
+ * (`~/.pi/agent`, `~/.omo/agent`, `~/.prime/agent`), the executable name, and which dist bundle reports which
  * harness. The entry path runs through the package root, which contains MARKER, so uninstall's
  * MARKER filter removes exactly what install added and leaves every other extension alone.
  *
@@ -571,7 +571,7 @@ function piFamilyInstaller(harness: string, configDir: string[]): HarnessInstall
   const settings = (c: InstallCtx) => join(c.home, ...configDir, "settings.json");
   return {
     name: harness,
-    // Both hosts name their executable exactly as we name the harness, so the harness id doubles
+    // Each host names its executable exactly as we name the harness, so the harness id doubles
     // as the PATH probe here — unlike, say, antigravity-cli, whose binary is `agy`.
     detect: (c) => onPath(harness) || existsSync(join(c.home, ...configDir)),
     install(c) {
@@ -601,6 +601,9 @@ function piFamilyInstaller(harness: string, configDir: string[]): HarnessInstall
 }
 
 const pi = piFamilyInstaller("pi", [".pi", "agent"]);
+// oh-my-openagent 5.x (`omo`) runs on senpi, a pi fork that loads extensions the same way but from
+// `~/.omo/agent` — so `install pi` never reached it (#5912).
+const omo = piFamilyInstaller("omo", [".omo", "agent"]);
 
 /**
  * Amp runs every `.ts` file in `~/.config/amp/plugins/` as a plugin, with Bun, and has no other
@@ -2615,6 +2618,7 @@ export const INSTALLERS: HarnessInstaller[] = [
   opencode2,
   kilo,
   pi,
+  omo,
   primeAgent,
   amp,
   claudeCode,
