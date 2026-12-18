@@ -546,16 +546,17 @@ const opencode2: HarnessInstaller = {
 };
 
 /**
- * The pi-family extension hosts: pi, oh-my-openagent's `omo` (on senpi, a pi fork) and, before its
- * 0.10 Rust rewrite, the fork Prime Agent (PrimeIntellect, now wired by `primeAgent` below). All load a
- * persistent extension by absolute path from the `extensions` array of their own `settings.json`,
- * calling that file's default export at session start — they differ only in the config directory
- * (`~/.pi/agent`, `~/.omo/agent`, `~/.prime/agent`), the executable name, and which dist bundle reports which
- * harness. The entry path runs through the package root, which contains MARKER, so uninstall's
- * MARKER filter removes exactly what install added and leaves every other extension alone.
+ * The pi-family extension hosts: pi, oh-my-openagent's `omo` (on senpi, a pi fork) and, before
+ * its 0.10 Rust rewrite, the fork Prime Agent (PrimeIntellect, now wired by `primeAgent` below).
+ * All load a persistent extension by absolute path from the `extensions` array of their own
+ * `settings.json`, calling that file's default export at session start — they differ only in the
+ * config directory (`~/.pi/agent`, `~/.omo/agent`, `~/.prime/agent`), the executable name, and
+ * which dist bundle reports which harness. The entry path runs through the package root, which
+ * contains MARKER, so uninstall's MARKER filter removes exactly what install added and leaves every
+ * other extension alone.
  *
- * These installs are the ONLY supported route for either host, and the package deliberately carries
- * no `pi` key. Both hosts read that same `pkg.pi.extensions` when this package is installed as a
+ * These installs are the ONLY supported route for any of them, and the package deliberately carries
+ * no `pi` key. pi and Prime Agent 0.9 both read that same `pkg.pi.extensions` when this package is installed as a
  * distributed pi package, so it can only ever name one bundle — and the host it did not name would
  * load the other's, reporting the wrong harness, taking that harness's config section and stamping
  * it on every document it retained. It used to name Prime Agent's, which is exactly how pi
