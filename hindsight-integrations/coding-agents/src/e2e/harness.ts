@@ -388,7 +388,7 @@ interface ListedSession {
  * marker check proves the prompt reached the bank either way; the session only counts when it
  * saves into a conversation document (`settings.document`), the same document the old path checks.
  */
-export async function getRetainedDocument(run: E2eRun): Promise<unknown> {
+export async function getRetainedConversation(run: E2eRun): Promise<unknown> {
   const headers: Record<string, string> = {};
   if (run.apiToken) headers.Authorization = `Bearer ${run.apiToken}`;
   const bankUrl = `${run.apiUrl.replace(/\/$/, "")}/v1/default/banks/${encodeURIComponent(run.bankId)}`;

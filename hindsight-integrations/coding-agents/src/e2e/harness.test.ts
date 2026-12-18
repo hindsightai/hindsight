@@ -76,7 +76,7 @@ it("creates host-owned, owner-only diagnostics before Docker starts and collects
   }
 });
 
-describe("getRetainedDocument", () => {
+describe("getRetainedConversation", () => {
   const run = {
     harness: "codex",
     bankId: "e2e-codex-x",
@@ -114,8 +114,8 @@ describe("getRetainedDocument", () => {
       },
       [`${bank}/documents/conversation%3As1`]: { id: "conversation:s1", text: "MARKER" },
     });
-    const { getRetainedDocument } = await import("./harness");
-    expect(await getRetainedDocument(run)).toEqual({ id: "conversation:s1", text: "MARKER" });
+    const { getRetainedConversation } = await import("./harness");
+    expect(await getRetainedConversation(run)).toEqual({ id: "conversation:s1", text: "MARKER" });
   });
 
   // #7677: a session saves into its document only every few turns, so a one-prompt run has turns
@@ -126,8 +126,8 @@ describe("getRetainedDocument", () => {
       [`${bank}/sessions?limit=50`]: { items: [session] },
       [`${bank}/sessions/s1/turns?limit=1000`]: turns,
     });
-    const { getRetainedDocument } = await import("./harness");
-    expect(await getRetainedDocument(run)).toEqual(turns);
+    const { getRetainedConversation } = await import("./harness");
+    expect(await getRetainedConversation(run)).toEqual(turns);
   });
 
   it("does not count a session that never saves into a document, or another harness's", async () => {
@@ -142,8 +142,8 @@ describe("getRetainedDocument", () => {
       },
       [`${bank}/sessions/s1/turns?limit=1000`]: turns,
     });
-    const { getRetainedDocument } = await import("./harness");
-    const result = getRetainedDocument(run);
+    const { getRetainedConversation } = await import("./harness");
+    const result = getRetainedConversation(run);
     const failed = expect(result).rejects.toThrow("did not retain a conversation document");
     await vi.runAllTimersAsync();
     await failed;
