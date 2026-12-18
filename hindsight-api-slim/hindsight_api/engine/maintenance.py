@@ -375,8 +375,14 @@ class MaintenanceLoop:
         ponytail: every session of every store-kept bank on each run, as the store has no index by
         ``at`` to ask; a session idle past the cutoff could be skipped once one sweep has covered it.
         """
+        from .memories import get_memories
+        from .memories.base import MemoriesExtension
         from .sessions.turns import store_turn_store
 
+        # A store that keeps no turns leaves them all to the SQL above: skip reading every session.
+        keeps = getattr(type(get_memories()), "session_turn_store", MemoriesExtension.session_turn_store)
+        if keeps is MemoriesExtension.session_turn_store:
+            return
         engine = self._engine
         try:
             tenants = await engine._tenant_extension.list_tenants()
@@ -397,7 +403,7 @@ class MaintenanceLoop:
                     for r in rows:
                         settings = conn.parse_json(r["settings"]) or {}
                         # As the SQL reads it: `settings->>'document' = 'false'`.
-                        bound = _EVERY_TURN if str(settings.get("document")).lower() == "false" else r["saved_seq"]
+                        bound = _EVERY_TURN if settings.get("document") in (False, "false") else r["saved_seq"]
                         if bound > 0:
                             by_bank.setdefault(r["bank_id"], {})[r["session_id"]] = int(bound)
                 expired = 0

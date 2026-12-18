@@ -1934,7 +1934,6 @@ async def test_retention_asks_a_store_that_keeps_turns_for_what_the_sql_would_de
     from datetime import datetime, timedelta, timezone
 
     from hindsight_api.engine import maintenance
-    from hindsight_api.engine.sessions import turns as turns_mod
 
     _env(monkeypatch, "HINDSIGHT_API_SESSION_SAVE_EVERY_TURNS", "1")
     _record_retains(memory, monkeypatch)
@@ -1958,7 +1957,11 @@ async def test_retention_asks_a_store_that_keeps_turns_for_what_the_sql_would_de
         async def expire(self, bank_id, before, sessions):
             asked.append((bank_id, before, sessions))
 
-    monkeypatch.setattr(turns_mod, "store_turn_store", lambda b: Store() if b == bank else None)
+    from hindsight_api.engine.memories import get_memories
+
+    monkeypatch.setattr(
+        type(get_memories()), "session_turn_store", lambda self, b: Store() if b == bank else None, raising=False
+    )
     await maintenance.MaintenanceLoop(memory)._expire_store_turns(7)
 
     [(got_bank, before, sessions)] = asked
