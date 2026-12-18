@@ -23,6 +23,7 @@
  * and no version to keep in step — any dsh whose event names still match can load this file.
  */
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { configuredDir } from "./core/bank";
 import { loadConfig } from "./core/config";
 import { resolveHostMemory } from "./core/host-client";
@@ -441,9 +442,10 @@ export function createDshHooks(resolve: (agent: DshAgent) => Workspace | undefin
  * that pnpm would have to resolve inside the profile, at the cost of one small projection.
  *
  * Our specs state their input as a Zod raw shape (the MCP dialect every harness shares) and are
- * deliberately flat: required or optional strings. Optionality and the description are the only two
- * facts to carry across; a parameter that is ever anything but a string fails loudly here rather
- * than registering a mis-typed tool.
+ * mostly flat: required or optional strings, projected by hand so their schema stays exactly what
+ * it always was. The one structured parameter (`hindsight_ingest_document`'s optional `entities`,
+ * #7271) used to be refused here; it now goes through Zod's own JSON Schema export, as the amp and
+ * pi projections do for every parameter.
  */
 export function toDshParameters(spec: ToolSpec): Record<string, unknown> {
   const properties: Record<string, unknown> = {};
@@ -458,14 +460,13 @@ export function toDshParameters(spec: ToolSpec): Record<string, unknown> {
     // parameter would pass the guard below whatever it actually holds.
     const inner = zod.def?.type === "optional" ? zod.def.innerType?.def?.type : zod.def?.type;
     if (inner !== undefined && inner !== "string") {
-      throw new Error(
-        `hindsight tool ${spec.name}: dsh projection supports string parameters only`
-      );
+      properties[key] = z.toJSONSchema(z.object({ [key]: schema })).properties?.[key];
+    } else {
+      properties[key] = {
+        type: "string",
+        ...(zod.description ? { description: zod.description } : {}),
+      };
     }
-    properties[key] = {
-      type: "string",
-      ...(zod.description ? { description: zod.description } : {}),
-    };
     if (typeof zod.isOptional !== "function" || !zod.isOptional()) required.push(key);
   }
   return { type: "object", properties, ...(required.length ? { required } : {}) };

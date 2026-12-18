@@ -139,6 +139,8 @@ export function buildLiveTools(
     reflectTimeoutMs?: number;
     recallTimeoutMs?: number;
     reflectBudget?: "low" | "mid" | "high";
+    /** cfg.reflectIncludeSources: list the memories the answer is based on under it (#7270). */
+    reflectIncludeSources?: boolean;
   } = {}
 ): ToolSpec[] {
   return [
@@ -168,13 +170,16 @@ export function buildLiveTools(
         LIVE_CREDIT,
       inputSchema: { query: z.string().describe("the question to answer from memory") },
       annotations: READ_ONLY_ANNOTATIONS,
-      handler: guarded(async ({ query }: { query: string }) => ({
-        answer: await client.reflect(withCodingRules(query), {
+      handler: guarded(async ({ query }: { query: string }) => {
+        const reflectOpts = {
           budget: opts.reflectBudget ?? "high",
           timeoutMs: opts.reflectTimeoutMs ?? DEFAULT_REFLECT_TOOL_TIMEOUT_MS,
           observationsOnly: true,
-        }),
-      })),
+        };
+        return opts.reflectIncludeSources
+          ? client.reflectWithSources(withCodingRules(query), reflectOpts)
+          : { answer: await client.reflect(withCodingRules(query), reflectOpts) };
+      }),
     },
   ];
 }
@@ -195,6 +200,9 @@ export function buildPageTools(
     reflectTimeoutMs?: number;
     /** Reflect budget for `hindsight_reflect` (cfg.reflectBudget, default "high"). */
     reflectBudget?: "low" | "mid" | "high";
+    /** cfg.reflectIncludeSources: `hindsight_reflect` returns `{answer, sources}` instead of the
+     *  bare answer (#7270). */
+    reflectIncludeSources?: boolean;
     /** cfg.toolGuideExtra, added after the crediting note in the search tool's description. */
     toolGuideExtra?: string;
     /** cfg.writeTools: false leaves out the two tools that write to the bank (#6487). */
@@ -368,12 +376,15 @@ export function buildPageTools(
         'your reply, credit it visibly with a blockquote header: "> 🧠 **From Hindsight memory** — <summary>".',
       inputSchema: { query: z.string().describe("the question to reason over memory about") },
       annotations: READ_ONLY_ANNOTATIONS,
-      handler: guarded(async ({ query }: { query: string }) =>
-        client.reflect(withCodingRules(query), {
+      handler: guarded(async ({ query }: { query: string }) => {
+        const reflectOpts = {
           budget: opts.reflectBudget ?? "high",
           timeoutMs: opts.reflectTimeoutMs ?? DEFAULT_REFLECT_TOOL_TIMEOUT_MS,
-        })
-      ),
+        };
+        return opts.reflectIncludeSources
+          ? client.reflectWithSources(withCodingRules(query), reflectOpts)
+          : client.reflect(withCodingRules(query), reflectOpts);
+      }),
     },
     {
       name: "hindsight_capture_initiative",
@@ -428,10 +439,20 @@ export function buildPageTools(
         "(that's captured automatically at session end). This is ALSO the correction mechanism: " +
         "when you verify that a retrieved memory is wrong or outdated, ingest a document titled " +
         "'Correction: <topic>' stating what memory claimed, what is actually true, and the " +
-        "evidence — the newer fact supersedes the stale one in future retrieval.",
-      inputSchema: { title: z.string(), content: z.string() },
+        "evidence — the newer fact supersedes the stale one in future retrieval. Optionally name " +
+        "the entities it is about (hosts, services, projects) in `entities`; re-saving a title with " +
+        "unchanged content does not apply new entities until the document is reprocessed.",
+      inputSchema: {
+        title: z.string(),
+        content: z.string(),
+        // Optional (#7271): a caller that never sends it gets the same request as before.
+        entities: z
+          .array(z.object({ text: z.string(), type: z.string().optional() }))
+          .optional()
+          .describe("entities this document is about, e.g. [{text: 'build-server', type: 'HOST'}]"),
+      },
       annotations: NON_DESTRUCTIVE_WRITE_ANNOTATIONS,
-      handler: guarded(async ({ title, content }) => {
+      handler: guarded(async ({ title, content, entities }) => {
         const slug = title
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
@@ -460,7 +481,10 @@ export function buildPageTools(
             ]),
           ],
           "document",
-          Object.keys(metadata).length ? { metadata } : {}
+          {
+            ...(Object.keys(metadata).length ? { metadata } : {}),
+            ...(entities?.length ? { entities } : {}),
+          }
         );
         return { ok: true, doc_id: docId };
       }),

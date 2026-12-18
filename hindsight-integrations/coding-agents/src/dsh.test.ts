@@ -409,14 +409,34 @@ describe("toDshParameters", () => {
     expect(toDshParameters(spec({}))).toEqual({ type: "object", properties: {} });
   });
 
-  it("refuses a parameter shape the projection cannot express", () => {
-    expect(() => toDshParameters(spec({ limit: z.number() as never }))).toThrow(
-      /string parameters only/
-    );
-    // The guard must see THROUGH `.optional()`, not treat every optional as a string.
-    expect(() => toDshParameters(spec({ limit: z.number().optional() as never }))).toThrow(
-      /string parameters only/
-    );
+  it("projects a non-string parameter through its JSON Schema, seeing through `.optional()`", () => {
+    expect(
+      toDshParameters(
+        spec({
+          title: z.string(),
+          entities: z
+            .array(z.object({ text: z.string() }))
+            .optional()
+            .describe("named"),
+        })
+      )
+    ).toEqual({
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        entities: {
+          type: "array",
+          description: "named",
+          items: {
+            type: "object",
+            properties: { text: { type: "string" } },
+            required: ["text"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["title"],
+    });
   });
 });
 

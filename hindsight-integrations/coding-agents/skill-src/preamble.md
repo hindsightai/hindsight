@@ -38,6 +38,7 @@ When the user says "store this in hindsight" / "remember this":
 
 - The **current conversation** is captured automatically at session end — say so; no tool needed.
 - An **external document, notes, or durable findings** → `hindsight_ingest_document(title, content)`.
+  Add `entities: [{text, type?}]` to name the hosts, services or projects it is about.
 - A **new feature/initiative being started** → `hindsight_capture_initiative(title, summary)`,
   right after the plan is agreed and before code is written.
 - A **plan that materially changed** (goal, scope, or rationale — including mid-implementation) →
