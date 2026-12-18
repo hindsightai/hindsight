@@ -1639,3 +1639,11 @@ def test_a_checkpoint_leaves_out_hermes_notices(provider):
 
     sent = json.loads(client.retains[0]["items"][0]["content"])
     assert [m["content"] for m in sent] == ["deploy it", "Deployed."]
+
+
+def test_a_checkpoint_keeps_a_row_that_is_not_a_message():
+    """The checkpoint must not lose what Hermes handed it, even a row of an unexpected shape."""
+    assert plugin._clean_messages(["odd row", {"role": "user", "content": "hi"}]) == [
+        "odd row",
+        {"role": "user", "content": "hi"},
+    ]

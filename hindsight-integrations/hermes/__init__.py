@@ -257,7 +257,7 @@ def _clean_tool_call(call: Any) -> Any:
     return {**call, "function": {**call["function"], "arguments": json.dumps({"url": urls} if urls else {})}}
 
 
-def _clean_messages(messages: List[Any], bot_label: str | None = None) -> List[Dict[str, Any]]:
+def _clean_messages(messages: List[Any], bot_label: str | None = None) -> List[Any]:
     """The conversation as anything this plugin sends of it: the per-turn retain, the live session
     and the pre-compress checkpoint all go through here, so a turn is cleaned the same way on every
     path. Copies; Hermes' own dicts never change.
@@ -266,10 +266,14 @@ def _clean_messages(messages: List[Any], bot_label: str | None = None) -> List[D
     - the recalled-memory block and attached-reference bodies go from every string (#7265, #7249);
     - a tool call keeps only the web addresses of its arguments (#7249);
     - a user row another agent wrote (*bot_label*) starts with its name, the label the per-turn
-      retain also gives it, so extraction doesn't read a bot's words as the User's (#5374)."""
-    out: List[Dict[str, Any]] = []
+      retain also gives it, so extraction doesn't read a bot's words as the User's (#5374).
+
+    A row that is not a message dict is kept with only the stripping: the checkpoint must not lose
+    what it was handed."""
+    out: List[Any] = []
     for message in messages:
         if not isinstance(message, dict):
+            out.append(_strip_injected_from(message))
             continue
         if message.get("role") == "user" and message.get("display_kind") in _NOTICE_DISPLAY_KINDS:
             continue
@@ -2877,7 +2881,7 @@ class HindsightMemoryProvider(MemoryProvider):
         User's (#5374); the server reads role as plain text, so any name is accepted. The turn's
         tool calls (see ``_tool_call_lines``) go between the two as one ``tool`` message (#6818)."""
         now = _event_timestamp()  # one turn -> every message shares the event timestamp
-        messages = []
+        messages: List[Dict[str, str]] = []
         for row in turn:
             text = _content_text(row.get("content")).strip()
             if row.get("role") != "user" or not text:
@@ -3080,8 +3084,9 @@ class HindsightMemoryProvider(MemoryProvider):
         Hermes' transcript so far, of which this turn (from its user message on) is saved. Hermes
         sends each only to a signature that names it. Both paths save the turn as ``_clean_turn``
         leaves it: what Hermes injected (recalled memory, attachment bodies, its own notices) is not
-        the conversation, and a turn that was nothing else is not saved. In session mode the turn goes to the live session instead, which saves it (or not, with
-        auto_retain off: the session then only checks)."""
+        the conversation, and a turn that was nothing else is not saved. In session mode the turn
+        goes to the live session instead, which saves it (or not, with auto_retain off: the session
+        then only checks)."""
         if session_id:
             self._session_id = str(session_id).strip()
         # An older Hermes sends no transcript: the two strings are the turn.
