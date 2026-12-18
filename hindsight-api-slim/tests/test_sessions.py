@@ -2041,3 +2041,29 @@ async def test_a_long_multibyte_turn_is_stored_and_found(memory, request_context
     found = await s.search(bank, TurnSearch(query="zanzibar", limit=5), request_context=request_context)
     assert [(h.session_id, h.seq) for h in found.hits] == [("s1", 1)]
     assert await _turns(memory, bank, "s1", request_context) == [("user", text)]
+
+
+def test_a_trace_step_carries_tokens_only_for_an_llm_call_reflect_billed():
+    """Reflect's trace records 0 tokens for a decision-model call and a failed turn: the step says
+    nothing (None) rather than "billed 0"."""
+    from hindsight_api.engine.sessions.service import _trace_steps
+
+    result = ReflectResult(
+        text="",
+        abstained=True,
+        based_on={},
+        usage=TokenUsage(input_tokens=940, output_tokens=65, total_tokens=1005),
+        llm_trace=[
+            LLMCallTrace(scope="round_query", duration_ms=3, started_at_ms=1, input_tokens=40, output_tokens=5),
+            LLMCallTrace(scope="decision_prune", duration_ms=2, started_at_ms=2),
+            LLMCallTrace(scope="agent_2_err", duration_ms=9, started_at_ms=3),
+            LLMCallTrace(scope="closing_done", duration_ms=7, started_at_ms=4, input_tokens=900, output_tokens=60),
+        ],
+    )
+
+    assert [(st.kind, st.input_tokens, st.output_tokens) for st in _trace_steps(result)] == [
+        ("round_query", 40, 5),
+        ("decision_prune", None, None),
+        ("agent_2_err", None, None),
+        ("closing_done", 900, 60),
+    ]

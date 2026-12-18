@@ -298,8 +298,16 @@ class TraceStep(BaseModel):
     kind: str = Field(description="search, or the model call's scope (e.g. round_query, final).")
     ms: int
     detail: str = Field(default="", description="For a search: its query and how many memories it found.")
-    input_tokens: int | None = Field(default=None, description="For a model call: the input tokens it billed.")
-    output_tokens: int | None = Field(default=None, description="For a model call: the output tokens it billed.")
+    input_tokens: int | None = Field(
+        default=None,
+        description="For an LLM call: the input tokens it billed. Null for a search, a decision-model call or "
+        "a failed turn: their usage is on the check's llm_requests rows (trace_id).",
+    )
+    output_tokens: int | None = Field(
+        default=None,
+        description="For an LLM call: the output tokens it billed. Null for a search, a decision-model call or "
+        "a failed turn.",
+    )
 
 
 class TraceMemory(BaseModel):

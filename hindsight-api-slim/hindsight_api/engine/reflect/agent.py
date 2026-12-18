@@ -188,7 +188,8 @@ _ROUND_RECALL_MAX_TOKENS = 8192
 # "is this enough?" verdict), from its head. The rank puts the request in both its state and its
 # instructions, so an unbounded context would crowd out the candidates. 6000 characters (~1.5k
 # tokens) holds the head of the session watcher's situation: its earlier requests (2 x 1000), its
-# latest step and its request (3000), which it puts before the files and notes that follow.
+# latest step, its request (3000) and the file the request points to, which it puts before the work
+# and the notes that follow (a long job file can fill the window and leave the work past it).
 _DECISION_CONTEXT_MAX_CHARS = 6000
 
 DEFAULT_MAX_ITERATIONS = 10

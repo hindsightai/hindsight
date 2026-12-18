@@ -28566,7 +28566,7 @@
               }
             ],
             "title": "Input Tokens",
-            "description": "For a model call: the input tokens it billed."
+            "description": "For an LLM call: the input tokens it billed. Null for a search, a decision-model call or a failed turn: their usage is on the check's llm_requests rows (trace_id)."
           },
           "output_tokens": {
             "anyOf": [
@@ -28578,7 +28578,7 @@
               }
             ],
             "title": "Output Tokens",
-            "description": "For a model call: the output tokens it billed."
+            "description": "For an LLM call: the output tokens it billed. Null for a search, a decision-model call or a failed turn."
           }
         },
         "type": "object",

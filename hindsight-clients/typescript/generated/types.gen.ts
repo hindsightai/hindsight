@@ -9996,13 +9996,13 @@ export type TraceStep = {
   /**
    * Input Tokens
    *
-   * For a model call: the input tokens it billed.
+   * For an LLM call: the input tokens it billed. Null for a search, a decision-model call or a failed turn: their usage is on the check's llm_requests rows (trace_id).
    */
   input_tokens?: number | null;
   /**
    * Output Tokens
    *
-   * For a model call: the output tokens it billed.
+   * For an LLM call: the output tokens it billed. Null for a search, a decision-model call or a failed turn.
    */
   output_tokens?: number | null;
 };

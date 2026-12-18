@@ -432,7 +432,8 @@ saves are retained) and the counts of the list (`message_count`, `checked_count`
   `feedback`: a `verdict` (`used`, `known`, `all_clear`, `outdated`) and the agent's own `reason`. Each
   thought also has its `moment` (the request, or what the agent said in the batch it answered) and its
   `trace`: the `question` reflect was asked and the `context` sent with it, the `steps` it took (`kind`,
-  `ms`, `detail`, and for a model call its `input_tokens` and `output_tokens`), the `memories` it read
+  `ms`, `detail`, and for an LLM call its `input_tokens` and `output_tokens`, null for a decision-model
+  call or a failed turn), the `memories` it read
   (`id`, `text`), its `answer`, the `quote_score`, how long reflect took (`reflect_ms`), and its
   `trace_id`: `GET .../llm-requests?trace_id=<trace_id>` lists every model call the check made, with
   its prompt and reply, when the server records them (`HINDSIGHT_API_LLM_TRACE_ENABLED`).
