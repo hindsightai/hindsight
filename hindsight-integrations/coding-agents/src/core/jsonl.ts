@@ -24,7 +24,7 @@ const NEWLINE = 0x0a;
 /** A line longer than this is skipped, not decoded. A record that size is a tool's output or an
  *  image, not something said; and one past V8's string limit (~512M chars) would throw
  *  ERR_STRING_TOO_LONG on decode, every time the file is read (#7658). */
-export const MAX_LINE_BYTES = 64 * 1024 * 1024;
+const MAX_LINE_BYTES = 64 * 1024 * 1024;
 
 /** One line of a JSONL file, by byte offset. */
 export interface JsonlLine {
@@ -107,16 +107,12 @@ export function* jsonlLines(
 
 /**
  * Every record of a JSONL file, oldest first, one complete line at a time; a final record with no
- * trailing newline still counts. A record over MAX_LINE_BYTES is skipped (and logged).
+ * trailing newline still counts. A record over MAX_LINE_BYTES is skipped.
  */
 export function* readJsonl(path: string): Generator<string> {
   for (const l of jsonlLines(path, { partial: true })) {
     if (l.text !== undefined) yield l.text;
-    else
-      log.warn("jsonl", "skipped a line over the size cap", {
-        path,
-        at: l.at,
-        bytes: l.end - l.at,
-      });
+    // Debug: a write-back reader reads the whole file again every turn, so this repeats.
+    else log.debug("jsonl", "skipped a line over the size cap", { path, at: l.at, end: l.end });
   }
 }

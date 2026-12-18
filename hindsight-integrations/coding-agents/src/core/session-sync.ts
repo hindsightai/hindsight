@@ -172,33 +172,38 @@ function readNew(
     forkedFrom?: unknown;
     events: SessionMessage[];
   }[] = [];
-  for (const { text, at, end } of jsonlLines(transcript, { from, maxLineBytes })) {
-    offset = end;
-    if (text === undefined) {
-      diag(harness, "session_line_skipped", { offset: at, bytes: end - at - 1 });
-      continue;
+  try {
+    for (const { text, at, end } of jsonlLines(transcript, { from, maxLineBytes })) {
+      offset = end;
+      if (text === undefined) {
+        diag(harness, "session_line_skipped", { offset: at, bytes: end - at - 1 });
+        continue;
+      }
+      let line: unknown;
+      try {
+        line = JSON.parse(text);
+      } catch {
+        continue;
+      }
+      if (!line || typeof line !== "object") continue;
+      const l = line as Record<string, unknown>;
+      let events: SessionMessage[];
+      try {
+        events = eventsOf(l, at);
+      } catch (e) {
+        diag(harness, "session_line_unreadable", { offset: at, error: describeError(e) });
+        continue;
+      }
+      lines.push({
+        sessionId: l.sessionId,
+        requestSessionId: l.requestSessionId,
+        forkedFrom: l.forkedFrom,
+        events,
+      });
     }
-    let line: unknown;
-    try {
-      line = JSON.parse(text);
-    } catch {
-      continue;
-    }
-    if (!line || typeof line !== "object") continue;
-    const l = line as Record<string, unknown>;
-    let events: SessionMessage[];
-    try {
-      events = eventsOf(l, at);
-    } catch (e) {
-      diag(harness, "session_line_unreadable", { offset: at, error: describeError(e) });
-      continue;
-    }
-    lines.push({
-      sessionId: l.sessionId,
-      requestSessionId: l.requestSessionId,
-      forkedFrom: l.forkedFrom,
-      events,
-    });
+  } catch (e) {
+    // What was read so far stands: the offset is the end of its last full line.
+    diag(harness, "session_read_failed", { offset, error: describeError(e) });
   }
   // A fork's or a continuation's copied history is already in its parent's session: skip it, by the
   // same rule as the Stop hook's write-back (#7605). It sits at the top of the file, so in the first read.
@@ -264,7 +269,7 @@ export async function syncSession(args: {
   /** false = tool calls and their output are not sent (`retainActions`, #7588): the server would
    *  save each call as an action line. The files they changed still go as `state`. */
   sendTools?: boolean;
-  /** Tests only: a smaller line cap than jsonl's MAX_LINE_BYTES. */
+  /** Tests only: a smaller line cap than jsonl's 64MB. */
   maxLineBytes?: number;
 }): Promise<SyncResult> {
   const none: SyncResult = { notes: [], unsupported: false };
