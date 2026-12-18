@@ -30,6 +30,7 @@
  * looking at the documents list.
  */
 import { applyTemplate, type Resolvers } from "./template";
+import type { TagsMatch } from "./hindsight";
 import { log } from "./log";
 import { BankResolutionError, nfc, originResolvers, projectNameOf, projectOrigin } from "./bank";
 import { gitBranch } from "./git";
@@ -164,13 +165,17 @@ export function resolveRecallTags(
   ctx: RetainStampContext,
   /** `recallTagGroups` (#7037): each group sharing a tag with the resolved list is added whole,
    *  so a repo reads its sibling repos too. Groups are literal tags, not templates. */
-  groups: string[][] = []
+  groups: string[][] = [],
+  /** `recallTagsMatch`. Under "all"/"all_strict" a memory must carry EVERY tag, so adding a
+   *  group's tags would narrow recall to nothing instead of widening it: groups are skipped. */
+  match: TagsMatch = "any"
 ): string[] {
   if (!templates.length) return [];
   const resolvers = resolversFor(ctx, branchLookup(ctx));
   const tags = templates
     .map((t) => applyTemplate(t, resolvers, "recallTags").trim())
     .filter(Boolean);
+  if (match === "all" || match === "all_strict") return tags;
   const own = new Set(tags);
   const joined = groups.filter((g) => g.some((t) => own.has(t))).flat();
   // No group matched: the list goes out exactly as resolved, as it did before groups existed.

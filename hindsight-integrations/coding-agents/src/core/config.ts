@@ -362,7 +362,7 @@ export interface RawConfig {
   recallTagsMatch?: TagsMatch;
   /** Groups of tags read together (#7037), e.g. [["project:mod-core", "project:mod-prompts"]]:
    *  once `recallTags` is resolved, every group sharing a tag with it is added, deduplicated. Unset
-   *  (the default) leaves `recallTags` as resolved. File-only — a list of lists does not flatten
+   *  (the default) leaves `recallTags` as resolved; skipped under the "all" match modes. File-only — a list of lists does not flatten
    *  into one env var. */
   recallTagGroups?: string[][];
   /** Let the plugin shape the bank's own configuration — the retain strategies it writes under,

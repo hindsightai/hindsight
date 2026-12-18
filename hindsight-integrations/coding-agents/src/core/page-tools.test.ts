@@ -566,6 +566,13 @@ describe("opt-in reflect sources and ingest entities (#7270, #7271)", () => {
       query: "q",
     });
     expect(JSON.parse(off.content[0].text)).toBe("A");
+    for (const tools of [buildPageTools(client, "r"), buildLiveTools(client)])
+      expect(findTool(tools, "hindsight_reflect").description).not.toContain("sources");
+    for (const tools of [
+      buildPageTools(client, "r", { reflectIncludeSources: true }),
+      buildLiveTools(client, { reflectIncludeSources: true }),
+    ])
+      expect(findTool(tools, "hindsight_reflect").description).toContain("{answer, sources}");
     const liveOff = await findTool(buildLiveTools(client), "hindsight_reflect").handler({
       query: "q",
     });

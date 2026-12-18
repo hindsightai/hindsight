@@ -249,4 +249,12 @@ describe("recallTagGroups (#7037)", () => {
     expect(resolveRecallTags(tags, ctx())).toEqual(tags);
     expect(resolveRecallTags([], ctx(), groups)).toEqual([]);
   });
+
+  it("skips groups under the all-tags match modes, where extra tags would match nothing", () => {
+    for (const match of ["all", "all_strict"] as const)
+      expect(resolveRecallTags(["project:mod-core"], ctx(), groups, match)).toEqual([
+        "project:mod-core",
+      ]);
+    expect(resolveRecallTags(["project:mod-core"], ctx(), groups, "any_strict")).toHaveLength(3);
+  });
 });

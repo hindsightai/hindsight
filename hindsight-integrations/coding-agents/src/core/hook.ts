@@ -584,7 +584,8 @@ export async function runHook(
         bankId,
         sessionId,
       },
-      cfg.recallTagGroups
+      cfg.recallTagGroups,
+      cfg.recallTagsMatch
     ),
     recallTagsMatch: cfg.recallTagsMatch,
   });

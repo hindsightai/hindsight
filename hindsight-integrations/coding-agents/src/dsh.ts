@@ -441,32 +441,18 @@ export function createDshHooks(resolve: (agent: DshAgent) => Workspace | undefin
  * Building the schema here therefore keeps the plugin free of a `@deepseek-ai/dsh-tools` dependency
  * that pnpm would have to resolve inside the profile, at the cost of one small projection.
  *
- * Our specs state their input as a Zod raw shape (the MCP dialect every harness shares) and are
- * mostly flat: required or optional strings, projected by hand so their schema stays exactly what
- * it always was. The one structured parameter (`hindsight_ingest_document`'s optional `entities`,
- * #7271) used to be refused here; it now goes through Zod's own JSON Schema export, as the amp and
- * pi projections do for every parameter.
+ * Our specs state their input as a Zod raw shape (the MCP dialect every harness shares). Each
+ * parameter goes through Zod's own JSON Schema export, as the amp and pi projections do. This used
+ * to be a hand-written string-only projection that refused anything else; `hindsight_ingest_document`
+ * gained a structured `entities` parameter (#7271), and the export gives a string parameter the
+ * same schema the hand-written one did.
  */
 export function toDshParameters(spec: ToolSpec): Record<string, unknown> {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
   for (const [key, schema] of Object.entries(spec.inputSchema)) {
-    const zod = schema as {
-      def?: { type?: string; innerType?: { def?: { type?: string } } };
-      description?: string;
-      isOptional?: () => boolean;
-    };
-    // `.optional()` wraps the real type, so unwrap before checking it — otherwise every optional
-    // parameter would pass the guard below whatever it actually holds.
-    const inner = zod.def?.type === "optional" ? zod.def.innerType?.def?.type : zod.def?.type;
-    if (inner !== undefined && inner !== "string") {
-      properties[key] = z.toJSONSchema(z.object({ [key]: schema })).properties?.[key];
-    } else {
-      properties[key] = {
-        type: "string",
-        ...(zod.description ? { description: zod.description } : {}),
-      };
-    }
+    properties[key] = z.toJSONSchema(z.object({ [key]: schema })).properties?.[key];
+    const zod = schema as { isOptional?: () => boolean };
     if (typeof zod.isOptional !== "function" || !zod.isOptional()) required.push(key);
   }
   return { type: "object", properties, ...(required.length ? { required } : {}) };

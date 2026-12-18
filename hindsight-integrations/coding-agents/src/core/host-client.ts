@@ -90,7 +90,8 @@ export function resolveHostMemory(
       recallTags: resolveRecallTags(
         cfg.recallTags,
         { directory, harness, bankId },
-        cfg.recallTagGroups
+        cfg.recallTagGroups,
+        cfg.recallTagsMatch
       ),
       recallTagsMatch: cfg.recallTagsMatch,
       // The credential a host STARTED with is not the one it must keep using: enable auth or

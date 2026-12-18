@@ -15,7 +15,8 @@
  *        {gitProject}  worktree-aware repo name (all worktrees share it; outside a repo: the
  *                      basename of the directory the SESSION started in, not the agent's live cwd)
  *        {project}     working-directory basename (no git involved)
- *        {gitOwner} {gitRepoFullName} {repoUrl}  the repo's `origin` (core/git-remote.ts), with
+ *        {gitOwner} {gitRepoFullName} {repoUrl}  the repo's `origin`, read from its config file
+ *                      without spawning git (core/git-remote.ts), with
  *                      every "/" turned into ":" since a bank id is one URL path segment;
  *                      "unknown" when there is no repo or no origin
  *        {harness}     the entry point asking ("opencode", "claude-code", "codex", "antigravity-cli", ...)
@@ -194,7 +195,7 @@ function mainWorktreeRoot(directory: string, sessionRoot = ""): ProjectRoot {
 
 /**
  * The `origin` of the repository a location belongs to, through the same cascade as its name, or
- * null when there is no repository or no origin. A failed probe or a git that could not run throws
+ * null when there is no repository or no origin. A failed probe or an unreadable config throws
  * BankResolutionError, as `{gitProject}` does: a bank id must not quietly become `unknown`.
  */
 export function projectOrigin(directory: string, sessionRoot = ""): RepoRemote | null {
@@ -204,8 +205,12 @@ export function projectOrigin(directory: string, sessionRoot = ""): RepoRemote |
       `git probe failed for ${directory} (${projectRoot.reason}) — refusing to guess its origin`
     );
   if (projectRoot.status === "absent") return null;
+  // The root's own layout, for its common directory: where the config naming `origin` lives.
+  const layout = probeGitLayout(projectRoot.root);
+  if (layout.status !== "resolved")
+    throw new BankResolutionError(`git probe of ${projectRoot.root} did not resolve its config`);
   try {
-    return gitOrigin(projectRoot.root);
+    return gitOrigin(layout.commonDir);
   } catch (error) {
     throw new BankResolutionError(`could not read the origin of ${projectRoot.root}: ${error}`);
   }

@@ -1429,7 +1429,7 @@ describe("caller-named entities and reflect sources (#7271, #7270)", () => {
       type: "world",
       text: "short",
     });
-    expect(out.sources[1].document_id).toBeUndefined();
+    expect(out.sources[1].document_id).toBeNull();
     expect(out.sources[1].text).toBe(`${"x".repeat(REFLECT_SOURCE_MAX_CHARS)}…`);
   });
 

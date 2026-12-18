@@ -21,7 +21,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import type { ZodRawShape } from "zod";
-import type { HindsightClient } from "./hindsight";
+import { REFLECT_SOURCE_MAX_CHARS, type HindsightClient } from "./hindsight";
 import { syncStatus } from "./status";
 import { applyBankConfig, DEFAULT_REFLECT_TOOL_TIMEOUT_MS, loadConfig } from "./config";
 import { diagFilePath } from "./diag";
@@ -72,6 +72,13 @@ const CREDIT_REMINDER =
   '"No content yet." has nothing in it to credit. If none of them bear on the turn, ignore them ' +
   "silently — an unhelpful search needs no mention. These are past records: check a claim that " +
   "something was fixed or works against the code before relying on it.";
+
+/** Added to the `hindsight_reflect` description only with `reflectIncludeSources` on, so the agent
+ *  knows what the extra field is; off, the description is unchanged. */
+const SOURCES_NOTE =
+  " Returns {answer, sources}: sources are the memories the answer is based on (id, document_id, " +
+  `type, text cut to ${REFLECT_SOURCE_MAX_CHARS} characters), so you can check a claim against ` +
+  "the note it came from.";
 
 const WRITE_TOOL_NAMES = new Set(["hindsight_capture_initiative", "hindsight_ingest_document"]);
 
@@ -167,7 +174,8 @@ export function buildLiveTools(
         "memory holds on it (what was decided and why, how it was done before, what was tried and how " +
         "it went). Slower than hindsight_recall (several seconds to a minute) but it puts the pieces " +
         "together. Use it when you are stuck, unsure, or need the why. " +
-        LIVE_CREDIT,
+        LIVE_CREDIT +
+        (opts.reflectIncludeSources ? SOURCES_NOTE : ""),
       inputSchema: { query: z.string().describe("the question to answer from memory") },
       annotations: READ_ONLY_ANNOTATIONS,
       handler: guarded(async ({ query }: { query: string }) => {
@@ -373,7 +381,8 @@ export function buildPageTools(
         "decision and exact rule/values that explain a behavior, bug, or convention. Slower than " +
         "hindsight_search_pages (several seconds): reach for it when pages are too " +
         "shallow and you need the root cause or the decided literals. When the answer informs " +
-        'your reply, credit it visibly with a blockquote header: "> 🧠 **From Hindsight memory** — <summary>".',
+        'your reply, credit it visibly with a blockquote header: "> 🧠 **From Hindsight memory** — <summary>".' +
+        (opts.reflectIncludeSources ? SOURCES_NOTE : ""),
       inputSchema: { query: z.string().describe("the question to reason over memory about") },
       annotations: READ_ONLY_ANNOTATIONS,
       handler: guarded(async ({ query }: { query: string }) => {

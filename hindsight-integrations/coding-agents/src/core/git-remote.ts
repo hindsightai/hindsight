@@ -7,7 +7,8 @@
  * this file, and none of them contains the user info, the query or the fragment, so a token can
  * never reach a tag, metadata value or bank id.
  */
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export interface RepoRemote {
   /** Owner or namespace, e.g. `acme` (GitLab subgroups included: `group/sub`). */
@@ -18,9 +19,14 @@ export interface RepoRemote {
   url: string;
 }
 
-/** Parse a remote URL; null for one that names no owner (a local path, a bare host). */
+/** Parse a remote URL; null for one that names no owner (a local path, a bare host). Values are
+ *  kept as the remote is written — case and a trailing `.git` in the URL included — so two clones
+ *  stamp alike only when their remotes are spelled alike. */
 export function parseRemoteUrl(raw: string): RepoRemote | null {
   const trimmed = raw.trim().replace(/[?#].*$/, "");
+  // A local remote names a folder, not an owner: `file://`, and a Windows drive the scp-like
+  // pattern below would otherwise read as host `C`.
+  if (/^file:/i.test(trimmed) || /^[a-z]:[\\/]/i.test(trimmed)) return null;
   let url: string;
   let path: string;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
@@ -48,24 +54,37 @@ export function parseRemoteUrl(raw: string): RepoRemote | null {
 }
 
 /**
- * `origin` of the repository at `dir`: null when git ran and there is no such remote (or `dir` is
- * not a repository). Throws when git itself could not be run, so bank naming can refuse to guess
- * rather than silently send a session to a bank named `unknown` (see BankResolutionError).
+ * `origin`'s URL from the repository's own config file (`<commonDir>/config`), or null when there
+ * is no such remote.
+ *
+ * Read off disk rather than asked of `git remote get-url`: bank naming must not spawn git, since a
+ * spawn that fails under load is how a bank id went wrong before (#3950, see core/git-layout.ts).
+ * The cost is that `insteadOf` rewrites and `include`d config files are not applied: the URL is
+ * the one written in the repository's config. A config that cannot be read for any reason but
+ * "not there" throws, so bank naming can refuse to guess.
  */
-export function gitOrigin(dir: string): RepoRemote | null {
-  let out: string;
+export function gitOrigin(commonDir: string): RepoRemote | null {
+  let config: string;
   try {
-    out = execFileSync("git", ["-C", dir, "remote", "get-url", "origin"], {
-      encoding: "utf8",
-      timeout: 5000,
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    config = readFileSync(join(commonDir, "config"), "utf8");
   } catch (error) {
-    // A non-zero exit is git's answer ("No such remote", "not a git repository"); anything else
-    // (spawn failure, timeout) is no answer at all.
-    if (typeof (error as { status?: unknown }).status === "number") return null;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
-  return parseRemoteUrl(out);
+  let inOrigin = false;
+  for (const line of config.split(/\r?\n/)) {
+    const section = /^\s*\[([^\]]*)\]/.exec(line);
+    if (section) {
+      inOrigin = /^remote\s+"origin"$/i.test(section[1].trim());
+      continue;
+    }
+    const url = inOrigin && /^\s*url\s*=\s*(.*)$/i.exec(line);
+    // The first `url` is the one git fetches from. A quoted value keeps everything inside the
+    // quotes; an unquoted one ends at a comment.
+    if (url) {
+      const quoted = /^"(.*)"/.exec(url[1]);
+      return parseRemoteUrl(quoted ? quoted[1] : url[1].replace(/\s[#;].*$/, ""));
+    }
+  }
+  return null;
 }

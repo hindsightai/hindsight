@@ -235,19 +235,12 @@ export interface RetainOpts {
 
 /** Longest stretch of a source memory's text `reflectWithSources` hands back: a reflect can rest on
  *  dozens of memories, and an unbounded list blew up the server's own MCP reflect tool (#1586). The
- *  id is enough to read the rest. */
+ *  id lets a caller fetch the whole memory from the API. */
 export const REFLECT_SOURCE_MAX_CHARS = 500;
 
-/** One memory a reflect answer is based on (`based_on.memories` in the server's response). */
+/** One memory a reflect answer is based on: the fields kept from a `based_on.memories` entry. The
+ *  server sends a missing one as null. */
 export interface ReflectSource {
-  id?: string;
-  document_id?: string;
-  type?: string;
-  text: string;
-}
-
-/** A `based_on.memories` entry as the server sends it: its optional fields arrive as null. */
-interface ReflectMemory {
   id?: string | null;
   document_id?: string | null;
   type?: string | null;
@@ -1220,7 +1213,7 @@ export class HindsightClient {
     query: string,
     opts: { budget?: string; timeoutMs: number; observationsOnly?: boolean }
   ): Promise<string> {
-    return (await this.postReflect(query, opts, {})).text;
+    return (await this.postReflect(query, opts, false)).text;
   }
 
   /**
@@ -1232,13 +1225,13 @@ export class HindsightClient {
     query: string,
     opts: { budget?: string; timeoutMs: number; observationsOnly?: boolean }
   ): Promise<{ answer: string; sources: ReflectSource[] }> {
-    const { text, memories } = await this.postReflect(query, opts, { include: { facts: {} } });
+    const { text, memories } = await this.postReflect(query, opts, true);
     return {
       answer: text,
       sources: memories.map((m) => ({
-        id: m.id ?? undefined,
-        document_id: m.document_id ?? undefined,
-        type: m.type ?? undefined,
+        id: m.id,
+        document_id: m.document_id,
+        type: m.type,
         text:
           m.text.length > REFLECT_SOURCE_MAX_CHARS
             ? `${m.text.slice(0, REFLECT_SOURCE_MAX_CHARS)}…`
@@ -1250,8 +1243,8 @@ export class HindsightClient {
   private async postReflect(
     query: string,
     opts: { budget?: string; timeoutMs: number; observationsOnly?: boolean },
-    extra: { include?: { facts: Record<string, never> } }
-  ): Promise<{ text: string; memories: ReflectMemory[] }> {
+    includeFacts: boolean
+  ): Promise<{ text: string; memories: ReflectSource[] }> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs);
     try {
@@ -1267,7 +1260,7 @@ export class HindsightClient {
               ? { fact_types: ["observation"], exclude_mental_models: true }
               : {}),
             ...this.tagFilter,
-            ...extra,
+            ...(includeFacts ? { include: { facts: {} } } : {}),
           }),
           signal: ctrl.signal,
         },
@@ -1282,7 +1275,7 @@ export class HindsightClient {
         );
       const data = (await resp.json()) as {
         text?: string;
-        based_on?: { memories?: ReflectMemory[] } | null;
+        based_on?: { memories?: ReflectSource[] } | null;
       };
       return {
         text: (data.text || "").trim(),
