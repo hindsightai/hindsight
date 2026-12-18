@@ -1275,8 +1275,8 @@ describe("HindsightClient redirects", () => {
     }
   });
 
-  // What fetch did on these hops, kept: another port or scheme on the same hostname loses only
-  // `Authorization`, and a redirect that drops the body drops its `Content-Type` too.
+  // What fetch did on these hops, kept: another port or scheme on the same hostname loses
+  // `Authorization` and `Cookie`, and a redirect that drops the body drops its `Content-*` headers.
   it("follows another port on the same hostname without Authorization, like fetch", async () => {
     const calls: { url: string; headers: Record<string, string> }[] = [];
     vi.stubGlobal(
@@ -1292,14 +1292,14 @@ describe("HindsightClient redirects", () => {
       apiUrl: "http://api.example",
       bank: "b",
       apiToken: "tok",
-      headers: { "x-secret": "s" },
+      headers: { "x-secret": "s", Cookie: "CF_Authorization=c", "Content-Language": "en" },
     });
     await client.req("POST", "http://api.example/x", { a: 1 });
     expect(calls.map((c) => c.url)).toEqual(["http://api.example/x", "http://api.example:9000/y"]);
     expect(calls[0].headers).toMatchObject({ Authorization: "Bearer tok", "x-secret": "s" });
     expect(calls[1].headers["x-secret"]).toBe("s");
-    expect(calls[1].headers).not.toHaveProperty("Authorization");
-    expect(calls[1].headers).not.toHaveProperty("Content-Type");
+    for (const h of ["Authorization", "Cookie", "Content-Type", "Content-Language"])
+      expect(calls[1].headers).not.toHaveProperty(h);
   });
 
   it("refuses an https -> http downgrade on the same hostname", async () => {
@@ -1309,7 +1309,7 @@ describe("HindsightClient redirects", () => {
     vi.stubGlobal("fetch", fetchMock);
     const client = new HindsightClient({ apiUrl: "https://api.example", bank: "b" });
     await expect(client.req("GET", "https://api.example/x")).rejects.toThrow(
-      /redirected to http:\/\/api\.example and never reached Hindsight/
+      /redirected to http:\/\/api\.example and never reached Hindsight — plain http, refused/
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

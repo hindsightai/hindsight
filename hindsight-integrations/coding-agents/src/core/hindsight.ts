@@ -545,6 +545,14 @@ function signalOnlyDispatcher(timeoutMs = CONNECT_TIMEOUT_MS): unknown {
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 /** Same-host redirects followed per request before giving up; fetch's own cap is 20. */
 const MAX_REDIRECTS = 5;
+/** Headers fetch removes once a redirect changes origin, and once one drops the body. */
+const CROSS_ORIGIN_DROPPED = new Set(["authorization", "proxy-authorization", "cookie"]);
+const BODY_HEADERS = new Set([
+  "content-type",
+  "content-encoding",
+  "content-language",
+  "content-location",
+]);
 
 export class HindsightClient {
   readonly apiUrl: string;
@@ -682,14 +690,17 @@ export class HindsightClient {
       let method = init.method ?? "GET";
       let body = init.body;
       // fetch's header rules once a hop changes origin (another port or scheme on the same
-      // hostname) or drops the body: `Authorization` and `Content-Type` stay behind for good.
+      // hostname) or drops the body: those headers stay behind for the rest of the chain.
       let crossOrigin = false;
       let bodyDropped = false;
       for (let hops = 0; ; hops++) {
         const headers = this.headers(fromCommands);
         for (const k of Object.keys(headers)) {
           const name = k.toLowerCase();
-          if ((crossOrigin && name === "authorization") || (bodyDropped && name === "content-type"))
+          if (
+            (crossOrigin && CROSS_ORIGIN_DROPPED.has(name)) ||
+            (bodyDropped && BODY_HEADERS.has(name))
+          )
             delete headers[k];
         }
         const r = await fetch(target, {
@@ -751,11 +762,17 @@ export class HindsightClient {
     }
     if (offHost) {
       await r.body?.cancel();
+      // Only a downgrade stops on the API's own hostname.
+      const why =
+        offHost.hostname === host
+          ? "plain http, refused so the credentials are not sent unencrypted. Use the https URL " +
+            "as apiUrl in ~/.hindsight/coding-agent.json"
+          : "most likely an auth proxy (e.g. Cloudflare Access) sending an expired or missing " +
+            "credential to its login page. Check apiHeaders / apiHeadersCommand in " +
+            "~/.hindsight/coding-agent.json";
       throw new Error(
         `${init.method ?? "GET"} ${url.split("?")[0]} was redirected to ${offHost.origin} ` +
-          "and never reached Hindsight — most likely an auth proxy (e.g. Cloudflare Access) " +
-          "sending an expired or missing credential to its login page. Check apiHeaders / " +
-          "apiHeadersCommand in ~/.hindsight/coding-agent.json"
+          `and never reached Hindsight — ${why}`
       );
     }
     return r;
