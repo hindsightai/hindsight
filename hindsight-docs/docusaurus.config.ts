@@ -1,7 +1,7 @@
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
-import {findScheduledPosts} from './src/lib/scheduled-posts';
+import {findScheduledPosts} from './scripts/scheduled-posts.mjs';
 
 const umamiUrl = process.env.UMAMI_URL;
 const umamiWebsiteId = process.env.UMAMI_WEBSITE_ID;
@@ -51,7 +51,7 @@ function rewriteSelfLinks(content: string): string {
 
 const ANNOUNCEMENT_BAR = `<strong>Vectorize is now Hindsight AI.</strong> Same team, same open source project, a new name and a new home at hindsight.ai. <a href="${MAIN_SITE_URL}/blog/vectorize-is-now-hindsight-ai" target="_self">Read the announcement →</a>`;
 
-// Posts dated in the future (src/lib/scheduled-posts.ts): hidden from the blog lists until their
+// Posts dated in the future (scripts/scheduled-posts.mjs): hidden from the blog lists until their
 // date, read in the visitor's browser, and from the search index until the first deploy after it.
 // `npm start` and Vercel preview deployments show them, so a scheduled post can be reviewed.
 const SCHEDULED_POSTS =

@@ -8,7 +8,8 @@
  * with the first deploy after its date. The post's own page, the RSS feed and the sitemap carry it
  * from the start: anyone with the link can read it early.
  *
- * Node-only (reads the post files); the browser half is src/lib/use-is-published.ts.
+ * Plain JS so CI's Node runs its test (scheduled-posts.test.mjs) without a TypeScript step.
+ * The browser half is src/lib/use-is-published.ts.
  */
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -22,15 +23,22 @@ import {join} from 'node:path';
  * matter's `date`, else the file name's day; a date without a zone is read the way Docusaurus reads
  * it, in the build machine's zone.
  */
-export function findScheduledPosts(siteDir: string, bases: string[], now = new Date()): Record<string, string> {
-  const scheduled: Record<string, string> = {};
+/**
+ * @param {string} siteDir the docs site's folder
+ * @param {string[]} bases the blog instances' folders, which are also their route bases
+ * @param {Date} [now]
+ * @returns {Record<string, string>}
+ */
+export function findScheduledPosts(siteDir, bases, now = new Date()) {
+  /** @type {Record<string, string>} */
+  const scheduled = {};
   for (const base of bases) {
     for (const file of readdirSync(join(siteDir, base))) {
       const named = file.match(/^(\d{4})-(\d{2})-(\d{2})-(.+)\.mdx?$/);
       if (!named) continue;
       const text = readFileSync(join(siteDir, base, file), 'utf-8');
       const front = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
-      const field = (key: string) =>
+      const field = (/** @type {string} */ key) =>
         front.match(new RegExp(`^${key}:\\s*["']?([^"'\\n]+?)["']?\\s*$`, 'm'))?.[1];
       const date = new Date(field('date') ?? `${named[1]}-${named[2]}-${named[3]}`);
       if (!(date > now)) continue;
