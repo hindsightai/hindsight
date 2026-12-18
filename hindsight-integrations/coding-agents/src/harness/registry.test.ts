@@ -188,6 +188,35 @@ describe("every plugin entrypoint reports the harness the registry maps it to", 
 });
 
 /**
+ * The pi-family extension hosts (every entrypoint built on createPiExtension: pi, omo, ...) share one
+ * installer shape, and each new fork has to be added to the same four places by hand. Assert it over
+ * the family, so the next pi fork cannot land with its bundle, skill or history reader missing.
+ */
+describe("every pi-family extension host is fully wired", () => {
+  const PKG = fileURLToPath(new URL("../..", import.meta.url));
+  const family = Object.entries(PLUGIN_ENTRYPOINTS).filter(([, entry]) =>
+    readFileSync(join(PKG, entry), "utf8").includes("createPiExtension(")
+  );
+
+  it("finds pi and omo", () => {
+    expect(family.map(([h]) => h)).toEqual(expect.arrayContaining(["pi", "omo"]));
+  });
+
+  it.each(family)("%s", async (harness, entry) => {
+    const { INSTALLERS } = await import("../installer");
+    const { SKILL_DIRS } = await import("../core/skill-dirs");
+    const { importLocalHistory } = await import("../core/history");
+    // The installer registers dist/<harness>.js, so tsup must build that bundle from the entrypoint.
+    expect(readFileSync(join(PKG, "tsup.config.ts"), "utf8")).toContain(`${harness}: "${entry}"`);
+    expect(INSTALLERS.map((i) => i.name)).toContain(harness);
+    expect(SKILL_DIRS[harness], `${harness} has no skills directory`).toBeDefined();
+    expect(importLocalHistory(harness, "/nonexistent/repo", "/nonexistent/home").supported).toBe(
+      true
+    );
+  });
+});
+
+/**
  * A compaction counts as a new session start (#6527). Every harness has to make that decision, so
  * this list names each one: how its compaction reaches us, or why it cannot. A new harness fails
  * here until someone checks its host for a compaction signal.

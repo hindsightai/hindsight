@@ -556,12 +556,13 @@ const opencode2: HarnessInstaller = {
  * other extension alone.
  *
  * These installs are the ONLY supported route for any of them, and the package deliberately carries
- * no `pi` key. pi and Prime Agent 0.9 both read that same `pkg.pi.extensions` when this package is installed as a
- * distributed pi package, so it can only ever name one bundle — and the host it did not name would
- * load the other's, reporting the wrong harness, taking that harness's config section and stamping
- * it on every document it retained. It used to name Prime Agent's, which is exactly how pi
- * mis-attributed before it had an entry of its own. A key that is right for at most one of two
- * hosts is worse than none, so there is none; installer.test.ts holds that line.
+ * no `pi` key. pi, omo's senpi and Prime Agent 0.9 all read that same `pkg.pi.extensions` when
+ * this package is installed as a distributed pi package, so it can only ever name one bundle — and
+ * a host it did not name would load another's, reporting the wrong harness, taking that harness's
+ * config section and stamping it on every document it retained. It used to name Prime Agent's,
+ * which is exactly how pi mis-attributed before it had an entry of its own. A key that is right for
+ * at most one of several hosts is worse than none, so there is none; installer.test.ts holds that
+ * line.
  *
  * The skills directory (SKILL_DIRS) is per-host rather than shared: both read `~/.agents/skills`
  * too, but that is the root Codex and dsh install into, and uninstallSkill removes by a fixed

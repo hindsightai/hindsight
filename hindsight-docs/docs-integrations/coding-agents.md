@@ -374,7 +374,8 @@ For the native `omo` CLI (oh-my-openagent 5.x). It runs on senpi, a fork of pi, 
 extension from its own folder: an extension entry in `~/.omo/agent/settings.json`, plus the
 companion skill in `~/.omo/agent/skills`. Documents are stamped `omo`, and `harnesses.omo` is its
 config section. `install omo --import-conversations` reads past sessions from
-`~/.omo/agent/sessions`. The older OpenCode-plugin edition of oh-my-openagent is covered by the
+`~/.omo/agent/sessions`. As with pi, this command is the only supported route: senpi reads the
+same `pi` key of a package's `package.json`, which this package leaves out. The older OpenCode-plugin edition of oh-my-openagent is covered by the
 separate [omo integration](/sdks/integrations/omo).
 
 #### <img src={useBaseUrl("/img/harness/prime-agent.svg")} alt="" width="20" height="20" /> Prime Agent
@@ -400,7 +401,7 @@ started. `install prime-agent --import-conversations`, run in the repo, backfill
 Prime's session files. Re-running the install on a machine wired for 0.9 removes the old
 `extensions` entry, which 0.10 ignores. Uninstall removes all three.
 
-pi and Prime Agent **share one bank per repo** (the default `coding-agent::{gitProject}`), like any
+pi, oh-my-openagent and Prime Agent **share one bank per repo** (the default `coding-agent::{gitProject}`), like any
 other pair of agents, and each stamps its own agent on the documents it retains.
 
 #### <img src={useBaseUrl("/img/harness/amp.svg")} alt="" width="20" height="20" /> Amp
