@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -75,6 +75,7 @@ function server(notes: AppendResult[] = []) {
 }
 
 const base = (s: ReturnType<typeof session>, client: SessionClient) => ({
+  harness: "claude-code",
   sessionId: "s1",
   transcriptPath: s.transcript,
   cwd: s.dir,
@@ -291,6 +292,40 @@ describe("syncSession", () => {
     expect(appends.map((a) => a.messages.map((m) => m.content))).toEqual([
       ["Fix it."],
       ["Then K."],
+    ]);
+  });
+
+  it("skips a line over the cap and keeps syncing the lines after it (#7658)", async () => {
+    // A turn that wrote >512MB made the old reader throw ERR_STRING_TOO_LONG on every sync, forever.
+    // The cap is lowered here so the test need not allocate that much; the line spans many reads.
+    const s = session();
+    const { client, appends } = server();
+    const diagFile = join(s.dir, "..", "diag.jsonl");
+    vi.stubEnv("HINDSIGHT_DIAG_FILE", diagFile);
+    const sync = () => syncSession({ ...base(s, client), maxLineBytes: 300_000 });
+    const huge = prompt("u2", "z".repeat(1_000_000));
+    // Multi-byte text across the 64KB read boundaries is decoded whole.
+    const wide = "€é😀".repeat(12_000);
+    appendFileSync(s.transcript, prompt("u1", "Fix it.") + huge.slice(0, 500_000));
+    await sync();
+    // Still being written: not skipped yet, and nothing after the first line is taken.
+    appendFileSync(s.transcript, huge.slice(500_000) + prompt("u3", wide));
+    await sync();
+    appendFileSync(s.transcript, prompt("u4", "Next turn."));
+    await sync();
+    vi.unstubAllEnvs();
+    expect(appends.map((a) => a.messages.map((m) => m.id))).toEqual([["u1:0"], ["u3:0"], ["u4:0"]]);
+    expect(appends[1].messages[0].content === wide).toBe(true);
+    const skipped = readFileSync(diagFile, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(skipped).toMatchObject([
+      {
+        event: "session_line_skipped",
+        offset: Buffer.byteLength(prompt("u1", "Fix it.")),
+        bytes: huge.length - 1,
+      },
     ]);
   });
 
