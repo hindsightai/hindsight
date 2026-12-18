@@ -75,7 +75,8 @@ export function gitOrigin(commonDir: string): RepoRemote | null {
   for (const line of config.split(/\r?\n/)) {
     const section = /^\s*\[([^\]]*)\]/.exec(line);
     if (section) {
-      inOrigin = /^remote\s+"origin"$/i.test(section[1].trim());
+      // The section name is case-insensitive, the subsection (the remote's name) is not.
+      inOrigin = /^[Rr][Ee][Mm][Oo][Tt][Ee]\s+"origin"$/.test(section[1].trim());
       continue;
     }
     const url = inOrigin && /^\s*url\s*=\s*(.*)$/i.exec(line);

@@ -67,7 +67,7 @@ const DEFAULT_TEMPLATE = "coding-agent::{gitProject}";
  * own banks (#3950).
  */
 export type ProjectRoot =
-  | { status: "resolved"; root: string }
+  | { status: "resolved"; root: string; commonDir: string }
   | { status: "absent" }
   | { status: "failed"; reason: string };
 
@@ -88,16 +88,17 @@ export function resolveProjectRoot(directory: string): ProjectRoot {
   if (layout.status !== "resolved") return layout;
   const commonDir = layout.commonDir;
   // Clones + `git worktree add`: common-dir is `<main root>/.git`.
-  if (basename(commonDir) === ".git") return { status: "resolved", root: dirname(commonDir) };
+  if (basename(commonDir) === ".git")
+    return { status: "resolved", root: dirname(commonDir), commonDir };
 
   // A bare-hub keeps its bare repository in a hidden plumbing directory (usually `.bare`), while a
   // standalone bare clone uses its directory name as the project identity.
   if (basename(commonDir).startsWith(".") && layout.bare) {
-    return { status: "resolved", root: dirname(commonDir) };
+    return { status: "resolved", root: dirname(commonDir), commonDir };
   }
 
   // Preserve the historical name for standalone bare repositories such as `myrepo.git`.
-  return { status: "resolved", root: commonDir };
+  return { status: "resolved", root: commonDir, commonDir };
 }
 
 /** Worktree-aware repo name for DOCUMENT IDS (gitlog:<name>, commit context): all worktrees of a
@@ -205,12 +206,8 @@ export function projectOrigin(directory: string, sessionRoot = ""): RepoRemote |
       `git probe failed for ${directory} (${projectRoot.reason}) — refusing to guess its origin`
     );
   if (projectRoot.status === "absent") return null;
-  // The root's own layout, for its common directory: where the config naming `origin` lives.
-  const layout = probeGitLayout(projectRoot.root);
-  if (layout.status !== "resolved")
-    throw new BankResolutionError(`git probe of ${projectRoot.root} did not resolve its config`);
   try {
-    return gitOrigin(layout.commonDir);
+    return gitOrigin(projectRoot.commonDir);
   } catch (error) {
     throw new BankResolutionError(`could not read the origin of ${projectRoot.root}: ${error}`);
   }

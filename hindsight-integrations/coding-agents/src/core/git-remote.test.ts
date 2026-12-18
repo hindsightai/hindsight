@@ -1,16 +1,17 @@
 import { execFileSync } from "node:child_process";
-import * as fs from "node:fs";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deriveBankId } from "./bank";
+import * as gitRemote from "./git-remote";
 import { gitOrigin, parseRemoteUrl } from "./git-remote";
 import { buildRetainStamp, resolveRecallTags } from "./retain-stamp";
 
-vi.mock("node:fs", async (importOriginal) => {
-  const real = await importOriginal<typeof import("node:fs")>();
-  return { ...real, readFileSync: vi.fn(real.readFileSync) };
+// Wrapped, not replaced: the real lookup runs, and the tests count how often it is asked for.
+vi.mock("./git-remote", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./git-remote")>();
+  return { ...real, gitOrigin: vi.fn(real.gitOrigin) };
 });
 
 const SECRET_URL = "https://alice:ghp_SECRET@github.com/acme/tools.git?token=x#frag";
@@ -41,16 +42,12 @@ describe("parseRemoteUrl (#7597)", () => {
 
 describe("{gitOwner} / {gitRepoFullName} / {repoUrl}", () => {
   let repo: string;
-  /** Reads of a repository config file — the one place the origin comes from. */
-  const configReads = () =>
-    vi
-      .mocked(fs.readFileSync)
-      .mock.calls.filter(([p]) => String(p).endsWith(join(".git", "config"))).length;
+  const lookups = () => vi.mocked(gitRemote.gitOrigin).mock.calls.length;
 
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), "hs-remote-"));
     execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo });
-    vi.mocked(fs.readFileSync).mockClear();
+    vi.mocked(gitRemote.gitOrigin).mockClear();
   });
   afterEach(() => rmSync(repo, { recursive: true, force: true }));
 
@@ -58,11 +55,7 @@ describe("{gitOwner} / {gitRepoFullName} / {repoUrl}", () => {
 
   it("stamps the origin with its credentials stripped, reading the config once", () => {
     execFileSync("git", ["remote", "add", "origin", SECRET_URL], { cwd: repo });
-    // Baseline: one placeholder, one origin lookup (its repository probe reads the config too).
-    vi.mocked(fs.readFileSync).mockClear();
-    buildRetainStamp({ retainTags: ["{gitOwner}"] }, ctx());
-    const once = configReads();
-    vi.mocked(fs.readFileSync).mockClear();
+    vi.mocked(gitRemote.gitOrigin).mockClear();
     const stamp = buildRetainStamp(
       {
         retainTags: ["owner:{gitOwner}", "repo:{gitRepoFullName}"],
@@ -75,8 +68,8 @@ describe("{gitOwner} / {gitRepoFullName} / {repoUrl}", () => {
     expect(stamp.metadata.repoUrl).toBe("https://github.com/acme/tools.git");
     expect(stamp.context).toBe("from acme/tools");
     expect(JSON.stringify(stamp)).not.toContain("SECRET");
-    // All three placeholders, in tags, metadata and context: still that one lookup.
-    expect(configReads()).toBe(once);
+    // All three placeholders, in tags, metadata and context: one lookup.
+    expect(lookups()).toBe(1);
     expect(resolveRecallTags(["repo:{gitRepoFullName}"], ctx())).toEqual(["repo:acme/tools"]);
   });
 
@@ -110,6 +103,11 @@ describe("{gitOwner} / {gitRepoFullName} / {repoUrl}", () => {
     } finally {
       rmSync(wt, { recursive: true, force: true });
     }
+    // A remote's name is case-sensitive: "Origin" is another remote.
+    writeFileSync(cfg, '[REMOTE "Origin"]\n\turl = git@github.com:x/y.git\n');
+    expect(gitOrigin(join(repo, ".git"))).toBeNull();
+    writeFileSync(cfg, '[REMOTE "origin"]\n\turl = git@github.com:x/y.git\n');
+    expect(gitOrigin(join(repo, ".git"))?.fullName).toBe("x/y");
   });
 
   it("resolves to unknown without an origin, like other missing placeholders", () => {
@@ -121,9 +119,11 @@ describe("{gitOwner} / {gitRepoFullName} / {repoUrl}", () => {
 
   it("changes nothing when no template names them", () => {
     execFileSync("git", ["remote", "add", "origin", SECRET_URL], { cwd: repo });
+    vi.mocked(gitRemote.gitOrigin).mockClear();
     expect(deriveBankId({}, repo)).toBe(`coding-agent::${basename(repo)}`);
     expect(buildRetainStamp({ retainTags: ["project:{gitProject}"] }, ctx()).tags).toEqual([
       `project:${basename(repo)}`,
     ]);
+    expect(lookups()).toBe(0);
   });
 });
