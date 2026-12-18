@@ -13957,6 +13957,7 @@ class MemoryEngine(MemoryEngineInterface):
 
         return [MemoryInvalidateResult(memory_id=m, status=status[m]) for m in ids]
 
+    @_bind_bank_id()
     async def update_memory_unit(
         self,
         bank_id: str,

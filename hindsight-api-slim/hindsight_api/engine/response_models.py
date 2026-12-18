@@ -1316,8 +1316,11 @@ class MemoryInvalidateResult(BaseModel):
     """One id's outcome in a bulk invalidate."""
 
     memory_id: str
+    # Own title: the generated Rust client names inline enums by title, and a bare "Status"
+    # collided with the operation-status enum of the same name.
     status: MemoryInvalidateStatus = Field(
+        title="MemoryInvalidateStatus",
         description="'invalidated': moved to the archive by this call. 'already_invalidated': it was "
         "archived before (its recorded reason is left as it was). 'not_found': no such memory in this "
-        "bank. 'not_curatable': an observation, which is derived and cannot be invalidated."
+        "bank. 'not_curatable': an observation, which is derived and cannot be invalidated.",
     )

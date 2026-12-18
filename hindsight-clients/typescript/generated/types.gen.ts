@@ -5276,7 +5276,7 @@ export type MemoryInvalidateResult = {
    */
   memory_id: string;
   /**
-   * Status
+   * MemoryInvalidateStatus
    *
    * 'invalidated': moved to the archive by this call. 'already_invalidated': it was archived before (its recorded reason is left as it was). 'not_found': no such memory in this bank. 'not_curatable': an observation, which is derived and cannot be invalidated.
    */

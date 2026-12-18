@@ -97,12 +97,12 @@ await patchMemory(memoryId, { state: 'valid' });
 // [docs:invalidate-memories]
 // Retire many facts in one call (up to 1000 ids). Each id gets a status:
 // invalidated, already_invalidated, not_found or not_curatable.
-const invalidated = await fetch(`${HINDSIGHT_URL}/v1/default/banks/${BANK_ID}/memories/invalidate`, {
+const bulk = await fetch(`${HINDSIGHT_URL}/v1/default/banks/${BANK_ID}/memories/invalidate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ memory_ids: [memoryId], reason: 'duplicate' }),
 }).then(r => r.json());
-for (const { memory_id, status } of invalidated.results) console.log(memory_id, status);
+for (const { memory_id, status } of bulk.results) console.log(memory_id, status);
 // [/docs:invalidate-memories]
 
 // An observation (derived) exposes how it evolved as sources arrived.

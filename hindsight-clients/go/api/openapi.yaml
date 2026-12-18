@@ -14832,7 +14832,7 @@ components:
           - already_invalidated
           - not_found
           - not_curatable
-          title: Status
+          title: MemoryInvalidateStatus
           type: string
       required:
       - memory_id
