@@ -176,10 +176,10 @@ class WatchState(BaseModel):
     # agent had set aside twice ("only my suggestion") came back a third time, reworded each time.
     # By bank-wide number, not by text: the words are on the thought's row in session_moments, and the
     # texts duplicated them in a state rewritten on every append (2026-12-09).
+    # This session's notes only: sessions are independent, and nothing carries over from another one.
+    # Earlier runs of the same request used to hand theirs over (``_inherit``, until 2026-12-18), so a
+    # rerun never heard a note an earlier run had set aside, right or wrong.
     set_aside: list[int] = Field(default_factory=list)
-    # The notes the agent called outdated: the next run of the same request sets them aside even when
-    # this run used other notes (see the service's _inherit).
-    found_wrong: list[int] = Field(default_factory=list)
     # The file the request points to, as the agent read it ("Read JOB.md and do what it says"): a
     # scheduled job's request is one line, so its rules, and the exceptions they make, live there.
     # Stored in the session's own column, not in this JSON: it is the largest part of the state and
@@ -191,8 +191,6 @@ class WatchState(BaseModel):
     batch_actions: int = 0
     # Whether the agent said something worth a check in it: then it closes as soon as it may.
     batch_ready: bool = False
-    # Whether the notes earlier runs of the same request set aside were taken over (see the service).
-    inherited: bool = False
 
 
 class Step(BaseModel):
