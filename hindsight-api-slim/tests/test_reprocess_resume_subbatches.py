@@ -40,6 +40,23 @@ async def _units(memory, bank_id, document_id, request_context) -> list[str]:
     return [u["id"] for u in result["items"]]
 
 
+async def _reprocess(memory, bank_id, document_id, request_context) -> dict:
+    """Reprocess the document and wait for the operation to complete."""
+    submitted = await memory.reprocess_document(
+        bank_id=bank_id, document_id=document_id, request_context=request_context
+    )
+    status = None
+    for _ in range(600):
+        status = await memory.get_operation_status(
+            bank_id=bank_id, operation_id=submitted["operation_id"], request_context=request_context
+        )
+        if status["status"] in ("completed", "failed"):
+            break
+        await asyncio.sleep(0.1)
+    assert status and status["status"] == "completed", status
+    return status
+
+
 @pytest.mark.asyncio
 @pytest.mark.timeout(600)
 async def test_resumed_reprocess_skips_committed_subbatches(memory, request_context):
@@ -51,18 +68,7 @@ async def test_resumed_reprocess_skips_committed_subbatches(memory, request_cont
             bank_id=bank_id, contents=[{"content": body, "document_id": document_id}], request_context=request_context
         )
         original = await _units(memory, bank_id, document_id, request_context)
-        submitted = await memory.reprocess_document(
-            bank_id=bank_id, document_id=document_id, request_context=request_context
-        )
-        status = None
-        for _ in range(600):
-            status = await memory.get_operation_status(
-                bank_id=bank_id, operation_id=submitted["operation_id"], request_context=request_context
-            )
-            if status["status"] in ("completed", "failed"):
-                break
-            await asyncio.sleep(0.1)
-        assert status and status["status"] == "completed", status
+        status = await _reprocess(memory, bank_id, document_id, request_context)
         child_id = status["child_operations"][0]["operation_id"]
 
         after_reprocess = await _units(memory, bank_id, document_id, request_context)
@@ -107,18 +113,7 @@ async def test_reprocess_keeps_a_chunk_whose_text_repeats_in_a_later_subbatch(me
         await memory.retain_batch_async(
             bank_id=bank_id, contents=[{"content": body, "document_id": document_id}], request_context=request_context
         )
-        submitted = await memory.reprocess_document(
-            bank_id=bank_id, document_id=document_id, request_context=request_context
-        )
-        status = None
-        for _ in range(600):
-            status = await memory.get_operation_status(
-                bank_id=bank_id, operation_id=submitted["operation_id"], request_context=request_context
-            )
-            if status["status"] in ("completed", "failed"):
-                break
-            await asyncio.sleep(0.1)
-        assert status and status["status"] == "completed", status
+        await _reprocess(memory, bank_id, document_id, request_context)
 
         chunks = await memory.list_document_chunks(bank_id, document_id, limit=10000, request_context=request_context)
         texts = [c["chunk_text"] for c in sorted(chunks["items"], key=lambda c: c["chunk_index"])]
