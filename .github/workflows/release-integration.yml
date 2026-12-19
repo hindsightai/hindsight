@@ -37,7 +37,8 @@ jobs:
         # NousResearch/hermes-agent plugin catalog, which pins this repo at a commit. Nothing
         # pip-installs it, and its setup.py is the `hermes memory setup` wizard, not a build
         # script, so `uv build` crashed on every release since v1.1.0 and it never reached PyPI.
-        if [ "${{ steps.info.outputs.integration }}" = "hermes" ]; then
+        # qwenpaw is the same: QwenPaw installs a plugin zip (build_package.sh), not a wheel.
+        if [ "${{ steps.info.outputs.integration }}" = "hermes" ] || [ "${{ steps.info.outputs.integration }}" = "qwenpaw" ]; then
           echo "type=plugin" >> $GITHUB_OUTPUT
         elif [ -f "hindsight-integrations/${{ steps.info.outputs.integration }}/pyproject.toml" ]; then
           echo "type=python" >> $GITHUB_OUTPUT
@@ -75,13 +76,14 @@ jobs:
 
     # ── TypeScript integrations (ai-sdk, chat, openclaw) ────────────────────
 
-    # ── Plugin integrations (grok-bot, hermes, omo) — no package to publish ─
+    # ── Plugin integrations (grok-bot, hermes, omo, qwenpaw) — no package to publish ─
 
     - name: Plugin release
       if: steps.type.outputs.type == 'plugin'
       run: |
         echo "Plugin integration ${{ steps.info.outputs.integration }} v${{ steps.info.outputs.version }} — no package to publish."
         echo "Users install it from a pinned commit: its marketplace manifest, or for hermes the Hermes plugin catalog."
+        echo "qwenpaw: build the zip with hindsight-integrations/qwenpaw/build_package.sh and upload it to the marketplace by hand."
 
     # ── TypeScript integrations (ai-sdk, chat, openclaw) ────────────────────
 

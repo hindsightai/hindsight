@@ -183,6 +183,7 @@ INTEGRATIONS: dict[str, IntegrationMeta] = {
     # `package_name` is the Hermes plugin id rather than a registry package, and _package_url
     # points at the source tree (see the carve-out there).
     "hermes": IntegrationMeta("hindsight", "Hermes Agent"),
+    "qwenpaw": IntegrationMeta("hindsight-qwenpaw-plugin", "QwenPaw"),
     "roo-code": IntegrationMeta("hindsight-roo-code", "Roo Code"),
     "omo": IntegrationMeta("hindsight-omo", "OMO"),
     "composio": IntegrationMeta("hindsight-composio", "Composio"),
@@ -1149,7 +1150,7 @@ def _get_package_name(integration: str) -> str:
 def _package_url(integration: str, package_name: str) -> str:
     # Git-distributed plugin bundles have no npm/pypi package — link to the
     # source tree instead of a registry page.
-    if integration in ("agent-plugin", "hermes", "grok-bot"):
+    if integration in ("agent-plugin", "hermes", "grok-bot", "qwenpaw"):
         return f"https://github.com/vectorize-io/hindsight/tree/main/hindsight-integrations/{integration}"
     if package_name.startswith("@"):
         return f"https://www.npmjs.com/package/{package_name}"

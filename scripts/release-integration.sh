@@ -13,7 +13,7 @@ print_info() { echo -e "${GREEN}[INFO]${NC} $1"; }
 print_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 print_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 
-VALID_INTEGRATIONS=("ag2" "agent-framework" "agent-plugin" "agentcore" "agno" "aider" "ai-sdk" "autogen" "chat" "claude-agent-sdk" "cloudflare-oauth-proxy" "coding-agents" "composio" "continue" "crewai" "cursor" "devin-desktop" "dify" "eliza" "eve" "flowise" "gemini-spark" "github-copilot" "google-adk" "grok-bot" "haystack" "hermes" "langgraph" "litellm" "llamaindex" "meta-muse" "n8n" "nemoclaw" "obsidian" "omo" "openai-agents" "openclaw" "openhands" "paperclip" "pipecat" "pydantic-ai" "roo-code" "smolagents" "strands" "superagent" "vapi" "zed")
+VALID_INTEGRATIONS=("ag2" "agent-framework" "agent-plugin" "agentcore" "agno" "aider" "ai-sdk" "autogen" "chat" "claude-agent-sdk" "cloudflare-oauth-proxy" "coding-agents" "composio" "continue" "crewai" "cursor" "devin-desktop" "dify" "eliza" "eve" "flowise" "gemini-spark" "github-copilot" "google-adk" "grok-bot" "haystack" "hermes" "langgraph" "litellm" "llamaindex" "meta-muse" "n8n" "nemoclaw" "obsidian" "omo" "openai-agents" "openclaw" "openhands" "paperclip" "pipecat" "pydantic-ai" "qwenpaw" "roo-code" "smolagents" "strands" "superagent" "vapi" "zed")
 
 usage() {
     print_error "Usage: $0 <integration> <version>"
@@ -157,6 +157,14 @@ if [ -f "$INTEGRATION_DIR/pyproject.toml" ]; then
         print_info "Updating version in $INTEGRATION_DIR/plugin.yaml"
         sed -i.bak "s/^version: .*/version: $VERSION/" "$INTEGRATION_DIR/plugin.yaml"
         rm "$INTEGRATION_DIR/plugin.yaml.bak"
+    fi
+    # qwenpaw: QwenPaw reads plugin.json, and the plugin reports PLUGIN_VERSION to Hindsight.
+    if [ "$INTEGRATION" = "qwenpaw" ]; then
+        print_info "Updating version in $INTEGRATION_DIR/plugin.json and backend/manager.py"
+        sed -i.bak "s/^  \"version\": \".*\"/  \"version\": \"$VERSION\"/" "$INTEGRATION_DIR/plugin.json"
+        sed -i.bak "s/^PLUGIN_VERSION = \".*\"/PLUGIN_VERSION = \"$VERSION\"/" "$INTEGRATION_DIR/backend/manager.py"
+        rm "$INTEGRATION_DIR/plugin.json.bak" "$INTEGRATION_DIR/backend/manager.py.bak"
+        (cd "$INTEGRATION_DIR" && uv lock)
     fi
 elif [ -f "$INTEGRATION_DIR/package.json" ]; then
     print_info "Updating version in $INTEGRATION_DIR/package.json"
