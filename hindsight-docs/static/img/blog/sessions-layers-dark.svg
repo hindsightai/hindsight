@@ -1,37 +1,233 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.35"/></filter></defs>
-<g filter="url(#sh)"><rect x="300" y="150" width="330" height="46" fill="#4c9df0" rx="2"/><polygon points="630,150 694,76 694,122 630,196" fill="#2f7fd6"/><polygon points="300,150 630,150 694,76 364,76" fill="#9cc9ff" stroke="#4c9df0" stroke-width="1" stroke-linejoin="round"/></g>
-<g transform="matrix(1,0,-0.6400,0.7400,364,76)"><g fill="none" stroke="#0b1f3a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="95.0" y="18" width="78" height="34" rx="10"/><path d="M107.0 52 l-6 12 l16 -12"/><rect x="157.0" y="44" width="78" height="34" rx="10"/><path d="M223.0 78 l6 12 l-16 -12"/><path d="M107.0 30 h50 M107.0 40 h34 M169.0 56 h54 M169.0 66 h36"/></g></g>
-<text x="465.0" y="179.0" text-anchor="middle" font-size="16" font-weight="700" letter-spacing="1.5" fill="#ffffff">SESSIONS</text>
-<g fill="none" stroke="#e4e4e7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="150" cy="103.0" r="11"/><path d="M130 135.0 a20 18 0 0 1 40 0 z"/></g>
-<text x="150" y="161.0" text-anchor="middle" font-size="13" fill="#a1a1aa">your agent</text>
-<path d="M190 113.0 H324.0" stroke="#4c9df0" stroke-width="2.4" stroke-dasharray="1 7" stroke-linecap="round"/>
-<text x="734" y="99.0" font-size="20" font-weight="700" fill="#e4e4e7">Sessions</text>
-<text x="734" y="123.0" font-size="14" fill="#a1a1aa">Every turn as it arrived.</text>
-<text x="734" y="143.0" font-size="14" fill="#a1a1aa">Read back and search it.</text>
-<rect x="734" y="153.0" width="63.599999999999994" height="22" rx="11" fill="#1f2937"/><text x="765.8" y="168.0" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="0.8" fill="#93c5fd">NO LLM</text>
-<path d="M465.0 206 V248 M459.0 241 L465.0 248 L471.0 241" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="479.0" y="232.0" font-size="13" fill="#a1a1aa">turns, in batches</text>
-<g filter="url(#sh)"><rect x="300" y="330" width="330" height="46" fill="#1f78d6" rx="2"/><polygon points="630,330 694,256 694,302 630,376" fill="#135fb0"/><polygon points="300,330 630,330 694,256 364,256" fill="#6aa8f2" stroke="#1f78d6" stroke-width="1" stroke-linejoin="round"/></g>
-<g transform="matrix(1,0,-0.6400,0.7400,364,256)"><g fill="none" stroke="#0b1f3a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M131.0 14 h52 l18 16 v58 h-70 z"/><path d="M183.0 14 v16 h18"/><path d="M143.0 44 h44 M143.0 56 h44 M143.0 68 h30"/><path d="M117.0 24 v72 h64"/></g></g>
-<text x="465.0" y="359.0" text-anchor="middle" font-size="16" font-weight="700" letter-spacing="1.5" fill="#ffffff">DOCUMENTS</text>
-<g fill="none" stroke="#e4e4e7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M136 271.0 h20 l10 10 v34 h-30 z"/><path d="M156 271.0 v10 h10"/><path d="M128 279.0 v38 h26"/></g>
-<text x="150" y="341.0" text-anchor="middle" font-size="13" fill="#a1a1aa">files · pages · notes</text>
-<path d="M190 293.0 H324.0" stroke="#1f78d6" stroke-width="2.4" stroke-dasharray="1 7" stroke-linecap="round"/>
-<text x="734" y="279.0" font-size="20" font-weight="700" fill="#e4e4e7">Documents</text>
-<text x="734" y="303.0" font-size="14" fill="#a1a1aa">The foundation: full text of</text>
-<text x="734" y="323.0" font-size="14" fill="#a1a1aa">every conversation and file.</text>
-<rect x="734" y="333.0" width="86.39999999999999" height="22" rx="11" fill="#1f2937"/><text x="777.2" y="348.0" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="0.8" fill="#93c5fd">FULL TEXT</text>
-<path d="M465.0 386 V428 M459.0 421 L465.0 428 L471.0 421" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="479.0" y="412.0" font-size="13" fill="#a1a1aa">extraction</text>
-<g filter="url(#sh)"><rect x="300" y="510" width="330" height="46" fill="#5b55d6" rx="2"/><polygon points="630,510 694,436 694,482 630,556" fill="#4540b3"/><polygon points="300,510 630,510 694,436 364,436" fill="#8f8cf0" stroke="#5b55d6" stroke-width="1" stroke-linejoin="round"/></g>
-<g transform="matrix(1,0,-0.6400,0.7400,364,436)"><g fill="none" stroke="#0b1f3a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M105.0 30 L155.0 20"/><path d="M155.0 20 L215.0 40"/><path d="M105.0 30 L135.0 72"/><path d="M155.0 20 L135.0 72"/><path d="M135.0 72 L190.0 80"/><path d="M215.0 40 L190.0 80"/></g><g><circle cx="105.0" cy="30" r="8" fill="#0b1f3a"/><circle cx="155.0" cy="20" r="8" fill="#0b1f3a"/><circle cx="215.0" cy="40" r="8" fill="#0b1f3a"/><circle cx="135.0" cy="72" r="8" fill="#0b1f3a"/><circle cx="190.0" cy="80" r="8" fill="#0b1f3a"/></g></g>
-<text x="465.0" y="539.0" text-anchor="middle" font-size="16" font-weight="700" letter-spacing="1.5" fill="#ffffff">LEARNING</text>
-<g fill="none" stroke="#e4e4e7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M150 449.0 a15 15 0 0 0 -9 27 v6 h18 v-6 a15 15 0 0 0 -9 -27 z"/><path d="M143 488.0 h14 M145 494.0 h10"/></g>
-<text x="150" y="521.0" text-anchor="middle" font-size="13" fill="#a1a1aa">recall · reflect</text>
-<path d="M190 473.0 H324.0" stroke="#5b55d6" stroke-width="2.4" stroke-dasharray="1 7" stroke-linecap="round"/>
-<text x="734" y="459.0" font-size="20" font-weight="700" fill="#e4e4e7">Learning</text>
-<text x="734" y="483.0" font-size="14" fill="#a1a1aa">Facts, observations and</text>
-<text x="734" y="503.0" font-size="14" fill="#a1a1aa">mental models, kept current.</text>
-<rect x="734" y="513.0" width="147.2" height="22" rx="11" fill="#1f2937"/><text x="807.6" y="528.0" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="0.8" fill="#93c5fd">LLM AT WRITE TIME</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560">
+<rect width="1000" height="560" fill="#111113"/>
+<rect x="40.5" y="196.5" width="220" height="150" fill="#111113" stroke="#27272a"/>
+<rect x="56" y="213" width="10" height="10" fill="#e4e4e7"/>
+<text x="74" y="222" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="0" text-anchor="start" fill="#e4e4e7">Agent</text>
+<rect x="52" y="238" width="196" height="66" fill="#1a1a1d"/>
+<text x="64" y="262" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" letter-spacing="0" text-anchor="start" fill="#e4e4e7">Half cents round the</text>
+<text x="64" y="282" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" letter-spacing="0" text-anchor="start" fill="#e4e4e7">wrong way.</text>
+<text x="56" y="328" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="400" letter-spacing="0" text-anchor="start" fill="#71717a">session chat-42</text>
+<text x="330" y="56" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1" text-anchor="start" fill="#a1a1aa">SESSIONS</text>
+<text x="396.6" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="start" fill="#71717a">every turn, as it arrived</text>
+<rect x="330" y="70" width="10" height="10" fill="#3a3a40"/>
+<rect x="344" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="358" y="70" width="10" height="10" fill="#3a3a40"/>
+<rect x="372" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="386" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="400" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="414" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="428" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="442" y="70" width="10" height="10" fill="#3a3a40"/>
+<rect x="456" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="470" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="484" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="498" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="512" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="526" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="540" y="70" width="10" height="10" fill="#3a3a40"/>
+<rect x="554" y="70" width="10" height="10" fill="#3a3a40"/>
+<rect x="568" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="582" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="596" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="610" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="624" y="70" width="10" height="10" fill="#3a3a40"/>
+<rect x="638" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="652" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="666" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="680" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="694" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="708" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="722" y="70" width="10" height="10" fill="#4a4a52"/>
+<rect x="736" y="70" width="10" height="10" fill="#27272a"/>
+<rect x="330" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="344" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="358" y="84" width="10" height="10" fill="#3a3a40"/>
+<rect x="372" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="386" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="400" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="414" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="428" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="442" y="84" width="10" height="10" fill="#3a3a40"/>
+<rect x="456" y="84" width="10" height="10" fill="#3a3a40"/>
+<rect x="470" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="484" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="498" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="512" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="526" y="84" width="10" height="10" fill="#3a3a40"/>
+<rect x="540" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="554" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="568" y="84" width="10" height="10" fill="#3396e8"/>
+<rect x="582" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="596" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="610" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="624" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="638" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="652" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="666" y="84" width="10" height="10" fill="#3a3a40"/>
+<rect x="680" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="694" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="708" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="722" y="84" width="10" height="10" fill="#27272a"/>
+<rect x="736" y="84" width="10" height="10" fill="#4a4a52"/>
+<rect x="330" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="344" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="358" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="372" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="386" y="98" width="10" height="10" fill="#3396e8"/>
+<rect x="400" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="414" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="428" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="442" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="456" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="470" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="484" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="498" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="512" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="526" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="540" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="554" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="568" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="582" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="596" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="610" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="624" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="638" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="652" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="666" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="680" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="694" y="98" width="10" height="10" fill="#3a3a40"/>
+<rect x="708" y="98" width="10" height="10" fill="#4a4a52"/>
+<rect x="722" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="736" y="98" width="10" height="10" fill="#27272a"/>
+<rect x="330" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="344" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="358" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="372" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="386" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="400" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="414" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="428" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="442" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="456" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="470" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="484" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="498" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="512" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="526" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="540" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="554" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="568" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="582" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="596" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="610" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="624" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="638" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="652" y="112" width="10" height="10" fill="#3396e8"/>
+<rect x="666" y="112" width="10" height="10" fill="#3a3a40"/>
+<rect x="680" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="694" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="708" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="722" y="112" width="10" height="10" fill="#27272a"/>
+<rect x="736" y="112" width="10" height="10" fill="#4a4a52"/>
+<rect x="330" y="126" width="10" height="10" fill="#4a4a52"/>
+<rect x="344" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="358" y="126" width="10" height="10" fill="#4a4a52"/>
+<rect x="372" y="126" width="10" height="10" fill="#4a4a52"/>
+<rect x="386" y="126" width="10" height="10" fill="#4a4a52"/>
+<rect x="400" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="414" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="428" y="126" width="10" height="10" fill="#4a4a52"/>
+<rect x="442" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="456" y="126" width="10" height="10" fill="#4a4a52"/>
+<rect x="470" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="484" y="126" width="10" height="10" fill="#27272a"/>
+<rect x="498" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="512" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="526" y="126" width="10" height="10" fill="#27272a"/>
+<rect x="540" y="126" width="10" height="10" fill="#4a4a52"/>
+<rect x="554" y="126" width="10" height="10" fill="#27272a"/>
+<rect x="568" y="126" width="10" height="10" fill="#3a3a40"/>
+<rect x="582" y="126" width="10" height="10" fill="#27272a"/>
+<rect x="596" y="126" width="10" height="10" fill="#27272a"/>
+<rect x="610" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="624" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="638" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="652" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="666" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="680" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="694" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="708" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="722" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="736" y="126" width="10" height="10" fill="#0b2338"/>
+<rect x="648.5" y="108.5" width="16" height="16" fill="none" stroke="#3396e8"/>
+<rect x="564.5" y="80.5" width="16" height="16" fill="none" stroke="#3396e8"/>
+<rect x="382.5" y="94.5" width="16" height="16" fill="none" stroke="#3396e8"/>
+<path d="M610.5 144 V150.5 H746.5 V144" fill="none" stroke="#3396e8" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M261 266.5 H300.5 V104.5 H324" fill="none" stroke="#3396e8" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M319 100.5 L325 104.5 L319 108.5" fill="none" stroke="#3396e8"/>
+<text x="308" y="180" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0" text-anchor="start" fill="#3396e8">append</text>
+<text x="330" y="222" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1" text-anchor="start" fill="#a1a1aa">DOCUMENTS</text>
+<text x="403.8" y="222" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="start" fill="#71717a">full text, the foundation</text>
+<rect x="330.5" y="236.5" width="64" height="76" fill="#1a1a1d" stroke="#27272a"/>
+<rect x="340.0" y="252" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="340.0" y="263" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="340.0" y="274" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="340.0" y="285" width="28" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="340.0" y="296" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="401.7" y="236.5" width="64" height="76" fill="#1a1a1d" stroke="#27272a"/>
+<rect x="411.2" y="252" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="411.2" y="263" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="411.2" y="274" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="411.2" y="285" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="411.2" y="296" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="472.9" y="236.5" width="64" height="76" fill="#1a1a1d" stroke="#27272a"/>
+<rect x="482.4" y="252" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="482.4" y="263" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="482.4" y="274" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="482.4" y="285" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="482.4" y="296" width="28" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="544.1" y="236.5" width="64" height="76" fill="#1a1a1d" stroke="#27272a"/>
+<rect x="553.6" y="252" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="553.6" y="263" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="553.6" y="274" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="553.6" y="285" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="553.6" y="296" width="28" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="615.3" y="236.5" width="64" height="76" fill="#1a1a1d" stroke="#27272a"/>
+<rect x="624.8" y="252" width="44" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="624.8" y="263" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="624.8" y="274" width="28" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="624.8" y="285" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="624.8" y="296" width="36" height="3" fill="#3f3f46" opacity="1"/>
+<rect x="686.5" y="236.5" width="64" height="76" fill="#0b2338" stroke="#3396e8"/>
+<rect x="696.0" y="252" width="44" height="3" fill="#3396e8" opacity="0.55"/>
+<rect x="696.0" y="263" width="28" height="3" fill="#3396e8" opacity="0.55"/>
+<rect x="696.0" y="274" width="36" height="3" fill="#3396e8" opacity="0.55"/>
+<rect x="696.0" y="285" width="44" height="3" fill="#3396e8" opacity="0.55"/>
+<rect x="696.0" y="296" width="44" height="3" fill="#3396e8" opacity="0.55"/>
+<path d="M678.5 151 V201.5 H718.5 V230" fill="none" stroke="#3396e8" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M714.5 225 L718.5 231 L722.5 225" fill="none" stroke="#3396e8"/>
+<text x="670.0" y="196" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0" text-anchor="end" fill="#3396e8">every 10 turns, and when quiet</text>
+<text x="330" y="386" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1" text-anchor="start" fill="#a1a1aa">LEARNING</text>
+<text x="396.6" y="386" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="start" fill="#71717a">built from documents</text>
+<rect x="330.5" y="400.5" width="420" height="30" fill="#111113" stroke="#3396e8"/>
+<text x="342" y="419.5" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.8" text-anchor="start" fill="#3396e8">FACT</text>
+<text x="450" y="420" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#e4e4e7">Half cents round down in payroll</text>
+<rect x="330.5" y="438.5" width="420" height="30" fill="#111113" stroke="#27272a"/>
+<text x="342" y="457.5" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.8" text-anchor="start" fill="#71717a">OBSERVATION</text>
+<text x="450" y="458" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#e4e4e7">Rounding rules live in pay/rounding.py</text>
+<rect x="330.5" y="476.5" width="420" height="30" fill="#111113" stroke="#27272a"/>
+<text x="342" y="495.5" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.8" text-anchor="start" fill="#71717a">MENTAL MODEL</text>
+<text x="450" y="496" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" letter-spacing="0" text-anchor="start" fill="#e4e4e7">Payroll conventions</text>
+<path d="M718.5 313 V394" fill="none" stroke="#3396e8" stroke-width="1" shape-rendering="crispEdges"/>
+<path d="M714.5 389 L718.5 395 L722.5 389" fill="none" stroke="#3396e8"/>
+<text x="708.0" y="348" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0" text-anchor="end" fill="#3396e8">extraction (LLM)</text>
+<path d="M758 104.5 H790" fill="none" stroke="#3f3f46" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="800" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="0" text-anchor="start" fill="#e4e4e7">Search</text>
+<text x="800" y="116" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="start" fill="#a1a1aa">BM25 over the turns</text>
+<text x="800" y="138" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.8" text-anchor="start" fill="#3396e8">NO LLM</text>
+<path d="M758 449.5 H790" fill="none" stroke="#3f3f46" stroke-width="1" shape-rendering="crispEdges"/>
+<text x="800" y="441" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="0" text-anchor="start" fill="#e4e4e7">Recall · reflect</text>
+<text x="800" y="461" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" letter-spacing="0" text-anchor="start" fill="#a1a1aa">what was learned</text>
+<text x="800" y="483" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="0.8" text-anchor="start" fill="#3396e8">LLM AT WRITE TIME</text>
+<rect x=".5" y=".5" width="999" height="559" fill="none" stroke="#27272a"/>
 </svg>
