@@ -172,8 +172,10 @@ Since [1.3.3](/blog/2026/12/18/version-1-3-3#scan-chunking), a bank can cut a co
 
 Sessions are on by default in 1.4, and available today in [Hindsight Cloud](https://ui.hindsight.ai) as well. The plugins released today save through them:
 
-- **Coding agents** (Claude Code and Codex) send every turn to a session.
-- **Hermes** saves its conversations through sessions.
+- **Coding agents 0.10.1**: every supported harness (Claude Code, Codex, OpenCode, Cursor, Copilot and the rest) now saves its sessions through the Sessions API.
+- **Hermes 2.1.0** saves its conversations through sessions.
+
+Both have it on by default.
 
 No change is needed on your side: update and they switch over. To turn sessions off, start the server with `HINDSIGHT_API_ENABLE_SESSIONS=false`.
 
