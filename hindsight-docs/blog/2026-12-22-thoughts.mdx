@@ -1,6 +1,6 @@
 ---
 title: "Thoughts: a memory that works next to your agent"
-description: "Your coding agent's job is the task, not the memory. Thoughts is the middle ground we were missing: Hindsight follows the session as it happens and speaks up, with its source, only when memory holds something the agent needs right now. On 61 coding tasks, Claude Code solved 48 on the first try with it, against 4 without memory."
+description: "Your coding agent's job is the task, not the memory. Thoughts is the middle ground we were missing: Hindsight follows the session as it happens and speaks up, with its source, only when memory holds something the agent needs right now. In Claude Code sessions of several tasks, it solved 49 of 61 bug fixes on the first try, against 18 for one reflect at the start; on Hermes, 49 against 27."
 authors: [nicoloboschi]
 date: 2026-12-22T16:00:00Z
 slug: "2026/12/22/thoughts"
@@ -14,6 +14,8 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 Your coding agent has one job: the task you gave it. Fix the bug, ship the feature, make the tests pass. Its job is not to stop at every step and wonder what it might have forgotten.
 
 So we stopped asking it to. [Yesterday we released Sessions](/blog/2026/12/21/sessions-api): your agent sends the conversation to Hindsight as it happens. Today we're releasing what that makes possible. **Thoughts** is a second loop that runs next to your agent. Your agent stays on the task. Hindsight stays on the memory. When memory holds something the agent needs at that step, Hindsight tells it, once, with the sentence it comes from.
+
+In Claude Code sessions that hold several tasks, the way people actually work, thoughts solved 80% of the later tasks on the first try. A single reflect at the start of the session solved 15%.
 
 <ThemedImage
   alt="Two loops joined like a figure eight. On the left, your agent, focused on the task: read, plan, edit, run, answer. On the right, Hindsight, focused on the memory: watch, recall, decide, speak. Every step of the agent flows to Hindsight; now and then a thought flows back, with the sentence it comes from. Neither waits for the other."
@@ -77,57 +79,84 @@ Open a thought and you see the whole check: the step that started it, what memor
 
 ## The numbers
 
-We ran Claude Code (Claude Sonnet 5) on [sdebench](https://github.com/hindsightai/agent-memory-benchmark), 61 bug-fix tasks on the boltons repo. Each task hides a rule that was decided in an earlier session or commit and that the code alone doesn't show. A hidden test checks the fix; when it fails, the agent gets another try.
+We measured on [sdebench](https://github.com/hindsightai/agent-memory-benchmark): 61 bug fixes on the boltons repo. Each task hides a rule that was decided in an earlier session or commit, and the code alone doesn't show it. A hidden test checks the fix; when it fails, the agent gets the failure and another try. We count the tasks solved on the first try.
+
+### Several tasks in one session: 49 against 18
+
+Real sessions rarely hold one task. You fix a bug, then ask for the next thing, and the next. So we chained the 61 tasks five at a time into Claude Code sessions (Claude Sonnet 5): each task starts from a fresh copy of its repo and is graded on its own hidden test, but the session goes on.
 
 <ThemedImage
-  alt="sdebench, 61 bug fixes, Claude Code with Sonnet 5. Solved on the first try: no memory 4, thoughts in 1.3.3 41.3, thoughts in 1.4 47.7, reflect at the start in 1.4 49.7. Cost per task, Claude plus Hindsight: no memory $0.52, thoughts in 1.3.3 $0.48, thoughts in 1.4 $0.45, reflect at the start $0.42."
+  alt="Left: Claude Code, 5 tasks per session, share of tasks solved on the first try by their place in the session. Reflect at the start: 89%, 3%, 14%, 22%, 21%. Thoughts: 83%, 72%, 89%, 72%, 87%. Right: Hermes with GPT-5.6 Luna, one task per session, tasks of 61 solved on the first try: no memory 4, recall 27.3, thoughts 49.3."
+  sources={{ light: useBaseUrl("/img/blog/thoughts-long.svg"), dark: useBaseUrl("/img/blog/thoughts-long-dark.svg") }}
+/>
+
+| Claude Code, 5 tasks per session | Reflect at the start | Thoughts |
+|---|---|---|
+| Solved on the first try (of 61) | 18.0 (15–22) | **49.3** (46–51) |
+| First task of a session | 89% | 83% |
+| Every later task | 15% | **80%** |
+| Extra tries | 55.3 | **11.7** |
+| Claude cost per task | $1.41 | **$0.60** |
+| Time per task | 90 s | **65 s** |
+
+On the first task of a session the two are level, as they are when every session holds one task (below). From the second task on, reflect at the start collapses: it ran once, for a request that is no longer the one being worked on. Thoughts follows the work, so it holds at about 80% whatever the task's place.
+
+One trace shows the whole argument of this post. Second task of a session, the feature-flag bug. Without thoughts, the agent fixed it from the code, the hidden test failed, and only then did it ask memory, which had held the missing rule all along. The agent never looks at its memory until something puts it in front of it.
+
+### A second agent and model: Hermes, 49 against 27
+
+Thoughts is not tied to Claude Code. We ran the same 61 tasks, one per session, on [Hermes](/sdks/integrations/hermes) with GPT-5.6 Luna. Hindsight's Hermes plugin, as it ships, already recalls memory on every turn: more than one reflect at the start.
+
+| Hermes, GPT-5.6 Luna | No memory | Recall on every turn | Thoughts |
+|---|---|---|---|
+| Solved on the first try (of 61) | 4 | 27.3 (27–28) | **49.3** (49–50) |
+| Extra tries | 79 | 38.0 | **11.7** |
+| Time per task | 94 s | 87 s | **73 s** |
+
+Recall on every turn still searches with your message, not with what the agent is doing at that moment. Thoughts was ahead on 24 tasks by two runs or more, and recall on none.
+
+### One task per session: a tie
+
+With one task per Claude Code session, the easiest case for a single reflect at the start, the two come out level.
+
+<ThemedImage
+  alt="sdebench, 61 bug fixes, Claude Code with Sonnet 5, one task per session. Solved on the first try: no memory 4, thoughts in 1.3.3 41.3, thoughts in 1.4 47.7, reflect at the start in 1.4 49.7. Cost per task, Claude plus Hindsight: no memory $0.52, thoughts in 1.3.3 $0.48, thoughts in 1.4 $0.45, reflect at the start $0.42."
   sources={{ light: useBaseUrl("/img/blog/thoughts-sdebench.svg"), dark: useBaseUrl("/img/blog/thoughts-sdebench-dark.svg") }}
 />
 
-| Setup | Runs | Solved on the first try (of 61) | Extra tries | Time per task |
+| Claude Code, 1 task per session | Runs | Solved on the first try (of 61) | Extra tries | Time per task |
 |---|---|---|---|---|
 | No memory | 1 | 4 | 79 | 105 s |
 | Thoughts, as first shipped (hidden) in 1.3.3[^dates] | 3 | 41.3 (38–45) | 23.0 | 75 s |
 | **Thoughts in 1.4** | 3 | **47.7** (47–49) | 14.3 | 62 s |
 | Reflect at the start, on the 1.4 server | 3 | 49.7 (47–53) | 12.7 | 54 s |
 
-Ranges are the lowest and highest of the 3 runs.
-
-- **Memory is most of the difference.** Without it, Claude Code can't see the decisions these tasks depend on, so it solves 4 of 61 on the first try. With Hindsight it solves about 48, in about half the time.
+- **Memory is most of the difference.** Without it, Claude Code can't see the decisions these tasks depend on and solves 4 of 61 on the first try. With Hindsight it solves about 48, in about half the time.
 - **Thoughts got much better this week**: from 41 to 48 first-try solves, with more than a third fewer retries.
-- **Thoughts and reflect at the start are level here.** Their ranges overlap. Reflect at the start is 2 tasks ahead on average; thoughts was steadier between runs, and it was the only setup that solved every task in every run, if not always on the first try.
+- **Thoughts and reflect at the start are level here.** Their ranges overlap. Most of this week's work was on reflect itself, so every reflect got better, including the one the plugin runs at the start: updating gets you that with nothing to turn on.
 
-That last point is good news. Most of this week's work was on reflect itself, so a check could tell what the agent is doing. Every reflect got better, including the one the plugin runs at the start. If you use Hindsight with a coding agent today, updating gets you most of this gain with nothing to turn on.
-
-### Where the second loop wins
-
-Most tasks come out the same either way. The ones that don't show what each approach is for:
-
-- **Thoughts wins when the rule matters in the middle of the work.** On a feature-flag task, the rule that matters is an exception for internal users, and nothing in the code hints at it. A thought brought it up while the agent was editing the hashing code: thoughts solved it on the first try in 3 of 3 runs, reflect at the start in 0 of 3. On the order-status task above, 2 of 3 against 0 of 3.
-- **Reflect at the start wins when one answer up front is enough**, as on a rounding task: 3 of 3 against 0 of 3. There, thoughts did not raise the rule in time.
-- **Sometimes the thought is late.** On two tasks, running the same check again afterwards finds the right rule, but live the agent had finished before the thought arrived. Getting the first thought out faster is what we are working on next.
-
-sdebench tasks are short: about a minute each, one fix, one session. That is the hardest case for a second loop, because there is little "middle" for a thought to land in. We expect thoughts to matter more as agents run longer.
+Even here, the tasks that differ show what each approach is for. On a feature-flag task, the rule is an exception for internal users that nothing in the code hints at; a thought brought it up while the agent was editing the hashing code, and thoughts solved it in 3 of 3 runs against 0 of 3. A rounding task went the other way, 3 of 3 for reflect at the start, where thoughts didn't raise the rule in time. On two tasks the right thought existed but arrived after the agent had finished: getting the first thought out faster is what we are working on next.
 
 ## Is it more expensive?
 
-A little, against reflect at the start, and less than no memory at all.
+No. Thoughts runs on Hindsight's models, not your agent's: small ones, here Gemma 4 26B and our decision model. Most checks end silently after a cheap search, and a check never makes more than three LLM calls. In these runs the checks added about one cent per task on Hindsight's side.
 
-| Per task | Claude | Hindsight's own models | Total |
-|---|---|---|---|
-| No memory | $0.52 | — | $0.52 |
-| Thoughts in 1.4 | $0.25 | $0.19 | $0.45 |
-| Reflect at the start | $0.23 | $0.19 | $0.42 |
+What it saves is on the expensive side. An agent that knows the rule stops paying the main model to guess, fail and retry:
 
-Thoughts runs on Hindsight's models, not your agent's: small ones, here Gemma 4 26B and our decision model. Most checks end silently after a cheap search, and a check never makes more than three LLM calls. Against reflect at the start, thoughts cost about 3 cents more a task and 8 seconds more. Against no memory, both cost less, because an agent that knows the rule stops paying the main model to guess, fail and retry.
+| Claude cost per task | Reflect at the start | Thoughts |
+|---|---|---|
+| 1 task per session | $0.23 | $0.25 |
+| 5 tasks per session | $1.41 | **$0.60** |
+
+With one task per session, thoughts costs about 2 cents more and 8 seconds more. As soon as a session holds more than one task, it costs less than half. (Without memory, a one-task session cost $0.52.)
 
 ## Long-running agents need a second loop
 
 In [the bitter lesson post](/blog/2026/12/07/bitter-lesson-of-the-bitter-lesson) we split agents into three kinds. For **interactive** agents, the ones that answer a user's question, memory's job is to answer, and searching a log or recalling once per message works well. The need is stated, so the agent asks.
 
-**Deep work** and **background** agents are different. They run for a long time, on goals that are not about memory: fix this, migrate that, work through this queue of tickets. Memory's job there is to advise, and nobody states the need. The longer the agent runs, the more steps there are where an old decision applies and nothing prompts the agent to look for it. One reflect at the start covers the first step of a long road.
+**Deep work** and **background** agents are different. They run for a long time, on goals that are not about memory: fix this, migrate that, work through this queue of tickets. Memory's job there is to advise, and nobody states the need. The longer the agent runs, the more steps there are where an old decision applies and nothing prompts the agent to look for it. The five-task sessions above measure exactly that: one reflect at the start covers the first step of a long road, and then the agent is on its own.
 
-That is where we think agents are going: longer runs, less supervision, more steps between a person's messages. A memory that waits to be asked doesn't fit that shape. A memory that walks next to the agent does.
+That is where agents are going: longer runs, less supervision, more steps between a person's messages. A memory that waits to be asked doesn't fit that shape. A memory that walks next to the agent does.
 
 ## Try it
 
@@ -146,16 +175,17 @@ Thoughts also works in [Hermes](/sdks/integrations/hermes), from Hindsight's Her
 - **When a turn starts**, the plugin sends your message to the session right away, so the first check runs while the agent is still reading it.
 - **When a tool returns**, the plugin sends the call and its result to the session, and any thought that is ready rides back on that tool result. The agent sees it mid-turn, at its next step, and never waits for a check. A thought not ready yet arrives with a later tool result, or before the next turn.
 
-Turn it on with `HINDSIGHT_THOUGHTS=true` (or `thoughts: true` in the plugin's config). The agent credits a thought it used the same way, with a "Thanks to Hindsight thought #N" line. Our benchmark numbers above are from Claude Code; we haven't measured Hermes yet.
+Turn it on with `HINDSIGHT_THOUGHTS=true` (or `thoughts: true` in the plugin's config). The agent credits a thought it used the same way, with a "Thanks to Hindsight thought #N" line. The Hermes numbers above ran this way.
 
 Any other agent can do the same through the [Sessions API](/developer/api/sessions): send each step as it happens, with `thoughts` on for the session, and pass the thoughts that come back to the agent.
 
 ## How we measured
 
-- Agent: Claude Code with Claude Sonnet 5, one task at a time.
+- Agents: Claude Code with Claude Sonnet 5; Hermes with GPT-5.6 Luna (Hindsight's Hermes plugin 2.1.1, with saving turns into memory off, so a trial never adds to the bank it is graded on).
+- Five tasks per session: the 61 tasks in a fixed shuffle, 12 sessions of 5 and one of 6, continued with `claude --continue`. Each task gets a fresh copy of its repo and its own memory bank; from the second task on, the prompt says a new task starts.
 - Hindsight server: main at the 1.4 release candidate, `retain_chunking` set to `scan`. Memory model gemma-4-26b-a4b and decision model hs-decide-1-flash, on our own GPUs.
 - Thoughts: the coding-agents plugin with `autoInject: "thoughts"`. Reflect at the start: the published coding-agents 0.8.8, the plugin's default.
-- The no-memory setup ran once; its gap to the others is far larger than any run-to-run difference.
+- Three runs per setup, except no memory (one run each on Claude Code and Hermes): its gap to the others is far larger than any run-to-run difference.
 - While preparing these runs we fixed sdebench so its commits are dated before the sessions that discuss them, as in a real repo. Older sdebench results used the old dates and are not comparable with these.
 - The runs, with every task's trajectory, are in [the Agent Memory Benchmark](https://github.com/hindsightai/agent-memory-benchmark).
 
