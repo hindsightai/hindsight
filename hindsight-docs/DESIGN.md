@@ -18,8 +18,9 @@ to start a new one.
   (`"position": "bottom"` puts it under the row when arrows come in from above). They draw as `MONO CAPS` (JetBrains Mono 600, 11px, muted) with a
   quiet note after them (Inter 400, 12px, faint). Content is Inter 400 at 12–13px; headings Inter 600
   at 13–14px. Labels on arrows are mono 11px in the accent color.
-- **Lines are elbows.** Horizontal and vertical segments, a small open arrowhead, a label next to the
-  line, never on top of it. A bracket under a group of cells says "these, together".
+- **Lines are elbows.** Horizontal and vertical segments, a small open arrowhead, the label on a clear
+  gap in the line or just above it (`"labelPosition": "above"`). A `bracket` under a run of cells says
+  "these, together".
 
 ## Colors
 
@@ -44,7 +45,8 @@ The accent is the site's `--ifm-color-primary` in each theme.
   the page's web fonts:
 
   ```bash
-  G=node_modules/giotto   # needs Giotto with the flat style (nicoloboschi/giotto#4)
+  # from hindsight-docs/; needs Giotto with the flat style (nicoloboschi/giotto#4)
+  G=../node_modules/giotto
   npx giotto export figures/blog/<name>.json static/img/blog/<name>.svg --static --theme light --style $G/styles/flat.json
   npx giotto export figures/blog/<name>.json static/img/blog/<name>-dark.svg --static --theme dark --style $G/styles/flat.json
   ```
