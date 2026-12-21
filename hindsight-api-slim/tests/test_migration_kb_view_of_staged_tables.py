@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import Connection, create_engine, text
 
 pytestmark = pytest.mark.xdist_group("migration-kb-view-of-staged-pg0")
 
@@ -31,7 +31,7 @@ def _config(url: str) -> Config:
     return cfg
 
 
-def _view_of_columns(conn) -> set[str]:
+def _view_of_columns(conn: Connection) -> set[str]:
     return set(
         conn.execute(
             text(
@@ -59,7 +59,7 @@ def test_view_of_migration_creates_staged_tables_missing_from_an_early_schema(fr
         engine.dispose()
 
 
-def test_view_of_migration_leaves_existing_staged_tables_alone(fresh_db_url):
+def test_view_of_migration_adds_view_of_on_a_normal_upgrade(fresh_db_url):
     cfg = _config(fresh_db_url)
     command.upgrade(cfg, _PRE_REVISION)
     engine = create_engine(fresh_db_url)
