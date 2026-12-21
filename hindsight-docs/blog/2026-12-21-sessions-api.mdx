@@ -9,7 +9,6 @@ tags: [release, agent-memory, hindsight]
 ---
 
 import Figure from '@site/src/components/Figure';
-import sessionsFigure from '@site/figures/sessions-lifecycle.json';
 import scanFigure from '@site/figures/retain-scan-chunking.json';
 import ThemedImage from '@theme/ThemedImage';
 import useBaseUrl from '@docusaurus/useBaseUrl';
@@ -68,7 +67,10 @@ From there, Hindsight does the rest:
 - **No "close" call.** A client that finishes and a client that crashes mid-turn end the same way: the session goes quiet and its last turns are saved.
 - **Any server, any time.** Nothing lives in one server's memory. Saves are queued jobs, and a save that is retried writes the same turns once.
 
-<Figure doc={sessionsFigure} />
+<ThemedImage
+  alt="An agent appends messages to session chat-42; a retried message is stored once. Every 10 turns, and when the session goes quiet for 10 minutes, the new turns are appended to the document session:chat-42, where memories are extracted like any retain."
+  sources={{ light: useBaseUrl("/img/blog/sessions-flow.svg"), dark: useBaseUrl("/img/blog/sessions-flow-dark.svg") }}
+/>
 
 ## Agent traces, kept and searchable
 
