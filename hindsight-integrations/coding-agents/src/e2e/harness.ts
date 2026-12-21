@@ -381,7 +381,8 @@ interface ListedSession {
 
 /**
  * What the run retained, read back from the server: the `conversation:<id>` document, or, for a
- * harness that streams into a session (core/session-sync.ts — codex and claude-code by default),
+ * harness that saves through a session (every harness by default: core/session-sync.ts for codex
+ * and claude-code, core/session-turns.ts for the rest),
  * that session's turns. A session saves its turns into the same document only every
  * `save_every_turns` turns or after minutes idle, so a one-prompt run leaves the document unwritten
  * while the turns already sit on the server (#7677). Both are read from the server, so the caller's

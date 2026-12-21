@@ -13,6 +13,9 @@
  * Tool activity arrives here already compacted into `role:"action"` lines (`Edit pay.py`). Each goes
  * as a tool call whose name is the line's first word and whose `command` is the rest: the server
  * rebuilds exactly that line when it saves the turn (`_action_line`: same target keys, same cap).
+ * The server keeps only that first line, so what an action carries below it — the text of a memory
+ * note the agent wrote (transcript-util's memoryNoteText) — goes as the agent's own message right
+ * after the call; the per-turn write-back keeps it in the action line, and dropping it lost notes.
  */
 import { createHash } from "node:crypto";
 import { conversationDocument, type TransportTurn } from "./chat";
@@ -79,6 +82,8 @@ export function turnMessages(turns: TransportTurn[], from = 0): SessionMessage[]
         ],
         ...timestamp,
       });
+      const note = t.content.split("\n").slice(1).join("\n").trim();
+      if (note) out.push({ id: `${id}:note`, role: "assistant", content: note, ...timestamp });
     } else if (t.role === "user" || t.role === "assistant") {
       out.push({ id, role: t.role, content: t.content, ...timestamp });
     }

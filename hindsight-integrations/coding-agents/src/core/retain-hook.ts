@@ -35,9 +35,8 @@ import {
   takePendingContext,
   type OrphanedCursor,
 } from "./session-cache";
-import { SESSION_HARNESSES } from "./session-events";
+import { SESSION_HARNESSES, type SessionOptions } from "./session-events";
 import { sessionsUnsupported, type SyncResult } from "./session-sync";
-import type { SessionOptions } from "./session-events";
 import { turnSessionOptions } from "./session-turns";
 import { notesKey, sessionStateDir, startSync, syncHarnessSession } from "./live-entry";
 import { notesForUser } from "./live";

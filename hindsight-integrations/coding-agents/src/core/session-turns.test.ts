@@ -47,6 +47,15 @@ describe("turnMessages", () => {
     });
   });
 
+  it("keeps a memory note an action carries below its line, as the agent's message", () => {
+    const [call, note] = turnMessages(
+      turns(["action", "Bash echo lesson >> memory/notes.md\nround half to even, always"])
+    );
+    expect(call.tool_calls?.[0].function.name).toBe("Bash");
+    expect(note).toMatchObject({ role: "assistant", content: "round half to even, always" });
+    expect(note.id).toBe(`${call.id}:note`);
+  });
+
   it("leaves action lines out with retainActions off, and system turns always", () => {
     setRetainActions(false);
     const roles = turnMessages(
