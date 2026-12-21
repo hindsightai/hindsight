@@ -20,7 +20,7 @@ Today we're releasing **Sessions** in Hindsight 1.4. Send us the conversation as
 You can use it without ever making an LLM call. In our tests, searching 2 million messages across 13,448 sessions in one bank had a p99 of 81 ms.
 
 <ThemedImage
-  alt="How Hindsight fits together. Agents (Claude Code, Codex, Hermes or any client) call three operations: append and search on sessions, with no LLM; recall, which runs semantic, BM25, graph and time searches and returns memories; and reflect, where an LLM reasons from mental models, then observations, then facts. Sessions keep every turn and save them in batches into documents, the foundation. Facts with entities and links are extracted from documents, consolidated into observations, and refreshed into mental models."
+  alt="How Hindsight turns agent conversations into memory. Agents (Claude Code, Codex, Hermes or your own) append messages, tool calls and outputs to sessions, the conversation history, and retain files, pages and notes into documents. Sessions feed documents in batches when learning is on. From documents Hindsight extracts facts and entities, consolidates observations and refreshes mental models: the long-term memory. Three reads: search asks what exactly happened and returns the original messages; recall asks what do I know about this and returns memories; reflect asks what should I do and returns an answer reasoned by an LLM."
   sources={{ light: useBaseUrl("/img/blog/sessions-layers.svg"), dark: useBaseUrl("/img/blog/sessions-layers-dark.svg") }}
 />
 
