@@ -1,15 +1,126 @@
 {
-  "title": "Raw log vs session search vs learning on AMB",
-  "elements": [
-    { "id": "amb", "type": "group", "x": 0, "y": 0, "label": { "title": "Agent Memory Benchmark", "note": "same Hermes agent, Claude Haiku 5.5" }, "children": ["d", "t", "cl"], "layout": { "direction": "row", "gap": 24, "align": "start" } },
-    { "id": "d", "type": "rectangle", "tone": "bare", "width": 300, "content": [
-      { "type": "title", "text": "DolphinBench" }, { "type": "subtitle", "text": "600 tests · recall a user's facts" },
-      { "type": "chart", "kind": "hbar", "unit": "%", "labels": ["Raw log", "Session search", "Hindsight"], "values": [70.3, 71.5, 71.3], "lit": ["Session search"] } ] },
-    { "id": "t", "type": "rectangle", "tone": "bare", "width": 300, "content": [
-      { "type": "title", "text": "TriageBench" }, { "type": "subtitle", "text": "500 tickets · a help desk" },
-      { "type": "chart", "kind": "hbar", "unit": "%", "labels": ["Raw log", "Session search", "Hindsight"], "values": [92.0, 94.2, 91.8], "lit": ["Session search"] } ] },
-    { "id": "cl", "type": "rectangle", "tone": "bare", "width": 300, "content": [
-      { "type": "title", "text": "CL Bench" }, { "type": "subtitle", "text": "5 runs of 40 · learn from graded attempts" },
-      { "type": "chart", "kind": "hbar", "labels": ["Raw log", "Session search", "Hindsight"], "values": [0.333, 0.364, 0.515], "lit": ["Hindsight"] } ] }
-  ]
+ "title": "Raw log vs session search vs learning on AMB",
+ "elements": [
+  {
+   "id": "amb",
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "label": {
+    "title": "Raw log, session search, learning",
+    "note": "same Hermes agent, Claude Haiku 5.5"
+   },
+   "children": [
+    "d",
+    "cl",
+    "t"
+   ],
+   "layout": {
+    "direction": "row",
+    "gap": 24,
+    "align": "start"
+   }
+  },
+  {
+   "id": "d",
+   "type": "rectangle",
+   "tone": "bare",
+   "width": 300,
+   "content": [
+    {
+     "type": "title",
+     "text": "Interactive"
+    },
+    {
+     "type": "subtitle",
+     "text": "DolphinBench · recall a user's facts"
+    },
+    {
+     "type": "chart",
+     "kind": "hbar",
+     "unit": "%",
+     "labels": [
+      "Raw log",
+      "Session search",
+      "Hindsight"
+     ],
+     "values": [
+      70.3,
+      71.5,
+      71.3
+     ],
+     "lit": [
+      "Session search"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "t",
+   "type": "rectangle",
+   "tone": "bare",
+   "width": 300,
+   "content": [
+    {
+     "type": "title",
+     "text": "Background"
+    },
+    {
+     "type": "subtitle",
+     "text": "TriageBench · a help desk, 500 tickets"
+    },
+    {
+     "type": "chart",
+     "kind": "hbar",
+     "unit": "%",
+     "labels": [
+      "Raw log",
+      "Session search",
+      "Hindsight"
+     ],
+     "values": [
+      92.0,
+      94.2,
+      91.8
+     ],
+     "lit": [
+      "Session search"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cl",
+   "type": "rectangle",
+   "tone": "bare",
+   "width": 300,
+   "content": [
+    {
+     "type": "title",
+     "text": "Deep work"
+    },
+    {
+     "type": "subtitle",
+     "text": "CL Bench · learn from graded attempts"
+    },
+    {
+     "type": "chart",
+     "kind": "hbar",
+     "labels": [
+      "Raw log",
+      "Session search",
+      "Hindsight"
+     ],
+     "values": [
+      0.333,
+      0.364,
+      0.515
+     ],
+     "lit": [
+      "Hindsight"
+     ]
+    }
+   ]
+  }
+ ]
 }
