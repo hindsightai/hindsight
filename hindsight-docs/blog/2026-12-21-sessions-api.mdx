@@ -11,7 +11,8 @@ tags: [release, agent-memory, hindsight]
 import Figure from '@site/src/components/Figure';
 import sessionsFigure from '@site/figures/sessions-lifecycle.json';
 import scanFigure from '@site/figures/retain-scan-chunking.json';
-import layersFigure from '@site/figures/sessions-layers.json';
+import ThemedImage from '@theme/ThemedImage';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 
 Hindsight 1.4 adds **sessions**. Your client sends the messages of a conversation as they happen. Hindsight keeps every turn, lets you read and search them, and saves them into memory when it is the right time. The client stops worrying about order, retries and when to save.
 
@@ -31,7 +32,10 @@ Sessions move all of that to the server.
 
 A session does not replace documents. It is a layer on top of one.
 
-<Figure doc={layersFigure} />
+<ThemedImage
+  alt="A session keeps every turn and appends them in batches to a document; memories are extracted from the document. Search reads the session, recall and reflect read the memories."
+  sources={{ light: useBaseUrl("/img/blog/sessions-layers.svg"), dark: useBaseUrl("/img/blog/sessions-layers-dark.svg") }}
+/>
 
 - **The session** keeps the conversation as it happened, one turn per message. It is the log: you read it back and search it, and nothing is summarized or extracted.
 - **The document** is the same conversation as full text. Each session has one (`session:<id>` unless you name it), and the session appends its new turns to it in batches. It is a normal document: you see it in the documents list, and you can delete or re-retain it like any other.
