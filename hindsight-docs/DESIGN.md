@@ -26,6 +26,12 @@ to start a new one.
   setups, `bar` for a few sizes or versions), with `lit` on the one the text is about. The reference
   charts are `figures/blog/session-search-speed.json` and `figures/blog/session-search-amb.json`.
 
+- **Hero diagrams are whiteboard-simple.** For an overview meant to be shared (homepage, README,
+  launch posts), three to five large components with an icon and a one-line description, APIs as
+  labels on the arrows, and nothing that can't be read at 600px wide. Export it with
+  `figures/blog/flat-large-style.json` (the flat style with larger type). The reference is
+  `figures/blog/sessions-layers.json`.
+
 ## Colors
 
 | Role | Light | Dark |
