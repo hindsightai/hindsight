@@ -14,7 +14,7 @@
     },
     {
      "type": "text",
-     "text": "`id 41`  user\n`id 42`  assistant\n`id 43`  tool: edit_file\n`id 42`  retried \u00b7 **stored once**"
+     "text": "`id 41`  user\n`id 42`  assistant\n`id 43`  tool: edit_file\n`id 42`  retried · **stored once**"
     },
     {
      "type": "subtitle",
@@ -29,7 +29,7 @@
    "y": 0,
    "label": {
     "title": "Session",
-    "note": "chat-42 \u00b7 one cell per turn"
+    "note": "chat-42 · one cell per turn"
    },
    "children": [
     "b1",
@@ -105,7 +105,7 @@
    "y": 190,
    "label": {
     "title": "Document",
-    "note": "session:chat-42 \u00b7 full text",
+    "note": "session:chat-42 · the conversation, no tool output",
     "position": "bottom"
    },
    "children": [
@@ -209,7 +209,7 @@
    "fromSide": "bottom",
    "toSide": "top",
    "label": {
-    "text": "save \u00b7 10 turns"
+    "text": "save · 10 turns"
    }
   },
   {
@@ -225,7 +225,7 @@
    "fromSide": "bottom",
    "toSide": "top",
    "label": {
-    "text": "save \u00b7 10 turns"
+    "text": "save · 10 turns"
    }
   },
   {
@@ -241,7 +241,7 @@
    "fromSide": "bottom",
    "toSide": "top",
    "label": {
-    "text": "save \u00b7 quiet 10 min"
+    "text": "save · quiet 10 min"
    }
   }
  ]
