@@ -21,7 +21,7 @@ Today we're releasing **Sessions** in Hindsight 1.4. Send us the conversation as
 You can use it without ever making an LLM call. In our tests, searching 2 million messages across 13,448 sessions in one bank had a p99 of 81 ms.
 
 <ThemedImage
-  alt="How Hindsight works. Agents (Claude Code, Codex, Hermes or any OpenAI-style client) write with retain (PDFs, notes, tickets and pages become documents; an LLM extracts, inline or async) and append (messages, tool calls, outputs; idempotent; no LLM). They read with search (BM25 over turns, filtered by session, time and role; no LLM), recall (semantic, BM25, graph and temporal retrieval in parallel, RRF fusion, cross-encoder rerank; no LLM) and reflect (an LLM agent loop over mental models, observations and facts that returns an answer). The highlighted path follows one session, fix-rounding: a batch of 10 turns goes into its document, an LLM extracts the fact Invoices round half cents down, consolidates it into the observation Half cents always round down, and refreshes the Billing conventions mental model."
+  alt="How Hindsight works. Agents (Claude Code, Codex, Hermes or any OpenAI-style client) call the Hindsight API. Writes: retain turns PDFs, notes, tickets and pages into documents (an LLM extracts, inline or async); append records messages, tool calls and outputs in sessions (idempotent, no LLM). Reads: search runs BM25 over session turns, filtered by session, time and role (no LLM); recall runs semantic, BM25, graph and temporal retrieval in parallel, fuses them with RRF and reranks with a cross-encoder, over facts and observations (no LLM); reflect is an LLM agent loop over mental models, observations and facts that returns an answer. Sessions (raw conversation history) write every 10 turns, or after 10 minutes idle, into Documents (source content). In the background an LLM extracts facts, entities and links from every document, consolidates them into observations and refreshes mental models: Memory (learned knowledge). The highlighted path follows the fix-rounding session into its document, the fact Invoices round half cents down, the observation Half cents always round down, and the Billing conventions mental model."
   sources={{ light: useBaseUrl("/img/blog/sessions-layers.svg"), dark: useBaseUrl("/img/blog/sessions-layers-dark.svg") }}
 />
 
@@ -53,7 +53,7 @@ Each turn keeps its role, its text, the tool calls with their arguments and each
 We tested session search on Hindsight Cloud, from a normal account, with realistic coding-agent sessions: three search servers, with every request going through the full API.[^bench] We filled a single bank with 20,000 messages, then 200,000, then 2 million, and measured search at each size. Each search covered every session in the bank, not just one.
 
 <ThemedImage
-  alt="Session search latency by bank size: median 46, 39 and 56 ms and p99 83, 63 and 81 ms at 20,000, 200,000 and 2 million messages (147, 1,448 and 13,448 sessions)."
+  alt="Line chart of session search latency as the bank grows from 20,000 to 200,000 to 2 million messages (147, 1,448 and 13,448 sessions): median 46, 39 and 56 ms; p99 83, 63 and 81 ms."
   sources={{ light: useBaseUrl("/img/blog/session-search-speed.svg"), dark: useBaseUrl("/img/blog/session-search-speed-dark.svg") }}
 />
 
