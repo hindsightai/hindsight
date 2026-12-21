@@ -11,39 +11,7 @@ tags: [release, agent-memory, hindsight]
 import Figure from '@site/src/components/Figure';
 import sessionsFigure from '@site/figures/sessions-lifecycle.json';
 import scanFigure from '@site/figures/retain-scan-chunking.json';
-
-export const Layers = () => {
-  const layers = [
-    { name: "Session", api: "sessions API", what: "Every turn as it arrived: messages, tool calls, tool outputs", does: "Read back · search by words", cost: "No LLM", color: "#2563eb" },
-    { name: "Document", api: "retain / documents", what: "The conversation as full text, appended in batches of turns", does: "Chunked · scan cuts it by task", cost: "", color: "#0d9488" },
-    { name: "Memories", api: "recall / reflect", what: "Facts, entities, observations, mental models", does: "Learn · update when things change", cost: "LLM at write time", color: "#7c3aed" },
-  ];
-  const arrows = ["every 10 turns, and when quiet", "extraction, like any retain"];
-  return (
-    <div style={{ margin: "1.75rem 0", display: "grid", gap: 0 }}>
-      {layers.map((l, i) => (
-        <div key={l.name}>
-          <div style={{ display: "grid", gridTemplateColumns: "8.5rem 1fr 11rem", gap: "1rem", alignItems: "center", padding: "0.9rem 1.1rem", border: "1px solid var(--ifm-color-emphasis-300)", borderLeft: `6px solid ${l.color}`, borderRadius: 10, background: "var(--ifm-background-surface-color)" }}>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: "1.05rem", color: l.color }}>{l.name}</div>
-              <div style={{ fontFamily: "var(--ifm-font-family-monospace)", fontSize: "0.72rem", opacity: 0.7 }}>{l.api}</div>
-            </div>
-            <div style={{ fontSize: "0.88rem" }}>{l.what}</div>
-            <div style={{ fontSize: "0.78rem", textAlign: "right", opacity: 0.85 }}>
-              <div>{l.does}</div>
-              {l.cost && <div style={{ fontWeight: 600 }}>{l.cost}</div>}
-            </div>
-          </div>
-          {i < arrows.length && (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", padding: "0.35rem 0 0.35rem 3.5rem", fontSize: "0.75rem", opacity: 0.75 }}>
-              <span style={{ fontSize: "1.1rem" }}>↓</span><span>{arrows[i]}</span>
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-};
+import layersFigure from '@site/figures/sessions-layers.json';
 
 Hindsight 1.4 adds **sessions**. Your client sends the messages of a conversation as they happen. Hindsight keeps every turn, lets you read and search them, and saves them into memory when it is the right time. The client stops worrying about order, retries and when to save.
 
@@ -63,7 +31,7 @@ Sessions move all of that to the server.
 
 A session does not replace documents. It is a layer on top of one.
 
-<Layers />
+<Figure doc={layersFigure} />
 
 - **The session** keeps the conversation as it happened, one turn per message. It is the log: you read it back and search it, and nothing is summarized or extracted.
 - **The document** is the same conversation as full text. Each session has one (`session:<id>` unless you name it), and the session appends its new turns to it in batches. It is a normal document: you see it in the documents list, and you can delete or re-retain it like any other.
