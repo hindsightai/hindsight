@@ -19,6 +19,11 @@ Today we're releasing **Sessions** in Hindsight 1.4. Send us the conversation as
 
 You can use it without ever making an LLM call. In our tests, searching 2 million messages across 13,448 sessions in one bank had a p99 of 81 ms.
 
+<ThemedImage
+  alt="Documents are the foundation. Sessions sit on top of them and add their turns in batches; learning (facts, observations, mental models) is extracted from them. Agents append and search sessions, and recall and reflect on what was learned."
+  sources={{ light: useBaseUrl("/img/blog/sessions-layers.svg"), dark: useBaseUrl("/img/blog/sessions-layers-dark.svg") }}
+/>
+
 <!-- truncate -->
 
 ## Why sessions
@@ -40,27 +45,18 @@ A session keeps the whole trace: what the user asked, every tool call with its a
 - You want to know why an agent did something three days ago. Search the actual tool calls and their outputs, then read the turns around the match.
 - A user switches agents. The history is in Hindsight, not inside one agent's local files, so the next agent can read it.
 
-```python
-# everything after the last turn your client has, in order
-page = await client.sessions.list_session_turns("my-bank", "chat-42", from_seq=last_seq + 1, limit=100)
-
-# or find it: every session of the bank, by its words
-found = await client.sessions.search_sessions("my-bank", q="shared user row", limit=25)
-for hit in found.hits:
-    print(hit.session_id, hit.seq, hit.role, hit.snippet)
-```
-
 Each turn keeps its role, its text, the tool calls with their arguments and each tool's output, with a number (`seq`) in its session and a time. Search is BM25 on the same text index as recall (native Postgres, pg_search, pg_textsearch, pgroonga or VectorChord), filtered by session, time and role. Agents get the same through the MCP server: `list_sessions`, `search_sessions` and `get_session`.
 
 ### How fast search is at 2 million messages
 
 We tested session search on Hindsight Cloud, from a normal account, with realistic coding-agent sessions: three search servers, with every request going through the full API.[^bench] We filled a single bank with 20,000 messages, then 200,000, then 2 million, and measured search at each size. Each search covered every session in the bank, not just one.
 
-| Messages in the bank | Sessions | Median search | p99 search | Searches per second |
-|--:|--:|--:|--:|--:|
-| 20,000 | 147 | 46 ms | 83 ms | 166 |
-| 200,000 | 1,448 | 39 ms | 63 ms | 198 |
-| 2,000,000 | 13,448 | 56 ms | 81 ms | 139 |
+<ThemedImage
+  alt="Session search latency by bank size: median 46, 39 and 56 ms and p99 83, 63 and 81 ms at 20,000, 200,000 and 2 million messages (147, 1,448 and 13,448 sessions)."
+  sources={{ light: useBaseUrl("/img/blog/session-search-speed.svg"), dark: useBaseUrl("/img/blog/session-search-speed-dark.svg") }}
+/>
+
+Throughput was 166, 198 and 139 searches per second at the three sizes.
 
 With 2 million messages across 13,448 sessions in one bank, the p99 was 81 ms and the median 56 ms. That's 100× more data than our smallest test, and the median only went from 46 ms to 56 ms, while the slowest 1% of searches stayed in the low 80s. Not one request failed in any run.
 
@@ -88,6 +84,7 @@ await client.sessions.append_session(
             {"id": "m1", "role": "user", "content": "My invoice shows the wrong VAT number."},
             {"id": "m2", "role": "assistant", "content": "Fixed: the next invoice uses the number on your account."},
         ],
+        "turn_end": True,  # the assistant finished its turn
     }),
 )
 ```
@@ -102,21 +99,7 @@ If tool outputs are noise for your search, set `index_tool_output` off: they are
 
 ## How a session works
 
-After something happens, the client sends the new messages, in the OpenAI chat format most agents already keep. The first send creates the session. The call returns in milliseconds and never waits for memory.
-
-```python
-await client.sessions.append_session(
-    "my-bank",
-    "chat-42",
-    SessionAppendRequest.from_dict({
-        "messages": [
-            {"id": "1", "role": "user", "content": "Half cents round the wrong way."},
-            {"id": "2", "role": "assistant", "content": "Fixed: half cents now round down."},
-        ],
-        "turn_end": True,  # the assistant finished its turn
-    }),
-)
-```
+After something happens, the client sends the new messages, in the OpenAI chat format most agents already keep, as in the example above. The first send creates the session. The call returns in milliseconds and never waits for memory.
 
 From there, Hindsight does the rest:
 
@@ -137,13 +120,7 @@ A conversations table gives you back what was said, but nothing in it tells the 
 
 One afternoon, in session `login-flaky-test`, the agent finds that the login test fails 1 run in 5 because every test shares one user row. It gives each test its own user, and the user says: "Right fix, thanks. Let's keep fixtures per test from now on." The session saves, and memory now holds that decision, and why.
 
-Two days later, in a new session, the payments webhook tests turn flaky. Before touching them, the agent asks memory:
-
-```python
-result = await client.arecall("acme-checkout", "how should test fixtures be scoped?")
-for memory in result.results:
-    print(memory.text)
-```
+Two days later, in a new session, the payments webhook tests turn flaky. Before touching them, the agent asks memory how test fixtures should be scoped.
 
 What comes back is the fact from that first session: fixtures are per test, since a shared user row made the login test flaky. The agent goes straight to the shared `merchant` fixture instead of trying a longer timeout first, the step the first session wasted time on. Search over the raw turns could also find those words, but only if the agent thought to look for them.
 
@@ -155,11 +132,10 @@ What comes back is the fact from that first session: fixtures are per test, sinc
 
 We measured both on the [Agent Memory Benchmark](https://agentmemorybenchmark.ai). The setup is the raw log from our [bitter lesson post](/blog/2026/12/07/bitter-lesson-of-the-bitter-lesson): the same Hermes agent, the same model (Claude Haiku 5.5) and the same prompts, with every message stored as it arrived and the agent searching it when it decides to. What changes is where the log lives: Hindsight sessions instead of a local SQLite file, with the bank storing chunks only and observations off, so no LLM runs on the server. The tools differ a little too: session search takes plain words (no full-text operators), the raw log's SQL tools (`log_query`, `log_describe`, `sessions_query`) have no counterpart, and on DolphinBench the agent also gets a tool to read whole messages.
 
-| Benchmark | Raw log (SQLite) | Session search | Hindsight (learning) |
-|---|--:|--:|--:|
-| DolphinBench, 600 tests: recall a user's facts | 70.3% | **71.5%** | 71.3% |
-| TriageBench, 500 tickets: a help desk | 92.0% | **94.2%** | 91.8% |
-| CL Bench, 5 runs of 40 questions: learn from graded attempts | .333 | .364 | **.515** |
+<ThemedImage
+  alt="Agent Memory Benchmark, same Hermes agent on Claude Haiku 5.5. DolphinBench: raw log 70.3%, session search 71.5%, Hindsight 71.3%. TriageBench: 92.0%, 94.2%, 91.8%. CL Bench: .333, .364, .515."
+  sources={{ light: useBaseUrl("/img/blog/session-search-amb.svg"), dark: useBaseUrl("/img/blog/session-search-amb-dark.svg") }}
+/>
 
 When the job is finding what was said, session search is enough. It matched or beat local full-text search on all three benchmarks, and on TriageBench it cost less than half per ticket ($0.0060 against $0.0146), with the median ticket a few seconds slower (24.8 s against 21.2 s).
 
@@ -171,12 +147,7 @@ You don't have to choose, though. A session gives you both from the same stream:
 
 ## Sessions, documents and retain
 
-Under the hood, documents are the foundation of Hindsight: everything it learns is extracted from them. A session does not replace documents. It sits on top of one.
-
-<ThemedImage
-  alt="Documents are the foundation. Sessions sit on top of them and add their turns in batches; learning (facts, observations, mental models) is extracted from them. Agents append and search sessions, and recall and reflect on what was learned."
-  sources={{ light: useBaseUrl("/img/blog/sessions-layers.svg"), dark: useBaseUrl("/img/blog/sessions-layers-dark.svg") }}
-/>
+Under the hood, documents are the foundation of Hindsight: everything it learns is extracted from them. A session does not replace documents. It sits on top of one, as in the picture at the top.
 
 - **The session** keeps the conversation as it happened, one turn per message. It is the log: you read it back and search it, and nothing is summarized or extracted.
 - **The document** is the conversation as text: what the user and the agent said, and one short line per tool call (the tool and its target). Tool outputs stay in the session's turns and never go into the document, so they never reach memory. Each session has one document (`session:<id>` unless you name it), and the session appends its new turns to it in batches. It is a normal document: you see it in the documents list, and you can delete or re-retain it like any other.
@@ -184,23 +155,9 @@ Under the hood, documents are the foundation of Hindsight: everything it learns 
 
 Retain is still the way in for anything that is not a conversation: a file, a page, a ticket, a note. Sessions are for content that arrives turn by turn. In effect, a session is a client of retain that runs on the server and knows when to call it.
 
-## Scan chunking: one piece per task
+## Scan chunking, for long sessions
 
-A conversation saved in fixed chunks of 3,000 characters gets cut in the middle of a thread: the task, what was tried and how it went end up in different extraction calls. Set the bank's `retain_chunking` to `scan` and Hindsight reads the conversation first. One LLM call looks at a one-line-per-turn outline and marks where each task starts. Each task is then extracted as one piece.
-
-<ThemedImage
-  alt="The same seven-turn conversation, two tasks: a flaky login test and a CSV export. Fixed chunking cuts it every ~3,000 characters into three chunks that split the first task, and writes four partial facts. Scan cuts it where each task starts into two pieces, and writes two facts that each hold a whole task."
-  sources={{ light: useBaseUrl("/img/blog/scan-chunking.svg"), dark: useBaseUrl("/img/blog/scan-chunking-dark.svg") }}
-/>
-
-On a 925k-character coding session:
-
-| Chunking | Time | Cost | Memories |
-|---|--:|--:|--:|
-| `fixed` | 1379 s | $0.051 | ~910 |
-| `scan` | ~60 s | $0.013 | ~200 |
-
-Scan writes about 4.5× fewer memories, each holding more of the thread, at a quarter of the cost. On LoCoMo it scored the same or slightly better (88.8% against 86.2%, within run-to-run noise). Sessions and scan go together: sessions send the turns in batches, and scan cuts each batch where the work changes.
+Since [1.3.3](/blog/2026/12/18/version-1-3-3#scan-chunking), a bank can cut a conversation where each task starts instead of every 3,000 characters, so each memory holds a whole thread. It is still experimental and `fixed` stays the default; set `retain_chunking` to `scan` to try it on your sessions.
 
 ## Already on
 

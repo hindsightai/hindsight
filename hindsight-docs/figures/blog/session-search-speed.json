@@ -1,0 +1,10 @@
+{
+  "title": "Session search latency by bank size",
+  "elements": [
+    { "id": "speed", "type": "group", "x": 0, "y": 0, "label": { "title": "Session search", "note": "one bank, every session searched, Hindsight Cloud" }, "children": ["c"], "layout": { "direction": "row" } },
+    { "id": "c", "type": "rectangle", "tone": "bare", "width": 760, "content": [
+      { "type": "chart", "kind": "bar", "unit": "ms", "width": 700, "height": 240,
+        "labels": ["20k messages · 147 sessions", "200k · 1,448 sessions", "2M · 13,448 sessions"],
+        "series": [ { "name": "median", "values": [46, 39, 56] }, { "name": "p99", "tone": "gray", "values": [83, 63, 81] } ] } ] }
+  ]
+}
