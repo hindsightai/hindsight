@@ -3973,7 +3973,9 @@ async def _extract_facts_scan(
 ) -> ExtractionResult:
     """Scan chunking, then the ordinary fact extraction: cut each conversation into whole pieces
     (scan.piece_texts), then extract each piece as ONE chunk instead of retain_chunk_size slices. Other text passes
-    through as fixed chunking would extract it. Facts and chunks are mapped back to the content item they came from."""
+    through as fixed chunking would extract it. Facts and chunks are mapped back to the content item they came from.
+    An append's item carries the stored conversation (``earlier_text``): its pieces are shown the earlier turns they
+    go back to (scan.related_context) as read-only context, the only context a scan piece gets."""
     ask = _Asker(llm_config, config.retain_max_completion_tokens, TokenUsage())
 
     async def related(c: RetainContent) -> str:
