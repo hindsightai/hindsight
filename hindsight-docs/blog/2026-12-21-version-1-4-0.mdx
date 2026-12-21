@@ -18,14 +18,14 @@ Hindsight 1.4.0 makes the **Sessions API stable**. It has been on by default sin
 
 A session is one conversation your client streams into a bank while it happens: a coding agent's run, a support chat, an assistant's day. Send each turn, tool calls and outputs included, and Hindsight stores it, lets you read it back and search it, and saves it into memory every few turns. Storing and searching run no LLM.
 
-The endpoints, their requests and their answers are now stable. We will not change them in a way that breaks your client. The docs are in [Live sessions](/developer/api/sessions).
+The endpoints, their requests and their answers are now stable. We will not change them in a way that breaks your client. The docs are in [Sessions](/developer/sessions) and the [Sessions API](/developer/api/sessions).
 
 To see why we built it, how search stays fast at 2 million messages, and what it means to learn from a session instead of only searching it, read the launch post: [Sessions: stop building conversation storage for your agents](/blog/2026/12/21/sessions-api).
 
 Two things to know before you start:
 
 - Sessions are on by default. `HINDSIGHT_API_ENABLE_SESSIONS=false` turns them off; every sessions endpoint then answers 404.
-- A session's turns are kept for **7 days** by default, then removed. Turns not saved into memory yet are never removed. Change it with `HINDSIGHT_API_SESSION_RETENTION_DAYS` (`0` keeps them forever).
+- A session's turns are kept for **7 days** by default, then removed. Turns waiting to be saved into memory are never removed, but a session with `document` off saves nothing, so its turns go after a week. Change it with `HINDSIGHT_API_SESSION_RETENTION_DAYS` (`0` keeps them forever).
 
 ## Other changes
 

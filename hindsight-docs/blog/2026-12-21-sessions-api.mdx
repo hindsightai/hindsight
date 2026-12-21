@@ -17,7 +17,7 @@ Almost everyone building an agent ends up building some kind of conversation sto
 
 We have built variations of this ourselves, across our own agent integrations.
 
-Today we're releasing **Sessions** in Hindsight 1.4 and in Hindsight Cloud. Send us the conversation as it happens and we handle all of that: we store every turn, let you read it back and search it, and turn it into memory if you want us to.
+Today we're releasing **Sessions** in [Hindsight 1.4](/blog/2026/12/21/version-1-4-0) and in Hindsight Cloud. Send us the conversation as it happens and we handle all of that: we store every turn, let you read it back and search it, and turn it into memory if you want us to.
 
 You can use it without ever making an LLM call. In our tests, searching 2 million messages across 13,448 sessions in one bank had a p99 of 81 ms.
 
@@ -182,7 +182,7 @@ Sessions are on by default in 1.4, and available today in [Hindsight Cloud](http
 
 Both have it on by default.
 
-No change is needed on your side: update and they switch over. To turn sessions off, start the server with `HINDSIGHT_API_ENABLE_SESSIONS=false`.
+No change is needed on your side: update and they switch over. Everything else in the release is in [What's new in Hindsight 1.4.0](/blog/2026/12/21/version-1-4-0). To turn sessions off, start the server with `HINDSIGHT_API_ENABLE_SESSIONS=false`.
 
 Tomorrow we will show what else a session can do once Hindsight follows the conversation as it happens.
 
