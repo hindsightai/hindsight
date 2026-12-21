@@ -1124,6 +1124,7 @@ export class HindsightClient {
       sessionDropSavedTurns?: boolean;
       /** New sessions make tool outputs searchable. */
       sessionIndexToolOutput?: boolean;
+      /** Days the bank's session turns and moments are kept (0 = forever). */
       sessionRetentionDays?: number;
       signal?: AbortSignal;
     }

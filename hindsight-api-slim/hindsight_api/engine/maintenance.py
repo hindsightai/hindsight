@@ -570,8 +570,6 @@ class MaintenanceLoop:
             delete_sql = f"DELETE FROM {table} t USING expired e WHERE t.id = e.id RETURNING 1"
         bank_args: list[Any] = [cutoff, _RETENTION_BATCH_SIZE]
         if banks is not None and banks.only is not None:
-            if not banks.only:
-                return 0
             bank_args.append(banks.only)
         elif banks is not None and banks.exclude:
             bank_args.append(banks.exclude)

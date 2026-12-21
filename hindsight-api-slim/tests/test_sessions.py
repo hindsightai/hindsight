@@ -2252,6 +2252,7 @@ async def test_the_validator_is_told_a_session_search_ran(memory, request_contex
 
 
 async def _age_session_rows(memory, bank: str, days: int) -> None:
+    # Backdates the bank's rows directly: no API sets when a turn was stored, and the sweep keys on it.
     backend = await memory._get_backend()
     async with backend.acquire() as conn:
         await conn.execute(

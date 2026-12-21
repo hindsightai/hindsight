@@ -50,7 +50,13 @@ from typing import TYPE_CHECKING, Any, get_args
 from pydantic import BaseModel, TypeAdapter
 
 from ...config import get_config
-from ...extensions import BankReadOperation, BankWriteOperation, OperationValidationError
+from ...extensions import (
+    BankReadOperation,
+    BankWriteOperation,
+    OperationValidationError,
+    SessionSearchResult,
+    SessionTurnsAppended,
+)
 from ...worker.exceptions import DeferOperation
 from ..db_utils import acquire_with_retry, escape_like
 from ..llm_trace import new_trace_context, reset_trace_context, set_trace_context
@@ -60,6 +66,7 @@ from ..token_encoding import count_tokens
 from . import watch as W
 from .models import (
     MAX_EVENT_TEXT,
+    AssistantTurn,
     ContentPart,
     FileChange,
     MomentRecord,
@@ -373,11 +380,11 @@ def _turn_of(m: SessionMessage, seq: int, at: datetime) -> SessionTurn | None:
     return _TURN.validate_python(sanitize_value(raw))
 
 
-def stored_tokens(t: SessionTurn) -> int:
+def _stored_tokens(t: SessionTurn) -> int:
     """What a turn keeps, in tokens: its text, and each tool call's name and arguments (the
     ``on_session_turns_appended`` figure)."""
     n = count_tokens(t.content) if t.content else 0
-    for c in getattr(t, "tool_calls", None) or []:
+    for c in t.tool_calls if isinstance(t, AssistantTurn) else []:
         args = c.function.arguments
         n += count_tokens(c.function.name + (args if isinstance(args, str) else json.dumps(args)))
     return n
@@ -839,8 +846,6 @@ class SessionService:
         validator = self._engine._operation_validator
         if validator is None:
             return
-        from ...extensions import SessionTurnsAppended
-
         try:
             await validator.on_session_turns_appended(
                 SessionTurnsAppended(
@@ -848,7 +853,7 @@ class SessionService:
                     session_id=session_id,
                     request_context=request_context,
                     turns=len(turns),
-                    tokens=sum(stored_tokens(t) for t in turns),
+                    tokens=sum(_stored_tokens(t) for t in turns),
                     from_seq=turns[0].seq,
                     to_seq=turns[-1].seq,
                 )
@@ -1680,8 +1685,6 @@ class SessionService:
         found = await self.turns.search(bank_id, search)
         validator = self._engine._operation_validator
         if validator is not None:
-            from ...extensions import SessionSearchResult
-
             try:
                 await validator.on_session_search_complete(
                     SessionSearchResult(
