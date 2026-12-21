@@ -15,9 +15,9 @@ Almost everyone building an agent ends up building some kind of conversation sto
 
 We have built variations of this ourselves, across our own agent integrations.
 
-Today we're releasing **Sessions** in Hindsight 1.4. Send us the conversation as it happens, and we take care of all of that: every turn stored, read back, searchable, and turned into memory when you want it to be.
+Today we're releasing **Sessions** in Hindsight 1.4. Send us the conversation as it happens and we handle all of that: we store every turn, let you read it back and search it, and turn it into memory if you want us to.
 
-You can use it without ever making an LLM call. And it holds up: we searched 2 million messages across 13,448 sessions in one bank with a p99 of 81 ms.
+You can use it without ever making an LLM call. In our tests, searching 2 million messages across 13,448 sessions in one bank had a p99 of 81 ms.
 
 <!-- truncate -->
 
@@ -31,14 +31,14 @@ For that we built **append**: send the new part, and Hindsight adds it to the do
 
 Sessions move all of that to the server.
 
-## Your agents' history, kept for you
+## Keeping your agents' history
 
 A session keeps the whole trace: what the user asked, every tool call with its arguments, every output. That is what you need when:
 
-- **Your agent crashes.** Read the session back from its last stored turn and pick up from there.
-- **A user opens another device.** Load their conversation by its session id.
-- **You want to know why an agent did something three days ago.** Search the actual tool calls and their outputs, then read the turns around the match.
-- **A user switches agents.** The history is in Hindsight, not inside one agent's local files, so the next agent can read it.
+- Your agent crashes. Read the session back from its last stored turn and pick up from there.
+- A user opens another device. Load their conversation by its session id.
+- You want to know why an agent did something three days ago. Search the actual tool calls and their outputs, then read the turns around the match.
+- A user switches agents. The history is in Hindsight, not inside one agent's local files, so the next agent can read it.
 
 ```python
 # everything after the last turn your client has, in order
@@ -52,7 +52,7 @@ for hit in found.hits:
 
 Each turn keeps its role, its text, the tool calls with their arguments and each tool's output, with a number (`seq`) in its session and a time. Search is BM25 on the same text index as recall (native Postgres, pg_search, pg_textsearch, pgroonga or VectorChord), filtered by session, time and role. Agents get the same through the MCP server: `list_sessions`, `search_sessions` and `get_session`.
 
-### Search that stays fast as you grow
+### How fast search is at 2 million messages
 
 We tested session search on Hindsight Cloud, from a normal account, with realistic coding-agent sessions: three search servers, with every request going through the full API.[^bench] We filled a single bank with 20,000 messages, then 200,000, then 2 million, and measured search at each size. Each search covered every session in the bank, not just one.
 
@@ -62,10 +62,9 @@ We tested session search on Hindsight Cloud, from a normal account, with realist
 | 200,000 | 1,448 | 39 ms | 63 ms | 198 |
 | 2,000,000 | 13,448 | 56 ms | 81 ms | 139 |
 
-We indexed **2 million messages across 13,448 sessions** in one bank and measured a **p99 search latency of 81 ms**, with a median of 56 ms. That's 100× more data than our smallest test, yet search barely moved: the median went from 46 ms to 56 ms, and the slowest 1% of searches stayed in the low 80s. Not one request failed in any run.
+With 2 million messages across 13,448 sessions in one bank, the p99 was 81 ms and the median 56 ms. That's 100× more data than our smallest test, and the median only went from 46 ms to 56 ms, while the slowest 1% of searches stayed in the low 80s. Not one request failed in any run.
 
 It stays flat because on Hindsight Cloud a bank's session messages live in [Memlake](/blog/2026/10/13/memlake), the same storage engine and text index as the rest of its memory. A search reads only the few index entries that match the query, not every session, so a bigger bank adds very little work per query. Most of the 40–55 ms you see is the trip through the API, not the search itself.
-
 
 The control plane's **Sessions** view shows the same. Here is one of our own Claude Code sessions, from the work on this launch, step by step: every model call and tool call with its timing, and one `grep` open with its input and output:
 
@@ -121,11 +120,11 @@ await client.sessions.append_session(
 
 From there, Hindsight does the rest:
 
-- **Every turn is kept.** Each message becomes a turn with its number in the session, tool calls and tool outputs included.
-- **Retries are free.** Each message carries your own id. A message sent twice is stored once.
-- **Saving is batched.** Every 10 turn ends (an append with `turn_end: true` marks one), and when the session goes quiet for 10 minutes, the new turns are added to the session's document and memories are extracted from them. Fewer, bigger saves mean fewer extraction calls, so retain costs less.
-- **No "close" call.** A client that finishes and a client that crashes mid-turn end the same way: the session goes quiet and its last turns are saved.
-- **Any server, any time.** Nothing lives in one server's memory. Saves are queued jobs, and a save that is retried writes the same turns once.
+- Every turn is kept. Each message becomes a turn with its number in the session, tool calls and tool outputs included.
+- Retries are free. Each message carries your own id. A message sent twice is stored once.
+- Saving is batched. Every 10 turn ends (an append with `turn_end: true` marks one), and when the session goes quiet for 10 minutes, the new turns are added to the session's document and memories are extracted from them. Fewer, bigger saves mean fewer extraction calls, so retain costs less.
+- There is no "close" call. A client that finishes and a client that crashes mid-turn end the same way: the session goes quiet and its last turns are saved.
+- Any server can take any request. Nothing lives in one server's memory. Saves are queued jobs, and a save that is retried writes the same turns once.
 
 <ThemedImage
   alt="An agent appends messages to session chat-42; a retried message is stored once. Every 10 turns, and when the session goes quiet for 10 minutes, the new turns are appended to the document session:chat-42, where memories are extracted like any retain."
@@ -134,7 +133,7 @@ From there, Hindsight does the rest:
 
 ## What carries into the next session
 
-A conversations table can give you back what was said. It cannot tell the next session what was decided. With `document` on, that is what happens.
+A conversations table gives you back what was said, but nothing in it tells the next session what was decided. With `document` on, Hindsight does that part.
 
 One afternoon, in session `login-flaky-test`, the agent finds that the login test fails 1 run in 5 because every test shares one user row. It gives each test its own user, and the user says: "Right fix, thanks. Let's keep fixtures per test from now on." The session saves, and memory now holds that decision, and why.
 
@@ -146,11 +145,9 @@ for memory in result.results:
     print(memory.text)
 ```
 
-What comes back is the fact from that first session: fixtures are per test, since a shared user row made the login test flaky. The agent goes straight to the shared `merchant` fixture instead of trying a longer timeout first, the step the first session wasted time on. Search over the raw turns could find those words, if the agent thought to look for them. Memory hands over the conclusion.
+What comes back is the fact from that first session: fixtures are per test, since a shared user row made the login test flaky. The agent goes straight to the shared `merchant` fixture instead of trying a longer timeout first, the step the first session wasted time on. Search over the raw turns could also find those words, but only if the agent thought to look for them.
 
 ## Searching versus learning
-
-There are two ways to use what an agent has been through.
 
 **Searching** keeps the history as it was and looks things up when needed. Sessions make this cheap: storing a turn and searching it run no LLM, and the search is a text index on the server. It finds what was said, word for word. It does not learn: if a fact changed halfway through, search returns both versions, and the agent has to work out which one holds, on every read.
 
@@ -166,7 +163,7 @@ We measured both on the [Agent Memory Benchmark](https://agentmemorybenchmark.ai
 
 When the job is finding what was said, session search is enough. It matched or beat local full-text search on all three benchmarks, and on TriageBench it cost less than half per ticket ($0.0060 against $0.0146), with the median ticket a few seconds slower (24.8 s against 21.2 s).
 
-When the agent has to get better over time, search is not enough. On CL Bench the database changes halfway through, and the agent has to learn the new schema from its own attempts. Session search moved the score from .333 to .364. Learning took it to .515. The gap comes from what memory builds from the history, not from the search.
+When the agent has to get better over time, search is not enough. On CL Bench the database changes halfway through, and the agent has to learn the new schema from its own attempts. Session search moved the score from .333 to .364. Learning took it to .515. We read that gap as coming from what memory builds from the history rather than from the search itself.
 
 We've spent the last year building systems that help agents learn from experience. One thing we've learned along the way is that a surprising number of the problems people bring to us are perfectly solvable with a good search over conversation history. If that's your use case, save yourself the extraction cost: keep `document` off and search.
 
@@ -185,9 +182,9 @@ Under the hood, documents are the foundation of Hindsight: everything it learns 
 - **The document** is the conversation as text: what the user and the agent said, and one short line per tool call (the tool and its target). Tool outputs stay in the session's turns and never go into the document, so they never reach memory. Each session has one document (`session:<id>` unless you name it), and the session appends its new turns to it in batches. It is a normal document: you see it in the documents list, and you can delete or re-retain it like any other.
 - **The memories** are extracted from the document by retain, exactly as when you call retain yourself.
 
-So retain is still the way in for anything that is not a conversation: a file, a page, a ticket, a note. Sessions are for content that arrives turn by turn. Under the hood, a session is a client of retain that lives on the server and knows when to call it.
+Retain is still the way in for anything that is not a conversation: a file, a page, a ticket, a note. Sessions are for content that arrives turn by turn. In effect, a session is a client of retain that runs on the server and knows when to call it.
 
-## Scan: memories that keep each task whole
+## Scan chunking: one piece per task
 
 A conversation saved in fixed chunks of 3,000 characters gets cut in the middle of a thread: the task, what was tried and how it went end up in different extraction calls. Set the bank's `retain_chunking` to `scan` and Hindsight reads the conversation first. One LLM call looks at a one-line-per-turn outline and marks where each task starts. Each task is then extracted as one piece.
 
