@@ -1,0 +1,360 @@
+{
+ "title": "Sessions sit on documents",
+ "elements": [
+  {
+   "id": "agent",
+   "type": "rectangle",
+   "x": 0,
+   "y": 150,
+   "width": 220,
+   "content": [
+    {
+     "type": "title",
+     "text": "Agent"
+    },
+    {
+     "type": "code",
+     "text": "Half cents round the\nwrong way."
+    },
+    {
+     "type": "subtitle",
+     "text": "`session chat-42`"
+    }
+   ]
+  },
+  {
+   "id": "sessions",
+   "type": "group",
+   "x": 290,
+   "y": 0,
+   "label": {
+    "title": "Sessions",
+    "note": "every turn, as it arrived"
+   },
+   "children": [
+    "turns"
+   ],
+   "layout": {
+    "direction": "column"
+   }
+  },
+  {
+   "id": "turns",
+   "type": "rectangle",
+   "tone": "bare",
+   "padding": 0,
+   "content": [
+    {
+     "type": "cells",
+     "count": 150,
+     "columns": 30,
+     "lit": [
+      64,
+      47,
+      113
+     ],
+     "soft": [
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      149
+     ],
+     "bracket": [
+      140,
+      149
+     ]
+    }
+   ]
+  },
+  {
+   "id": "documents",
+   "type": "group",
+   "x": 290,
+   "y": 170,
+   "label": {
+    "title": "Documents",
+    "note": "full text, the foundation"
+   },
+   "children": [
+    "d1",
+    "d2",
+    "d3",
+    "d4",
+    "d5",
+    "d6"
+   ],
+   "layout": {
+    "direction": "row",
+    "gap": 10
+   }
+  },
+  {
+   "id": "d1",
+   "type": "rectangle",
+   "tone": "card",
+   "width": 62,
+   "height": 76,
+   "content": [
+    {
+     "type": "lines",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "d2",
+   "type": "rectangle",
+   "tone": "card",
+   "width": 62,
+   "height": 76,
+   "content": [
+    {
+     "type": "lines",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "d3",
+   "type": "rectangle",
+   "tone": "card",
+   "width": 62,
+   "height": 76,
+   "content": [
+    {
+     "type": "lines",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "d4",
+   "type": "rectangle",
+   "tone": "card",
+   "width": 62,
+   "height": 76,
+   "content": [
+    {
+     "type": "lines",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "d5",
+   "type": "rectangle",
+   "tone": "card",
+   "width": 62,
+   "height": 76,
+   "content": [
+    {
+     "type": "lines",
+     "count": 5
+    }
+   ]
+  },
+  {
+   "id": "d6",
+   "type": "rectangle",
+   "tone": "accent",
+   "width": 62,
+   "height": 76,
+   "content": [
+    {
+     "type": "lines",
+     "count": 5,
+     "lit": true
+    }
+   ]
+  },
+  {
+   "id": "learning",
+   "type": "group",
+   "x": 290,
+   "y": 340,
+   "label": {
+    "title": "Learning",
+    "note": "built from documents"
+   },
+   "children": [
+    "f1",
+    "f2",
+    "f3"
+   ],
+   "layout": {
+    "direction": "column",
+    "gap": 8,
+    "align": "stretch"
+   }
+  },
+  {
+   "id": "f1",
+   "type": "rectangle",
+   "tone": "accent",
+   "width": 420,
+   "content": [
+    {
+     "type": "rows",
+     "rows": [
+      {
+       "tag": "FACT",
+       "tone": "accent",
+       "text": "Half cents round down in payroll"
+      }
+     ]
+    }
+   ],
+   "height": 44
+  },
+  {
+   "id": "f2",
+   "type": "rectangle",
+   "width": 420,
+   "content": [
+    {
+     "type": "rows",
+     "rows": [
+      {
+       "tag": "OBSERVATION",
+       "text": "Rounding rules live in pay/rounding.py"
+      }
+     ]
+    }
+   ],
+   "height": 44
+  },
+  {
+   "id": "f3",
+   "type": "rectangle",
+   "width": 420,
+   "content": [
+    {
+     "type": "rows",
+     "rows": [
+      {
+       "tag": "MENTAL MODEL",
+       "text": "Payroll conventions"
+      }
+     ]
+    }
+   ],
+   "height": 44
+  },
+  {
+   "id": "search",
+   "type": "rectangle",
+   "tone": "bare",
+   "x": 780,
+   "y": 20,
+   "width": 180,
+   "content": [
+    {
+     "type": "title",
+     "text": "Search"
+    },
+    {
+     "type": "text",
+     "text": "BM25 over the turns"
+    },
+    {
+     "type": "subtitle",
+     "text": "`NO LLM`"
+    }
+   ]
+  },
+  {
+   "id": "recall",
+   "type": "rectangle",
+   "tone": "bare",
+   "x": 780,
+   "y": 380,
+   "width": 180,
+   "content": [
+    {
+     "type": "title",
+     "text": "Recall \u00b7 reflect"
+    },
+    {
+     "type": "text",
+     "text": "what was learned"
+    },
+    {
+     "type": "subtitle",
+     "text": "`LLM AT WRITE TIME`"
+    }
+   ]
+  },
+  {
+   "id": "a-append",
+   "type": "arrow",
+   "tone": "accent",
+   "start": {
+    "id": "agent"
+   },
+   "end": {
+    "id": "turns"
+   },
+   "label": {
+    "text": "append"
+   }
+  },
+  {
+   "id": "a-save",
+   "type": "arrow",
+   "tone": "accent",
+   "start": {
+    "id": "turns"
+   },
+   "end": {
+    "id": "d6"
+   },
+   "fromSide": "bottom",
+   "toSide": "top",
+   "label": {
+    "text": "every 10 turns, and when quiet"
+   }
+  },
+  {
+   "id": "a-extract",
+   "type": "arrow",
+   "tone": "accent",
+   "start": {
+    "id": "d6"
+   },
+   "end": {
+    "id": "f1"
+   },
+   "fromSide": "bottom",
+   "toSide": "top",
+   "label": {
+    "text": "extraction (LLM)"
+   }
+  },
+  {
+   "id": "l-search",
+   "type": "line",
+   "start": {
+    "id": "turns"
+   },
+   "end": {
+    "id": "search"
+   }
+  },
+  {
+   "id": "l-recall",
+   "type": "line",
+   "start": {
+    "id": "learning"
+   },
+   "end": {
+    "id": "recall"
+   }
+  }
+ ]
+}

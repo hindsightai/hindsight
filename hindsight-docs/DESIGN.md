@@ -1,18 +1,21 @@
 # Diagram style
 
-How blog and docs diagrams should look. The reference images are the two in the Sessions launch post:
-`static/img/blog/sessions-layers.svg` and `static/img/blog/sessions-flow.svg`, drawn by
-`scripts/blog-diagrams.py`. Copy a function from that script to start a new one.
+How blog and docs diagrams should look. Draw them in [Giotto](https://github.com/nicoloboschi/giotto) with
+its **flat** style (`styles/flat.json` in the Giotto repo). The reference diagrams are the two in the
+Sessions launch post: `figures/blog/sessions-layers.json` and `figures/blog/sessions-flow.json`. Copy one
+to start a new one.
 
 ## The look
 
 - **Flat and sharp.** 1px lines on whole pixels, square corners, no shadows, no gradients, no 3D.
 - **Grays plus one accent.** Everything is zinc gray. The site's blue marks the one path the reader
   should follow (one message, one save, one new fact). If everything is blue, nothing is.
-- **Show the data, not boxes about the data.** Turns are cells in a grid, a document is a block of
-  text lines, a fact is a row with its text. Use a real example ("Half cents round the wrong way.")
+- **Show the data, not boxes about the data.** Turns are cells in a grid (`cells` block), a document
+  is a block of text lines (`lines` block), a fact is a row with its text (`rows` block). Content that
+  needs no frame takes `"tone": "bare"`; the one path to follow takes `"tone": "accent"`. Use a real example ("Half cents round the wrong way.")
   instead of placeholder labels.
-- **Few words, small type.** Section labels are `MONO CAPS` (JetBrains Mono 600, 11px, muted) with a
+- **Few words, small type.** Sections are groups whose `label` has a `title` and a quieter `note`
+  (`"position": "bottom"` puts it under the row when arrows come in from above). They draw as `MONO CAPS` (JetBrains Mono 600, 11px, muted) with a
   quiet note after them (Inter 400, 12px, faint). Content is Inter 400 at 12–13px; headings Inter 600
   at 13–14px. Labels on arrows are mono 11px in the accent color.
 - **Lines are elbows.** Horizontal and vertical segments, a small open arrowhead, a label next to the
@@ -35,10 +38,18 @@ The accent is the site's `--ifm-color-primary` in each theme.
 
 ## Files
 
-- Plain SVG, static. A light and a dark file: `<name>.svg` and `<name>-dark.svg`.
-- Fonts are embedded (the script fetches Inter and JetBrains Mono from Google Fonts, cut down to the
-  characters used), because an image cannot use the page's web fonts.
-- 1000px wide, so it fits the blog column at full size.
+- Static SVG, a light and a dark file: `<name>.svg` and `<name>-dark.svg` in `static/img/blog/`.
+- Export with Giotto in the flat style. The style loads Inter and JetBrains Mono from Google Fonts,
+  and the export puts them inside the file (only the characters used), because an image cannot use
+  the page's web fonts:
+
+  ```bash
+  G=node_modules/giotto   # needs Giotto with the flat style (nicoloboschi/giotto#4)
+  npx giotto export figures/blog/<name>.json static/img/blog/<name>.svg --static --theme light --style $G/styles/flat.json
+  npx giotto export figures/blog/<name>.json static/img/blog/<name>-dark.svg --static --theme dark --style $G/styles/flat.json
+  ```
+
+- About 1000px wide, so it fits the blog column at full size.
 - In MDX, show both with `ThemedImage`:
 
   ```mdx
@@ -51,9 +62,8 @@ The accent is the site's `--ifm-color-primary` in each theme.
   />
   ```
 
-Regenerate after a change: `python3 hindsight-docs/scripts/blog-diagrams.py`.
-
 ## Not yet in this style
 
-The interactive Giotto figures in `figures/*.json` (played by `src/components/Figure`) still use
-Giotto's default look. Redraw them in this style when they are next touched.
+The interactive figures in `figures/*.json` (played by `src/components/Figure`) still use Giotto's
+default look. Move them to the flat style when they are next touched: the player takes a style
+through its `fig-style` attribute.
