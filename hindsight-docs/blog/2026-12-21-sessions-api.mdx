@@ -1,6 +1,6 @@
 ---
-title: "Sessions: send the conversation, Hindsight does the rest"
-description: "Hindsight 1.4 adds the Sessions API. Stream a conversation or an agent's trace as it happens: Hindsight keeps every turn, searches it, and turns it into memory in batches, so the client does no plumbing and you pay less to extract."
+title: "Sessions: keep every agent conversation, and learn from it when you want"
+description: "Hindsight 1.4 adds the Sessions API: a place to keep your agents' full history (every message, tool call and output), read it back and search it, with no LLM involved. Turn learning on and the same stream becomes memory that carries into the next session."
 authors: [nicoloboschi]
 date: 2026-12-21T16:00:00Z
 slug: "2026/12/21/sessions-api"
@@ -8,12 +8,12 @@ hide_table_of_contents: true
 tags: [release, agent-memory, hindsight]
 ---
 
-import Figure from '@site/src/components/Figure';
-import scanFigure from '@site/figures/retain-scan-chunking.json';
 import ThemedImage from '@theme/ThemedImage';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
-Hindsight 1.4 adds **sessions**. Your client sends the messages of a conversation as they happen. Hindsight keeps every turn, lets you read and search them, and saves them into memory when it is the right time. The client stops worrying about order, retries and when to save.
+Hindsight 1.4 adds **sessions**. Your client sends the messages of a conversation as they happen, tool calls and outputs included. Hindsight keeps every turn, lets you read it back and search it, and, if you want, turns it into memory.
+
+That makes Hindsight a place to keep your agents' whole history, even if you don't want AI memory at all. Storing and searching a session runs no LLM. When you do want learning, it is a flag on the same stream, and what one session learned shows up in the next.
 
 <!-- truncate -->
 
@@ -72,27 +72,60 @@ From there, Hindsight does the rest:
   sources={{ light: useBaseUrl("/img/blog/sessions-flow.svg"), dark: useBaseUrl("/img/blog/sessions-flow-dark.svg") }}
 />
 
-## Agent traces, kept and searchable
+## Your agents' history, kept for you
 
-Agents now produce long traces: what the user asked, every tool call, every output. Teams want to keep them, to see what the agent did and why, and to look things up later. Memory alone is the wrong shape for that. A memory is extracted from the trace, it is not the trace.
+Agents now produce long traces: what the user asked, every tool call, every output. Most teams end up building a place to keep them: a conversations table, an API in front of it, a search index next to it. A session is that place:
 
-So a session keeps the raw turns too, in a table of their own, one row per message. You can:
-
-- **read a session back**, turn by turn, in order;
-- **search across all sessions of a bank** by their words, filtered by session, time and role, and get the words around each match;
-- **list sessions** and open them in the control plane's Sessions view.
+- **Your agent crashes.** Read the session back from its last stored turn and pick up from there.
+- **A user opens another device.** Load their conversation by its session id.
+- **You want to know why an agent did something three days ago.** Search the actual tool calls and their outputs, then read the turns around the match.
+- **A user switches agents.** The history is in Hindsight, not inside one agent's local files, so the next agent can read it.
 
 ```python
-found = await client.sessions.search_sessions("my-bank", q="half cents rounding", limit=25)
+# everything after the last turn your client has, in order
+page = await client.sessions.list_session_turns("my-bank", "chat-42", from_seq=last_seq + 1, limit=100)
+
+# or find it: every session of the bank, by its words
+found = await client.sessions.search_sessions("my-bank", q="shared user row", limit=25)
 for hit in found.hits:
     print(hit.session_id, hit.seq, hit.role, hit.snippet)
 ```
 
-Search is BM25 on the same text index as recall (native Postgres, pg_search, pg_textsearch, pgroonga or VectorChord). No LLM and no embeddings run on the way in or out. Agents get the same through the MCP server: `list_sessions`, `search_sessions` and `get_session`.
+Each turn keeps its role, its text, the tool calls with their arguments and each tool's output, with a number (`seq`) in its session and a time. Search is BM25 on the same text index as recall (native Postgres, pg_search, pg_textsearch, pgroonga or VectorChord), filtered by session, time and role. Agents get the same through the MCP server: `list_sessions`, `search_sessions` and `get_session`.
 
 {/* TODO: add session search latency (p50 / p95), measured on Hindsight Cloud */}
 
-If you only want the memories, set `drop_saved_turns` and the turns are deleted once saved. If tool outputs are noise for your search, set `index_tool_output` off: they are still stored and read back, just not searched.
+The control plane's **Sessions** view shows the same. Here is a coding agent's session, step by step, with the file it read that held the cause:
+
+<img alt="The Sessions view in the Hindsight control plane: a Claude Code session's trace, each model call and tool call with its duration, and the Read of tests/conftest.py open with its input and output." src={useBaseUrl("/img/blog/sessions-trace.png")} />
+
+And a search across every session of the bank, tool outputs included:
+
+<img alt="Session search in the control plane: hits from two sessions for 'shared user row', from the agent's messages and a tool output, each with its session, turn number and time." src={useBaseUrl("/img/blog/sessions-search.png")} />
+
+## Start with no LLM
+
+You can adopt sessions as plain storage today and turn learning on later. Set `document` off and a session is only its turns: nothing is saved into a document, nothing is extracted, and no model is called, on the way in or on the way out.
+
+```python
+await client.sessions.append_session(
+    "support-bot",
+    "ticket-8812",
+    SessionAppendRequest.from_dict({
+        "session": {"document": False},  # store and search only: no extraction, no LLM
+        "messages": [
+            {"id": "m1", "role": "user", "content": "My invoice shows the wrong VAT number."},
+            {"id": "m2", "role": "assistant", "content": "Fixed: the next invoice uses the number on your account."},
+        ],
+    }),
+)
+```
+
+Set it for a whole bank with the `session_document` bank config, or for every bank with `HINDSIGHT_API_SESSION_DOCUMENT=false`. When you want the agent to learn, flip it back on: new sessions save into memory from then on.
+
+One thing to set if the log is what you are after: turns are kept `HINDSIGHT_API_SESSION_RETENTION_DAYS` days (7 by default), and a session that saves no document has nothing that holds them past that. Set it to `0` to keep every turn.
+
+If tool outputs are noise for your search, set `index_tool_output` off: they are still stored and read back, just not searched. If you only want the memories, set `drop_saved_turns` and the turns are deleted once they are saved.
 
 ## Searching versus learning
 
@@ -114,13 +147,32 @@ When the job is finding what was said, session search is enough. It matched or b
 
 When the agent has to get better over time, search is not enough. On CL Bench the database changes halfway through, and the agent has to learn the new schema from its own attempts. Session search moved the score from .333 to .364. Learning took it to .515. The gap comes from what memory builds from the history, not from the search.
 
-You don't have to choose. A session gives you both from the same stream: the raw turns to search, and the memories learned from them. Set a session's `document` off when you only need the log, and leave it on where the agent has to improve. The setup and runs are in the [AMB study](https://github.com/vectorize-io/agent-memory-benchmark/tree/main/studies/hindsight-vs-rawlog).
+You don't have to choose. A session gives you both from the same stream: the raw turns to search, and the memories learned from them. Keep `document` off where you only need the log, and turn it on where the agent has to improve. The setup and runs are in the [AMB study](https://github.com/vectorize-io/agent-memory-benchmark/tree/main/studies/hindsight-vs-rawlog).
+
+## What carries into the next session
+
+A conversations table can give you back what was said. It cannot tell the next session what was decided. With `document` on, that is what happens.
+
+One afternoon, in session `login-flaky-test`, the agent finds that the login test fails 1 run in 5 because every test shares one user row. It gives each test its own user, and the user says: "Right fix, thanks. Let's keep fixtures per test from now on." The session saves, and memory now holds that decision, and why.
+
+Two days later, in a new session, the payments webhook tests turn flaky. Before touching them, the agent asks memory:
+
+```python
+result = await client.arecall("acme-checkout", "how should test fixtures be scoped?")
+for memory in result.results:
+    print(memory.text)
+```
+
+What comes back is the fact from that first session: fixtures are per test, since a shared user row made the login test flaky. The agent goes straight to the shared `merchant` fixture instead of trying a longer timeout first, the step the first session wasted time on. Search over the raw turns could find Monday's words, if the agent thought to look for them. Memory hands over the conclusion.
 
 ## Scan: memories that keep each task whole
 
 A conversation saved in fixed chunks of 3,000 characters gets cut in the middle of a thread: the task, what was tried and how it went end up in different extraction calls. Set the bank's `retain_chunking` to `scan` and Hindsight reads the conversation first. One LLM call looks at a one-line-per-turn outline and marks where each task starts. Each task is then extracted as one piece.
 
-<Figure doc={scanFigure} />
+<ThemedImage
+  alt="The same seven-turn conversation, two tasks: a flaky login test and a CSV export. Fixed chunking cuts it every ~3,000 characters into three chunks that split the first task, and writes four partial facts. Scan cuts it where each task starts into two pieces, and writes two facts that each hold a whole task."
+  sources={{ light: useBaseUrl("/img/blog/scan-chunking.svg"), dark: useBaseUrl("/img/blog/scan-chunking-dark.svg") }}
+/>
 
 On a 925k-character coding session:
 
