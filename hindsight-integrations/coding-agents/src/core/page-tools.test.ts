@@ -589,7 +589,10 @@ describe("opt-in reflect sources and ingest entities (#7270, #7271)", () => {
       "hindsight_reflect"
     ).handler({ query: "q" });
     expect(JSON.parse(liveOn.content[0].text)).toEqual(SOURCES);
-    expect(client.reflectWithSources).toHaveBeenLastCalledWith("q", {
+    // Sources on must ask the same question as sources off, coding rules included.
+    const offQuery = vi.mocked(client.reflect).mock.calls.at(-1)?.[0];
+    expect(offQuery).toMatch(/^q\n/);
+    expect(client.reflectWithSources).toHaveBeenLastCalledWith(offQuery, {
       budget: "high",
       timeoutMs: DEFAULT_REFLECT_TOOL_TIMEOUT_MS,
       observationsOnly: true,
