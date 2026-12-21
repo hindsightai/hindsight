@@ -131,7 +131,7 @@ That is where we think agents are going: longer runs, less supervision, more ste
 
 ## Try it
 
-Thoughts is opt-in, on Claude Code and Codex, with [coding agents 0.10.1](/sdks/integrations/coding-agents) and a Hindsight 1.4 server. Add one line to `~/.hindsight/coding-agent.json`:
+Thoughts is opt-in. For coding, it runs on Claude Code and Codex with [coding agents 0.10.1](/sdks/integrations/coding-agents) and a Hindsight 1.4 server. Add one line to `~/.hindsight/coding-agent.json`:
 
 ```json
 { "autoInject": "thoughts" }
@@ -139,7 +139,16 @@ Thoughts is opt-in, on Claude Code and Codex, with [coding agents 0.10.1](/sdks/
 
 Then work as usual. Thoughts show up in the agent's context as "Hindsight thought #N", the agent says in its reply what it did with each one, and the control plane's **Sessions** view shows every thought, its source and its verdict.
 
-Hermes users can turn it on with `HINDSIGHT_THOUGHTS`. Any other agent sets `thoughts` on its session through the [Sessions API](/developer/api/sessions).
+### In Hermes
+
+Thoughts also works in [Hermes](/sdks/integrations/hermes), from Hindsight's Hermes plugin 2.1.0. It isn't only for coding: Hermes is a general agent, and the same second loop follows whatever it is working on. The plugin already saves Hermes' conversations through sessions, and Hermes gives it the two places a thought needs:
+
+- **When a turn starts**, the plugin sends your message to the session right away, so the first check runs while the agent is still reading it.
+- **When a tool returns**, the plugin sends the call and its result to the session, and any thought that is ready rides back on that tool result. The agent sees it mid-turn, at its next step, and never waits for a check. A thought not ready yet arrives with a later tool result, or before the next turn.
+
+Turn it on with `HINDSIGHT_THOUGHTS=true` (or `thoughts: true` in the plugin's config). The agent credits a thought it used the same way, with a "Thanks to Hindsight thought #N" line. Our benchmark numbers above are from Claude Code; we haven't measured Hermes yet.
+
+Any other agent can do the same through the [Sessions API](/developer/api/sessions): send each step as it happens, with `thoughts` on for the session, and pass the thoughts that come back to the agent.
 
 ## How we measured
 
