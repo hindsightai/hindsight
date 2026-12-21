@@ -10,6 +10,7 @@ tags: [release, agent-memory, hindsight]
 
 import ThemedImage from '@theme/ThemedImage';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import {AgentKinds, Requirements} from '@site/src/components/MemoryBenchCharts';
 
 Almost everyone building an agent ends up building some kind of conversation storage. A table for messages, another for tool calls, an API to load previous conversations, a search index, and eventually some logic to decide what the agent should remember.
 
@@ -126,24 +127,32 @@ What comes back is the fact from that first session: fixtures are per test, sinc
 
 ## Searching versus learning
 
-**Searching** keeps the history as it was and looks things up when needed. Sessions make this cheap: storing a turn and searching it run no LLM, and the search is a text index on the server. It finds what was said, word for word. It does not learn: if a fact changed halfway through, search returns both versions, and the agent has to work out which one holds, on every read.
+Every memory, a plain log included, has to decide when to store, when to search, what to search for, and how to stay roughly true when facts change. Search and learning answer those questions at different times.
 
-**Learning** does that work once, at write time. Hindsight extracts facts, links them, and updates its observations when something changes, so the next read gets the current picture. That costs LLM calls on the way in.
+**Searching** pays nothing at write time and pays on every read. The turns go in as they are; when the agent needs something it searches, and everything the search returns goes into the main model, usually the most expensive one in the system. It finds what was said, word for word, but it does not learn: if a fact changed halfway through, the agent gets both versions and has to work out which one holds, every time.
 
-We measured both on the [Agent Memory Benchmark](https://agentmemorybenchmark.ai). The setup is the raw log from our [bitter lesson post](/blog/2026/12/07/bitter-lesson-of-the-bitter-lesson): the same Hermes agent, the same model (Claude Haiku 5.5) and the same prompts, with every message stored as it arrived and the agent searching it when it decides to. What changes is where the log lives: Hindsight sessions instead of a local SQLite file, with the bank storing chunks only and observations off, so no LLM runs on the server. The tools differ a little too: session search takes plain words (no full-text operators), the raw log's SQL tools (`log_query`, `log_describe`, `sessions_query`) have no counterpart, and on DolphinBench the agent also gets a tool to read whole messages.
+**Learning** moves that work to write time, onto smaller models. Hindsight extracts facts, links them and updates its observations when something changes, so a read gets the current picture and costs less. Which side wins depends on how many reads each write serves, and on how long the agent can wait.
+
+In [the bitter lesson post](/blog/2026/12/07/bitter-lesson-of-the-bitter-lesson) we measured this on three kinds of agents, and the answer was different for each:
+
+<AgentKinds />
+
+<Requirements>
+Outer edge: more time, more runs, a stronger model, more repetition, costlier mistakes. Scores are our judgment, 1 to 5.
+</Requirements>
+
+We reran the raw log from that post with its history stored in Hindsight sessions instead of a local SQLite file: the same Hermes agent, the same model (Claude Haiku 5.5) and the same prompts, with the bank storing chunks only and no LLM running on the server. The tools differ a little: session search takes plain words (no full-text operators), the raw log's SQL tools have no counterpart, and on DolphinBench the agent also gets a tool to read whole messages.
 
 <ThemedImage
-  alt="Agent Memory Benchmark, same Hermes agent on Claude Haiku 5.5. DolphinBench: raw log 70.3%, session search 71.5%, Hindsight 71.3%. TriageBench: 92.0%, 94.2%, 91.8%. CL Bench: .333, .364, .515."
+  alt="Raw log, session search and Hindsight learning by kind of agent, same Hermes agent on Claude Haiku 5.5. Interactive (DolphinBench): raw log 70.3%, session search 71.5%, Hindsight 71.3%. Deep work (CL Bench): .333, .364, .515. Background (TriageBench): 92.0%, 94.2%, 91.8%."
   sources={{ light: useBaseUrl("/img/blog/session-search-amb.svg"), dark: useBaseUrl("/img/blog/session-search-amb-dark.svg") }}
 />
 
-When the job is finding what was said, session search is enough. It matched or beat local full-text search on all three benchmarks, and on TriageBench it cost less than half per ticket ($0.0060 against $0.0146), with the median ticket a few seconds slower (24.8 s against 21.2 s).
+For the interactive assistant, which mostly looks facts up, session search did as well as learning. On the help desk it scored highest and cost less than half per ticket ($0.0060 against $0.0146), with the median ticket a few seconds slower (24.8 s against 21.2 s). Deep work is where it fell short: on CL Bench the database changes halfway through and the agent has to learn the new schema from its own attempts. Session search moved the score from .333 to .364; learning took it to .515. We read that gap as coming from what memory builds from the history rather than from the search itself.
 
-When the agent has to get better over time, search is not enough. On CL Bench the database changes halfway through, and the agent has to learn the new schema from its own attempts. Session search moved the score from .333 to .364. Learning took it to .515. We read that gap as coming from what memory builds from the history rather than from the search itself.
+We've spent the last year building systems that help agents learn from experience, and a surprising number of the problems people bring to us turn out to be solvable with a good search over conversation history. If that's your case, save yourself the extraction cost: keep `document` off and search.
 
-We've spent the last year building systems that help agents learn from experience. One thing we've learned along the way is that a surprising number of the problems people bring to us are perfectly solvable with a good search over conversation history. If that's your use case, save yourself the extraction cost: keep `document` off and search.
-
-You don't have to choose, though. A session gives you both from the same stream: the raw turns to search, and the memories learned from them. Keep `document` off where you only need the log, and turn it on where the agent has to improve. The setup and runs are in the [AMB study](https://github.com/hindsightai/agent-memory-benchmark/tree/main/studies/hindsight-vs-rawlog).
+At the end of the bitter lesson post we said a memory system should also offer the raw log's search, so a team could start with search over everything its agents have seen and let learning take over as the same history gets read again and again, without moving its data. Sessions are that. Keep `document` off where you only need the log, and turn it on where the agent has to improve.
 
 ## Sessions, documents and retain
 
