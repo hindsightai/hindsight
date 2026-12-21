@@ -71,36 +71,9 @@ And a search for "failed tests" across every session of that bank: test runs the
 
 <img alt="Session search in the control plane: hits for 'failed tests' from three real coding-agent sessions, tool outputs and agent messages, each with its session, turn number and time." src={useBaseUrl("/img/blog/sessions-search.png")} />
 
-## Start with no LLM
-
-Learning is on by default: a session saves its turns into a document every few turns, and memories are extracted from it. If you only want storage, turn it off. Set `document` off and a session is only its turns: nothing is saved into a document, nothing is extracted, and no model is called, on the way in or on the way out.
-
-```python
-await client.sessions.append_session(
-    "support-bot",
-    "ticket-8812",
-    SessionAppendRequest.from_dict({
-        "session": {"document": False},  # store and search only: no extraction, no LLM
-        "messages": [
-            {"id": "m1", "role": "user", "content": "My invoice shows the wrong VAT number."},
-            {"id": "m2", "role": "assistant", "content": "Fixed: the next invoice uses the number on your account."},
-        ],
-        "turn_end": True,  # the assistant finished its turn
-    }),
-)
-```
-
-Set it for a whole bank with the `session_document` bank config, or for every bank with `HINDSIGHT_API_SESSION_DOCUMENT=false`. When you want the agent to learn, turn it back on: new sessions save into memory from then on.
-
-:::warning Turns are kept 7 days by default
-If storing history is why you are here, change this first. Turns are kept `HINDSIGHT_API_SESSION_RETENTION_DAYS` days, **7 by default**, and a session with `document` off has nothing that holds them past that: after a week its turns are gone. Set `HINDSIGHT_API_SESSION_RETENTION_DAYS=0` to keep every turn.
-:::
-
-If tool outputs are noise for your search, set `index_tool_output` off: they are still stored and read back, just not searched. If you only want the memories, set `drop_saved_turns` and the turns are deleted once they are saved.
-
 ## How a session works
 
-After something happens, the client sends the new messages, in the OpenAI chat format most agents already keep, as in the example above. The first send creates the session. The call returns in milliseconds and never waits for memory.
+After something happens, the client sends the new messages, in the OpenAI chat format most agents already keep, with `turn_end: true` when the agent finishes its turn (see the example under [Starting with search only](#starting-with-search-only)). The first send creates the session. The call returns in milliseconds and never waits for memory.
 
 From there, Hindsight does the rest:
 
@@ -150,9 +123,36 @@ We reran the raw log from that post with its history stored in Hindsight session
 
 For the interactive assistant, which mostly looks facts up, session search did as well as learning. On the help desk it scored highest and cost less than half per ticket ($0.0060 against $0.0146), with the median ticket a few seconds slower (24.8 s against 21.2 s). Deep work is where it fell short: on CL Bench the database changes halfway through and the agent has to learn the new schema from its own attempts. Session search moved the score from .333 to .364; learning took it to .515. We read that gap as coming from what memory builds from the history rather than from the search itself.
 
-We've spent the last year building systems that help agents learn from experience, and a surprising number of the problems people bring to us turn out to be solvable with a good search over conversation history. If that's your case, save yourself the extraction cost: keep `document` off and search.
+We've spent the last year building systems that help agents learn from experience, and a surprising number of the problems people bring to us turn out to be solvable with a good search over conversation history. If that's your case, save yourself the extraction cost and start with search only.
 
 At the end of the bitter lesson post we said a memory system should also offer the raw log's search, so a team could start with search over everything its agents have seen and let learning take over as the same history gets read again and again, without moving its data. Sessions are that. Keep `document` off where you only need the log, and turn it on where the agent has to improve.
+
+### Starting with search only
+
+Learning is on by default: a session saves its turns into a document every few turns, and memories are extracted from it. To start with search only, set `document` off. A session is then only its turns: nothing is saved into a document, nothing is extracted, and no model is called, on the way in or on the way out.
+
+```python
+await client.sessions.append_session(
+    "support-bot",
+    "ticket-8812",
+    SessionAppendRequest.from_dict({
+        "session": {"document": False},  # store and search only: no extraction, no LLM
+        "messages": [
+            {"id": "m1", "role": "user", "content": "My invoice shows the wrong VAT number."},
+            {"id": "m2", "role": "assistant", "content": "Fixed: the next invoice uses the number on your account."},
+        ],
+        "turn_end": True,  # the assistant finished its turn
+    }),
+)
+```
+
+Set it for a whole bank with the `session_document` bank config, or for every bank with `HINDSIGHT_API_SESSION_DOCUMENT=false`. When you want the agent to learn, turn it back on: new sessions save into memory from then on.
+
+:::warning Turns are kept 7 days by default
+If storing history is why you are here, change this first. Turns are kept `HINDSIGHT_API_SESSION_RETENTION_DAYS` days, **7 by default**, and a session with `document` off has nothing that holds them past that: after a week its turns are gone. Set `HINDSIGHT_API_SESSION_RETENTION_DAYS=0` to keep every turn.
+:::
+
+If tool outputs are noise for your search, set `index_tool_output` off: they are still stored and read back, just not searched. If you only want the memories, set `drop_saved_turns` and the turns are deleted once they are saved.
 
 ## Sessions, documents and retain
 
