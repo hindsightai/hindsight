@@ -79,7 +79,7 @@ From there, Hindsight does the rest:
 
 - Every turn is kept. Each message becomes a turn with its number in the session, tool calls and tool outputs included.
 - Retries are free. Each message carries your own id. A message sent twice is stored once.
-- Saving is batched. Every 10 turn ends (an append with `turn_end: true` marks one), and when the session goes quiet for 10 minutes, the new turns are added to the session's document and memories are extracted from them. Fewer, bigger saves mean fewer extraction calls, so retain costs less.
+- Saving is batched. Every 10 turn ends (an append with `turn_end: true` marks one), and when the session goes quiet for 10 minutes, the new turns are added to the session's document and memories are extracted from them. Fewer, bigger saves mean fewer extraction calls, so retain costs less. Waiting is usually fine: the turns of the current session are already in the agent's context, its working memory, so memory only needs them for the sessions that come after.
 - There is no "close" call. A client that finishes and a client that crashes mid-turn end the same way: the session goes quiet and its last turns are saved.
 - Any server can take any request. Nothing lives in one server's memory. Saves are queued jobs, and a save that is retried writes the same turns once.
 
