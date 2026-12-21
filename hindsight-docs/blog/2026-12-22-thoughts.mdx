@@ -1,0 +1,111 @@
+---
+title: "Thoughts: memory that speaks up while your agent works"
+description: "With thoughts on, Hindsight follows a session as it happens and tells the agent what memory holds, at the step where it matters, with the source it comes from. On 61 coding tasks, Claude Code solved 48 on the first try with Hindsight, against 4 without memory."
+authors: [nicoloboschi]
+date: 2026-12-22T16:00:00Z
+slug: "2026/12/22/thoughts"
+hide_table_of_contents: true
+tags: [agent-memory, hindsight, coding-agents]
+---
+
+[Yesterday we released Sessions](/blog/2026/12/21/sessions-api): your agent sends the conversation as it happens, and Hindsight stores it, searches it and learns from it. We ended with a promise: to show what else a session can do once Hindsight follows the conversation as it happens.
+
+This is it. With **thoughts** on, Hindsight watches the session in the background. When memory holds something the agent needs at that step, a decision, a rule, what was tried before, it says so, once, with the sentence it comes from. Most of the time it stays quiet.
+
+On sdebench, 61 bug fixes where the right fix depends on a decision made in an earlier session, Claude Code solved **4** on the first try without memory and **48** with Hindsight thoughts.
+
+<!-- truncate -->
+
+## Why memory needs to speak up
+
+Every memory you can call waits to be called. Retain, recall and reflect all start with a question, and someone has to ask it.
+
+That works when the memory is the goal: "what did this customer say about the deadline?" The need is stated, so the agent searches.
+
+It works badly when the goal is something else. The agent is fixing a bug, and memory only helps along the way: "we decided paid orders can't be cancelled the same day." Nobody states that need. The agent doesn't know the decision exists, so it never asks. It reads the code, makes a reasonable guess and ships it.
+
+Our coding-agents plugin has always run one reflect when a session starts: Hindsight answers one question about the request before the agent begins. That covers what the request names. It can't cover what turns up later: the file the agent opens on step 12, the shortcut it is about to take on step 20.
+
+## What a thought looks like
+
+Here is one from our benchmark runs. The task: orders are being charged and cancelled on the same day, and some are stuck in their status. Claude Code had already written a fix, using its own guess of which status can move to which. Then a thought arrived with the map the team had decided on in an earlier session, and the agent answered it:
+
+> **Thanks to Hindsight thought #1**, I replaced my initial guess (`on_hold -> {paid, cancelled}`) with the originally-decided map (`on_hold -> {pending, cancelled}`, requiring the charge to settle via `pending` before re-paying).
+
+The decided map is what the task's hidden test checks.
+
+Two things make this work. The thought carries its source, quoted word for word from the stored session, so the agent can check it instead of trusting it. And the agent says, in one line in front of the user, what it did with each thought.
+
+## How it works
+
+A coding agent's plugin already sends every step to the session: the user's request, what the agent says, every tool call with its arguments, which files changed. With thoughts on, Hindsight also does this:
+
+1. **It picks the moments worth a check.** A new request is one: is there a recorded decision this request must respect, that it doesn't say itself? A batch of work is the other: the agent said something, or ran 5 actions, or a tool failed. A new request always wins, so the agent never gets a note about work it has moved past.
+2. **It runs one check in the background.** A check is one [reflect](/developer/reflect) call that may abstain: it searches memory for what the latest step needs and, most of the time, finds nothing worth saying and ends silently. A check makes at most three LLM calls, and the agent never waits for it.
+3. **It holds back anything that isn't new.** The same note twice, a reworded one, a note the agent already set aside, or one that only says all is well: none of these goes out.
+4. **It sends the note with the agent's next step**, with the document it came from and the sentence it quotes.
+5. **The agent answers it.** It **used** the thought, it **already had it**, it was **all clear** (right, but nothing to change here), or it was **outdated**. Hindsight stores that verdict on the thought, so you see, thought by thought, whether memory helped.
+
+Each session stands alone. Nothing carries over from one session's thoughts to the next, even for the same request; only memory does.
+
+The full details, timings and limits are in [Thoughts: memory that speaks up](/developer/sessions#thoughts-memory-that-speaks-up).
+
+## The numbers
+
+We ran Claude Code (Claude Sonnet 5) on [sdebench](https://github.com/hindsightai/agent-memory-benchmark), 61 bug-fix tasks on the boltons repo. Each task hides a rule that was decided in an earlier session or commit and that the code alone doesn't show. A hidden test checks the fix; when it fails, the agent gets another try.
+
+| Setup | Runs | Solved on the first try (of 61) | Extra tries | Claude cost per task | Time per task |
+|---|---|---|---|---|---|
+| No memory | 1 | 4 | 79 | $0.52 | 105 s |
+| Thoughts, as first shipped (hidden) in 1.3.3[^dates] | 3 | 41.3 (38–45) | 23.0 | $0.29 | 75 s |
+| **Thoughts in 1.4** | 3 | **47.7** (47–49) | 14.3 | $0.25 | 62 s |
+| One reflect at session start, on the 1.4 server | 3 | 49.7 (47–53) | 12.7 | $0.23 | 54 s |
+
+Ranges are the lowest and highest of the 3 runs.
+
+What we read in it:
+
+- **Memory is most of the difference.** Without it, Claude Code can't see the decisions these tasks depend on, so it solves 4 of 61 on the first try. With Hindsight it solves about 48, at half the Claude cost and in about half the time.
+- **Thoughts got much better this week**: from 41 to 48 first-try solves, with fewer retries, and faster.
+- **Thoughts and one reflect at the start are level.** Their ranges overlap. Reflect at the start is 2 tasks ahead on average and a little cheaper; thoughts was steadier between runs, and it was the only setup that solved every task in every run, if not always on the first try.
+
+The last point surprised us at first, and it is the best news in the table. Most of this week's work was on reflect itself, so that a check could tell what the agent is doing: the model that ranks what a search found now sees the actual work, not a generic question. Every reflect got better, including the one the plugin has always run at the start. If you use Hindsight with your coding agent today, updating gets you most of this gain with nothing to turn on.
+
+## Where thoughts helps, and where it is late
+
+Most tasks come out the same either way. A few don't:
+
+- **Thoughts wins when the rule matters in the middle of the work.** On a feature-flag task, the rule that matters is an exception for internal users, and nothing in the code hints at it. A thought brought it up while the agent was editing the hashing code: thoughts solved it on the first try in 3 of 3 runs, the reflect at the start in 0 of 3. On the order-status task above, 2 of 3 against 0 of 3.
+- **The reflect at the start wins when one answer up front is enough**, as on a rounding task: 3 of 3 against 0 of 3. There, thoughts did not raise the rule in time.
+- **Sometimes the thought is late.** On two tasks, running the same check again afterwards finds the right rule, but live the agent had finished and moved on before the thought arrived. Getting the first thought out faster is what we are working on next.
+
+## What it costs
+
+Thoughts runs on Hindsight's own models, not the agent's. In these runs memory's model calls added about $0.19 per task, on top of the $0.25 the agent spent: about $0.45 a task, against $0.52 with no memory, and a fix that is usually right the first time. Run on your own models, the check cost is what you pay for those.
+
+## Try it
+
+Thoughts is opt-in, on Claude Code and Codex, with [coding agents 0.10.1](/sdks/integrations/coding-agents) and a Hindsight 1.4 server. Add one line to `~/.hindsight/coding-agent.json`:
+
+```json
+{ "autoInject": "thoughts" }
+```
+
+Then work as usual. Thoughts show up in the agent's context as "Hindsight thought #N", and the agent says in its reply what it did with each one. The control plane's **Sessions** view shows every thought a session received, its source, and the agent's verdict.
+
+Hermes users can turn it on with `HINDSIGHT_THOUGHTS`. Any other client sets `thoughts` on a session through the [Sessions API](/developer/api/sessions).
+
+## How we measured
+
+- Agent: Claude Code with Claude Sonnet 5, one task at a time.
+- Hindsight server: main at the 1.4 release candidate, `retain_chunking` set to `scan`. Memory model gemma-4-26b-a4b and decision model hs-decide-1-flash, on our own GPUs.
+- Thoughts: the coding-agents plugin with `autoInject: "thoughts"`. Reflect at the start: the published coding-agents 0.8.8, the plugin's default.
+- The no-memory setup ran once; its gap to the others is far larger than any run-to-run difference.
+- While preparing these runs we fixed sdebench so its commits are dated before the sessions that discuss them, as in a real repo. Older sdebench results used the old dates and are not comparable with these.
+- The runs, with every task's trajectory, are in [the Agent Memory Benchmark](https://github.com/hindsightai/agent-memory-benchmark).
+
+- [Thoughts: memory that speaks up](/developer/sessions#thoughts-memory-that-speaks-up)
+- [Sessions API reference](/developer/api/sessions)
+- [Coding agents integration](/sdks/integrations/coding-agents)
+
+[^dates]: This run used sdebench before we fixed its commit dates (see How we measured). The fix changes when the decisions appear in the repo's history, not the tasks, so we show it as a reference for where thoughts started.
