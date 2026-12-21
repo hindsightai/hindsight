@@ -68,13 +68,13 @@ With 2 million messages across 13,448 sessions in one bank, the p99 was 81 ms an
 
 It stays flat because on Hindsight Cloud a bank's session messages live in [Memlake](/blog/2026/10/13/memlake), the same storage engine and text index as the rest of its memory. A search reads only the few index entries that match the query, not every session, so a bigger bank adds very little work per query. Most of the 40–55 ms you see is the trip through the API, not the search itself.
 
-The control plane's **Sessions** view shows the same. Here is one of our own Claude Code sessions, from the work on this launch, step by step: every model call and tool call with its timing, and one `grep` open with its input and output:
+The control plane's **Sessions** view shows the same. Here is one of our own Claude Code sessions, shipping a fix: its activity over the day, with the thoughts Hindsight sent marked on it, and one turn's trace, every model call and tool call with its timing and tokens, laid out as a timeline:
 
-<img alt="The Sessions view in the Hindsight control plane: a real Claude Code session's trace, each model call and tool call with its duration and tokens, and a grep tool call open with its input and output." src={useBaseUrl("/img/blog/sessions-trace.png")} />
+<img alt="The Sessions view in the Hindsight control plane: a real Claude Code session with a chart of its turns over the day and the thoughts it received, and the trace of one turn, each model call and tool call with its duration and tokens, shown as a list and as a timeline." src={useBaseUrl("/img/blog/sessions-trace.png")} />
 
-And a search for "failed tests" across every session of that bank: test runs the agents did (tool outputs) and what they said about them, from three sessions:
+And a search for "failed tests" across every session of that bank, matching the test runs inside tool outputs from five sessions:
 
-<img alt="Session search in the control plane: hits for 'failed tests' from three real coding-agent sessions, tool outputs and agent messages, each with its session, turn number and time." src={useBaseUrl("/img/blog/sessions-search.png")} />
+<img alt="Session search in the control plane: hits for failed tests from five real coding-agent sessions, all inside tool outputs, each with its session, turn number and time." src={useBaseUrl("/img/blog/sessions-search.png")} />
 
 ## How a session works
 
