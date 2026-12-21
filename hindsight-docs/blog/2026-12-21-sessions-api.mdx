@@ -163,7 +163,7 @@ for memory in result.results:
     print(memory.text)
 ```
 
-What comes back is the fact from that first session: fixtures are per test, since a shared user row made the login test flaky. The agent goes straight to the shared `merchant` fixture instead of trying a longer timeout first, the step the first session wasted time on. Search over the raw turns could find Monday's words, if the agent thought to look for them. Memory hands over the conclusion.
+What comes back is the fact from that first session: fixtures are per test, since a shared user row made the login test flaky. The agent goes straight to the shared `merchant` fixture instead of trying a longer timeout first, the step the first session wasted time on. Search over the raw turns could find those words, if the agent thought to look for them. Memory hands over the conclusion.
 
 ## Scan: memories that keep each task whole
 
