@@ -54,7 +54,7 @@ Each turn keeps its role, its text, the tool calls with their arguments and each
 
 ### Search that stays fast as you grow
 
-We tested session search with realistic coding-agent sessions on the same kind of setup Hindsight runs on: three search servers, with every request going through the full API. We filled a single bank with 20,000 messages, then 200,000, then 2 million, and measured search at each size. Each search covered every session in the bank, not just one.
+We tested session search on Hindsight Cloud, from a normal account, with realistic coding-agent sessions: three search servers, with every request going through the full API.[^bench] We filled a single bank with 20,000 messages, then 200,000, then 2 million, and measured search at each size. Each search covered every session in the bank, not just one.
 
 | Messages in the bank | Sessions | Median search | p99 search | Searches per second |
 |--:|--:|--:|--:|--:|
@@ -64,7 +64,7 @@ We tested session search with realistic coding-agent sessions on the same kind o
 
 We indexed **2 million messages across 13,448 sessions** in one bank and measured a **p99 search latency of 81 ms**, with a median of 56 ms. That's 100× more data than our smallest test, yet search barely moved: the median went from 46 ms to 56 ms, and the slowest 1% of searches stayed in the low 80s. Not one request failed in any run.
 
-It stays flat because session messages are stored and indexed the same way as the rest of a bank's memory. A search reads only the few index entries that match the query, not every session, so a bigger bank adds very little work per query. Most of the 40–55 ms you see is the trip through the API, not the search itself.
+It stays flat because on Hindsight Cloud a bank's session messages live in [Memlake](/blog/2026/10/13/memlake), the same storage engine and text index as the rest of its memory. A search reads only the few index entries that match the query, not every session, so a bigger bank adds very little work per query. Most of the 40–55 ms you see is the trip through the API, not the search itself.
 
 
 The control plane's **Sessions** view shows the same. Here is one of our own Claude Code sessions, from the work on this launch, step by step: every model call and tool call with its timing, and one `grep` open with its input and output:
@@ -219,3 +219,5 @@ Tomorrow we will show what else a session can do once Hindsight follows the conv
 - [Sessions: how they work](/developer/sessions)
 - [Sessions API reference](/developer/api/sessions)
 - [`retain_chunking`](/developer/api/memory-banks#retain-chunking)
+
+[^bench]: Measured on Hindsight Cloud with a normal account, on a bank stored in Memlake that was warm (recently used, so its index was already loaded) when the searches ran. A cold bank, or a self-hosted server on Postgres, will have different numbers.
