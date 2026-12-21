@@ -22,6 +22,10 @@ to start a new one.
   gap in the line or just above it (`"labelPosition": "above"`). A `bracket` under a run of cells says
   "these, together".
 
+- **Numbers are charts, not tables.** Put measurements in a Giotto `chart` block (`hbar` to compare
+  setups, `bar` for a few sizes or versions), with `lit` on the one the text is about. The reference
+  charts are `figures/blog/session-search-speed.json` and `figures/blog/session-search-amb.json`.
+
 ## Colors
 
 | Role | Light | Dark |
