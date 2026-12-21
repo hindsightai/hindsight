@@ -7,7 +7,7 @@
    "x": 0,
    "y": 0,
    "label": {
-    "title": "Raw log, session search, learning",
+    "title": "Raw log, Hindsight session search, Hindsight learning",
     "note": "same Hermes agent, Claude Haiku 5.5"
    },
    "children": [
@@ -41,8 +41,8 @@
      "unit": "%",
      "labels": [
       "Raw log",
-      "Session search",
-      "Hindsight"
+      "Hindsight session search",
+      "Hindsight learning"
      ],
      "values": [
       70.3,
@@ -50,7 +50,7 @@
       71.3
      ],
      "lit": [
-      "Session search"
+      "Hindsight session search"
      ]
     }
    ]
@@ -75,8 +75,8 @@
      "unit": "%",
      "labels": [
       "Raw log",
-      "Session search",
-      "Hindsight"
+      "Hindsight session search",
+      "Hindsight learning"
      ],
      "values": [
       92.0,
@@ -84,7 +84,7 @@
       91.8
      ],
      "lit": [
-      "Session search"
+      "Hindsight session search"
      ]
     }
    ]
@@ -108,8 +108,8 @@
      "kind": "hbar",
      "labels": [
       "Raw log",
-      "Session search",
-      "Hindsight"
+      "Hindsight session search",
+      "Hindsight learning"
      ],
      "values": [
       0.333,
@@ -117,7 +117,7 @@
       0.515
      ],
      "lit": [
-      "Hindsight"
+      "Hindsight learning"
      ]
     }
    ]
