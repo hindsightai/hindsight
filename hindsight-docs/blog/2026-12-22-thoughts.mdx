@@ -139,11 +139,11 @@ We measured on [sdebench](https://github.com/hindsightai/agent-memory-benchmark)
 Real sessions rarely hold one task. You fix a bug, then ask for the next thing, and the next. So we chained the 61 tasks five at a time into Claude Code sessions (Claude Sonnet 5). Each task starts from a fresh copy of its repo and is graded on its own hidden test, but the session goes on.
 
 <ThemedImage
-  alt="Claude Code with Sonnet 5, 61 bug fixes chained five per session, 3 runs each. Solved on the first try: on the first task of a session, classic memory 89% and Thoughts 83%; on every later task, classic memory 15% and Thoughts 80%. Below, four comparisons, classic against Thoughts: first-try solves of 61, 18 against 49.3; extra tries after a failed test, 55.3 against 11.7; Claude cost per task, $1.40 against $0.60; time per task, 89 against 65 seconds."
+  alt="Claude Code with Sonnet 5, 61 bug fixes chained five per session, 3 runs each. Solved on the first try: on the first task of a session, no memory 8%, classic memory 89% and Thoughts 83%; on every later task, no memory 5%, classic memory 15% and Thoughts 80%. Below, four comparisons of no memory, classic and Thoughts: first-try solves of 61, 3.7, 18 and 49.3; extra tries after a failed test, 76, 55.3 and 11.7; Claude cost per task, $1.71, $1.40 and $0.60; time per task, 149, 89 and 65 seconds."
   sources={{ light: useBaseUrl("/img/blog/thoughts-five.svg"), dark: useBaseUrl("/img/blog/thoughts-five-dark.svg") }}
 />
 
-Classic memory runs one reflect on the session's first message. On the first task it does as well as Thoughts. From the second task on it collapses: it ran once, for a request that is no longer the one being worked on. Thoughts follows the work, so it holds at about 80% whatever the task's place.
+Without memory, Claude Code solves almost nothing on the first try, at any place in the session: these tasks hide rules the code doesn't show. Classic memory runs one reflect on the session's first message. On the first task it does as well as Thoughts. From the second task on it collapses: it ran once, for a request that is no longer the one being worked on. Thoughts follows the work, so it holds at about 80% whatever the task's place.
 
 Take the second task of one session, a feature-flag bug. With classic memory, the agent fixed it from the code, the hidden test failed, and only then did it ask memory, which had held the missing rule all along.
 
