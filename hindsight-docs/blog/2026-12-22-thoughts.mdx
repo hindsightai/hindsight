@@ -109,14 +109,14 @@ Each session stands alone: only memory carries over, not one session's thoughts.
 
 ### How selective it is
 
-We've had Thoughts on in our own coding agents for a week. Across 824 real sessions (December 16 to 22), the agents sent Hindsight 106,953 messages:
+We've had Thoughts on in our own coding agents for a week: 824 real sessions, December 16 to 22, with 106,953 messages from the agents. Hindsight checked 11,770 moments and sent 5,150 thoughts, about one every 21 messages. More than half of the checks sent nothing: a quarter found nothing worth saying, and a third wrote a note that was held back as a repeat of something already sent, reworded, or already set aside by the agent.
 
-- Hindsight checked **11,770 moments**, about one every 9 messages.
-- **25%** of checks found nothing worth saying, and **32%** wrote a note that was held back as a repeat: something already sent, reworded, or already set aside by the agent. **44%** sent a thought: 5,150 in all, about **one every 21 messages**.
-- From the moment Hindsight saw a step to the thought being ready took a median of **10 seconds** (22 at the 90th percentile). It then rode in with the agent's next step, a median of 4.5 seconds later.
-- Of the thoughts the agent answered: **8%** changed what it did, **31%** it already knew, **54%** were right but changed nothing, and **7%** it rejected as outdated.
+<ThemedImage
+  alt="Thoughts in our own coding agents, December 16 to 22: 824 sessions and 106,953 messages. One thought every 21 messages, and one check every 9. From the step to the thought: a median of 10 seconds, 22 at the 90th percentile, then the thought rides in with the agent's next step. What 11,770 checks did: 44% sent a thought, 32% were held back as a repeat, 25% had nothing to say. How the agent answered the thoughts: used it 8%, already knew 31%, all clear 54%, outdated 7%."
+  sources={{ light: useBaseUrl("/img/blog/thoughts-week.svg"), dark: useBaseUrl("/img/blog/thoughts-week-dark.svg") }}
+/>
 
-Most thoughts confirm what the agent is already doing; that costs a few lines of context, not a wrong turn. The ones that matter are rare, and when they come they decide the task: on the benchmark below, where every task hides a rule, they are the difference between 18 and 49. Raising the share of thoughts that change something, without missing those, is what we tune next.
+Of the thoughts the agent answered, 8% changed what it did, 31% it already knew, 54% were right but changed nothing, and 7% it rejected as outdated. Most thoughts confirm what the agent is already doing; that costs a few lines of context, not a wrong turn. The ones that matter are rare, and when they come they decide the task: on the benchmark below, where every task hides a rule, they are the difference between 18 and 49. Raising the share of thoughts that change something, without missing those, is what we tune next.
 
 Every session's page in the control plane shows this funnel, on its **Thoughts** tab. Here is one of ours, a few days of work on Hindsight itself in Claude Code: 1,150 messages, and 28 thoughts.
 
@@ -134,23 +134,14 @@ Here is a real one from our own work on Hindsight. The agent was closing an issu
 
 We measured on [sdebench](https://github.com/hindsightai/agent-memory-benchmark): 61 bug fixes on the boltons repo. Each task hides a rule that was decided in an earlier session or commit, and the code alone doesn't show it. A hidden test checks the fix; when it fails, the agent gets the failure and another try. We count the tasks solved on the first try. Every run, with every task's trajectory, is public on [agentmemorybenchmark.ai](https://agentmemorybenchmark.ai).
 
-<ThemedImage
-  alt="Left: Claude Code, 5 tasks per session, share of tasks solved on the first try. First task: classic memory 89%, thoughts 83%. Every later task: classic memory 15%, thoughts 80%. Right: Hermes with GPT-5.6 Luna, tasks of 61 solved on the first try: no memory 6, recall on every turn 27.3, thoughts 49.3."
-  sources={{ light: useBaseUrl("/img/blog/thoughts-long.svg"), dark: useBaseUrl("/img/blog/thoughts-long-dark.svg") }}
-/>
-
 ### Five tasks per session: 49 against 18
 
 Real sessions rarely hold one task. You fix a bug, then ask for the next thing, and the next. So we chained the 61 tasks five at a time into Claude Code sessions (Claude Sonnet 5). Each task starts from a fresh copy of its repo and is graded on its own hidden test, but the session goes on.
 
-| Claude Code, 5 tasks per session | Classic memory | Thoughts |
-|---|---|---|
-| First task of a session | 89% | 83% |
-| **Every later task** | 15% | **80%** |
-| Solved on the first try (of 61) | 18.0 | **49.3** |
-| Extra tries | 55.3 | **11.7** |
-| Claude cost per task | $1.40 | **$0.60** |
-| Time per task | 89 s | **65 s** |
+<ThemedImage
+  alt="Claude Code with Sonnet 5, 61 bug fixes chained five per session, 3 runs each. Solved on the first try: on the first task of a session, classic memory 89% and Thoughts 83%; on every later task, classic memory 15% and Thoughts 80%. Below, four comparisons, classic against Thoughts: first-try solves of 61, 18 against 49.3; extra tries after a failed test, 55.3 against 11.7; Claude cost per task, $1.40 against $0.60; time per task, 89 against 65 seconds."
+  sources={{ light: useBaseUrl("/img/blog/thoughts-five.svg"), dark: useBaseUrl("/img/blog/thoughts-five-dark.svg") }}
+/>
 
 Classic memory runs one reflect on the session's first message. On the first task it does as well as Thoughts. From the second task on it collapses: it ran once, for a request that is no longer the one being worked on. Thoughts follows the work, so it holds at about 80% whatever the task's place.
 
@@ -162,11 +153,10 @@ You could argue that we're being unfair to the classic plugin. It recalls once p
 
 That's exactly how our [Hermes](/sdks/integrations/hermes) integration already works. So we tested that too: the same 61 tasks, one per session, on Hermes with GPT-5.6 Luna, a different agent and a different model. As it ships, the Hermes plugin runs a recall on every turn. (Recall, not reflect: it puts the memories it finds in context, without the reasoning step.)
 
-| Hermes, GPT-5.6 Luna | No memory | Recall on every turn | Thoughts |
-|---|---|---|---|
-| Solved on the first try (of 61) | 6.0 | 27.3 | **49.3** |
-| Extra tries | 78.7 | 38.0 | **11.7** |
-| Time per task | 93 s | 87 s | **73 s** |
+<ThemedImage
+  alt="Hermes with GPT-5.6 Luna, one task per session, 3 runs each. Solved on the first try, of 61: no memory 6, recall on every message 27.3, Thoughts 49.3. Extra tries after a failed test: 78.7, 38 and 11.7. Time per task: 93, 87 and 73 seconds."
+  sources={{ light: useBaseUrl("/img/blog/thoughts-hermes.svg"), dark: useBaseUrl("/img/blog/thoughts-hermes-dark.svg") }}
+/>
 
 Retrieving on every message helps: 27 first-try solves against 6 without memory. But each recall still searches with the user's message, and within a turn the agent does many things that message never mentions. Thoughts searches with what the agent is doing, and solved 49. It was ahead on 24 tasks by two runs or more, and recall on none.
 
@@ -178,7 +168,7 @@ With one task per Claude Code session, the easiest case for classic memory, the 
 
 Running a second reasoning loop obviously costs money. What surprised us was how much money it could save on the main agent.
 
-Thoughts runs on Hindsight's own models, not your agent's: small ones, here Gemma 4 26B and our decision model. Most checks end silently after a cheap search, and a check never makes more than three LLM calls. In the one-task runs, where we recorded both bills, a task cost $0.45 in total with Thoughts against $0.42 with classic memory (Claude plus Hindsight): a few cents more.
+Thoughts runs on Hindsight's own models, not your agent's: small ones, here Gemma 4 26B and our decision model. More than half of the checks send nothing, and a check never makes more than three LLM calls. In the one-task runs, where we recorded both bills, a task cost $0.45 in total with Thoughts against $0.42 with classic memory (Claude plus Hindsight): a few cents more.
 
 In five-task sessions, Claude's cost per task fell from $1.40 to $0.60, 57% less. An agent that knows the rule stops paying the main model to guess, fail and retry. That figure is Claude's alone: these runs didn't record Hindsight's bill per task.
 
