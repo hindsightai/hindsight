@@ -86,7 +86,7 @@ We measured on [sdebench](https://github.com/hindsightai/agent-memory-benchmark)
 Real sessions rarely hold one task. You fix a bug, then ask for the next thing, and the next. So we chained the 61 tasks five at a time into Claude Code sessions (Claude Sonnet 5): each task starts from a fresh copy of its repo and is graded on its own hidden test, but the session goes on.
 
 <ThemedImage
-  alt="Left: Claude Code, 5 tasks per session, share of tasks solved on the first try by their place in the session. Reflect at the start: 89%, 3%, 14%, 22%, 21%. Thoughts: 83%, 72%, 89%, 72%, 87%. Right: Hermes with GPT-5.6 Luna, one task per session, tasks of 61 solved on the first try: no memory 4, recall 27.3, thoughts 49.3."
+  alt="Left: Claude Code, 5 tasks per session, share of tasks solved on the first try by their place in the session. Reflect at the start: 89%, 3%, 14%, 22%, 21%. Thoughts: 83%, 72%, 89%, 72%, 87%. Right: Hermes with GPT-5.6 Luna, one task per session, tasks of 61 solved on the first try: no memory 6, recall 27.3, thoughts 49.3."
   sources={{ light: useBaseUrl("/img/blog/thoughts-long.svg"), dark: useBaseUrl("/img/blog/thoughts-long-dark.svg") }}
 />
 
@@ -109,9 +109,9 @@ Thoughts is not tied to Claude Code. We ran the same 61 tasks, one per session, 
 
 | Hermes, GPT-5.6 Luna | No memory | Recall on every turn | Thoughts |
 |---|---|---|---|
-| Solved on the first try (of 61) | 4 | 27.3 (27–28) | **49.3** (49–50) |
-| Extra tries | 79 | 38.0 | **11.7** |
-| Time per task | 94 s | 87 s | **73 s** |
+| Solved on the first try (of 61) | 6.0 (4–8) | 27.3 (27–28) | **49.3** (49–50) |
+| Extra tries | 78.7 | 38.0 | **11.7** |
+| Time per task | 93 s | 87 s | **73 s** |
 
 Recall on every turn still searches with your message, not with what the agent is doing at that moment. Thoughts was ahead on 24 tasks by two runs or more, and recall on none.
 
@@ -185,7 +185,7 @@ Any other agent can do the same through the [Sessions API](/developer/api/sessio
 - Five tasks per session: the 61 tasks in a fixed shuffle, 12 sessions of 5 and one of 6, continued with `claude --continue`. Each task gets a fresh copy of its repo and its own memory bank; from the second task on, the prompt says a new task starts.
 - Hindsight server: main at the 1.4 release candidate, `retain_chunking` set to `scan`. Memory model gemma-4-26b-a4b and decision model hs-decide-1-flash, on our own GPUs.
 - Thoughts: the coding-agents plugin with `autoInject: "thoughts"`. Reflect at the start: the published coding-agents 0.8.8, the plugin's default.
-- Three runs per setup, except no memory (one run each on Claude Code and Hermes): its gap to the others is far larger than any run-to-run difference.
+- Three runs per setup, except no memory on Claude Code (one run): its gap to the others is far larger than any run-to-run difference.
 - While preparing these runs we fixed sdebench so its commits are dated before the sessions that discuss them, as in a real repo. Older sdebench results used the old dates and are not comparable with these.
 - The runs, with every task's trajectory, are in [the Agent Memory Benchmark](https://github.com/hindsightai/agent-memory-benchmark).
 
