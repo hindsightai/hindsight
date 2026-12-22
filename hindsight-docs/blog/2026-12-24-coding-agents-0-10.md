@@ -1,0 +1,163 @@
+---
+title: "What's new in Hindsight Coding Agents 0.10"
+description: Every coding agent now saves through Hindsight Sessions at a fraction of the cost, Amp and oh-my-openagent join the list, reflect shows its sources, related repos can share their memory, and a long round of fixes for the Hindsight memory plugin for coding agents
+authors: [nicoloboschi]
+date: 2026-12-24
+hide_table_of_contents: true
+tags: [release, coding-agents]
+image: /img/blog/coding-agents-050-four-harnesses.png
+---
+
+Version 0.10 of [Hindsight Coding Agents](/sdks/integrations/coding-agents) saves every conversation through [Sessions](/blog/2026/12/21/sessions-api), the new storage layer in Hindsight 1.4. That cuts the model calls spent learning from a conversation by up to 80%, and it works in every agent the plugin supports. Amp and oh-my-openagent are new on that list. Reflect can now show which memories an answer came from, and a few related repositories can read each other's memories. Read [what changed by default](#what-changed-by-default) before you update.
+
+<!-- truncate -->
+
+- [**Every conversation saved through Sessions**](#every-conversation-saved-through-sessions): Far fewer model calls, in every agent.
+- [**Amp and oh-my-openagent**](#amp-and-oh-my-openagent): Two new agents, 24 in all.
+- [**Reflect shows its sources**](#reflect-shows-its-sources): The agent can check which memories an answer came from.
+- [**Memory shared by related repos**](#memory-shared-by-related-repos): Read a small group of repos together, and tell two repos with the same name apart.
+- [**Thoughts (opt-in)**](#thoughts-opt-in): Hindsight follows the session and speaks up when memory holds something the work needs.
+- [**Choosing what is saved and shown**](#choosing-what-is-saved-and-shown): Memory only in git repos, no tool lines, quieter notices.
+- [**Tokens and proxies**](#tokens-and-proxies): A token per server from the environment, headers that renew themselves.
+- [**What changed by default**](#what-changed-by-default): Sessions on, a floor on page search.
+- [**Other changes**](#other-changes): Fixes for opencode, Pi, Claude Code on Windows, macOS folder names, and more.
+
+## Every conversation saved through Sessions
+
+Until now the plugin saved one retain per turn. Each one ran its own fact extraction and consolidation, and consolidation is most of the cost.
+
+Now the plugin sends the turns to a session, and Hindsight saves them itself, several at a time: every 10 messages, or once the session has been quiet for 10 minutes. In our test (a 20-turn chat at a normal pace, run through the Hermes plugin, which saves the same way) the conversation went from 20 retains and 168 model calls to 2 retains and 29 calls, about 80% fewer tokens, with about the same facts learnt.
+
+This works in every agent, with nothing to turn on. Claude Code and Codex stream each transcript line as it is written. The other agents send the new turns at the end of each turn. The full history also stays in the session, so you can read it back and search it, tool calls included.
+
+One trade-off: the last few messages of a session reach memory once the session goes quiet, not right away. A server from before Sessions, or one with them turned off, answers 404, and the plugin falls back to one retain per turn. `"sessionsApi": false` keeps the old way.
+
+## Amp and oh-my-openagent
+
+Two new agents, each with its own install target:
+
+```bash
+npx @vectorize-io/hindsight-coding-agents install amp
+npx @vectorize-io/hindsight-coding-agents install omo
+```
+
+- **Amp** gets one plugin file that Amp runs on start. The bank follows the workspace Amp has open, and a save that failed before Amp closed is retried on the next start.
+- **oh-my-openagent** (the native `omo` CLI, 5.x) loads the same extension as Pi from its own folder. `install omo --import-conversations` brings in your past sessions.
+
+Both get the control plane logo on the documents they save.
+
+## Reflect shows its sources
+
+`hindsight_reflect` used to return only the answer, so the agent could not check where it came from. With `"reflectIncludeSources": true`, it returns the answer and the memories behind it, each with its id, document and text. The agent can then open the source instead of trusting a summary.
+
+`hindsight_ingest_document` also takes an optional list of entities now, so a saved note can name the hosts, people and services it is about.
+
+## Memory shared by related repos
+
+`recallTags` could read one repo or the whole bank. Some work spans a few repos: a core module and its plugins, a set of dotfiles and notes. `recallTagGroups` lists repos that read together:
+
+```json
+{
+  "recallTags": ["project:{gitProject}"],
+  "recallTagGroups": [
+    ["project:mod-core", "project:mod-prompts"],
+    ["project:dotfiles", "project:notes"]
+  ]
+}
+```
+
+A session in `mod-core` now also reads `mod-prompts`, and nothing else.
+
+`{gitProject}` is the folder name, so `acme/tools` and `example/tools` both became `project:tools`. The new placeholders `{gitOwner}`, `{gitRepoFullName}` and `{repoUrl}` come from the repo's `origin` remote and work in the bank id and in every tag and metadata setting. Credentials in the remote URL are removed first, so they never reach a tag or a bank id. See [recording where a memory came from](/sdks/integrations/coding-agents#recording-where-a-memory-came-from).
+
+## Thoughts (opt-in)
+
+Recall at the start of a prompt only knows the prompt. With `"autoInject": "thoughts"`, Hindsight follows the session as it happens: the request, the tool calls, the failures. When memory holds something the work needs at that step, like a past decision or why the same test failed last week, it sends the agent a short thought. The agent tells you in one line whether it used it, already knew it, or found it outdated, and that answer steers what Hindsight sends next. You can see every thought and answer in the control plane.
+
+Thoughts work in Claude Code and Codex, and cost model calls on the server, so they stay off by default. Run `install` again after turning them on.
+
+## Choosing what is saved and shown
+
+- **`requireGitRepo: true`** keeps memory to git repositories. Anywhere else the plugin does nothing and creates no bank.
+- **`retainActions: false`** leaves the tool call lines (`Bash npm test`) out of saved sessions. What you and the agent said is still saved. A long Codex session can be mostly these lines, and they can carry command arguments.
+- **`showHookNotices: false`** hides the session banner and the preview of what was injected. Failures still show. Set it under `harnesses.codex` to quiet only Codex, which shows every notice as a warning box.
+
+## Tokens and proxies
+
+- **`apiTokenEnv`** names the environment variable that holds the token, so the secret stays out of the config file. It works per agent, per folder and per bank, so a work folder and a personal one can each use their own server and token.
+- **`apiHeadersCommand`** gets a header value by running a command, for a credential that expires mid-session, like a Cloudflare Access app behind SSO. The command runs again when the server answers 401 or 403, or redirects to a login page, and the request is retried. Before this, a write that hit the login redirect was lost.
+- **`apiHeaders` are never sent to another host** when the server redirects.
+
+## What changed by default
+
+- **Sessions are on.** Every agent saves through the sessions API when the server supports it. See [above](#every-conversation-saved-through-sessions).
+- **Page search has a floor.** Without one, every search returned the closest page even when it had nothing to do with the question. `pageSearchMinScores` now defaults to `{"semantic": 0.55}`, which fits the server's default embedding model. With another embedding model, lower it if real questions stop finding their pages, or set `{}` to turn the floor off. When nothing is left, `hindsight_search_pages` says no relevant page was found.
+
+## Other changes
+
+- **opencode waits for the last save before it exits**, and opencode 2 saves sessions it already had open after a plugin reload.
+- **Pi, senpi and oh-my-openagent save their transcripts** again.
+- **Forked sessions** no longer save their copied history twice, on either save path.
+- **A reply flushed after the Stop hook** no longer replaces the whole saved session.
+- **The session preamble goes out once**, even after the agent restarts, and Claude Code no longer gets the full tool guide twice on the first turn.
+- **Searches use your words**, not the wrapper text T3 Code and Orca put around them.
+- **"Yesterday" means your yesterday**: recall sends your local time, so relative dates follow your day, not UTC's.
+- **Claude Code desktop side sessions and CI events** are no longer saved as memory.
+- **Claude Code is found on Windows**, and the MCP server starts when launched through a symlink.
+- **One folder maps to one bank on macOS**, whatever Unicode form its name comes in.
+- **A coding agent no longer changes how other clients on a shared bank extract facts.**
+- **dsh keeps its memory during autonomous goal rounds.**
+- **Very long transcript lines** are read in linear time, and a session turn over 512 MB no longer blocks saving.
+
+## Updating
+
+The plugin updates itself: once a day a session start checks npm and installs a newer version (`autoUpdate`, on by default). To update now:
+
+```bash
+npx @vectorize-io/hindsight-coding-agents@latest install
+```
+
+Saving through Sessions needs Hindsight 1.4 or Hindsight Cloud. See [Install](/sdks/integrations/coding-agents#install) for every option, and the [configuration reference](/sdks/integrations/coding-agents#reference) for the full list of settings.
+
+<details>
+<summary>Every change in this release</summary>
+
+| Change | Pull request | Issues |
+| --- | --- | --- |
+| Sessions on by default (Claude Code, Codex) | [#7613](https://github.com/vectorize-io/hindsight/pull/7613) | |
+| Every agent saves through the sessions API | [#7759](https://github.com/vectorize-io/hindsight/pull/7759) | |
+| Amp | [#7619](https://github.com/vectorize-io/hindsight/pull/7619) | [#6190](https://github.com/vectorize-io/hindsight/issues/6190) |
+| oh-my-openagent (`install omo`) | [#7725](https://github.com/vectorize-io/hindsight/pull/7725) | [#5912](https://github.com/vectorize-io/hindsight/issues/5912) |
+| Reflect sources, ingest entities, `recallTagGroups`, git origin placeholders | [#7728](https://github.com/vectorize-io/hindsight/pull/7728) | [#7270](https://github.com/vectorize-io/hindsight/issues/7270), [#7271](https://github.com/vectorize-io/hindsight/issues/7271), [#7037](https://github.com/vectorize-io/hindsight/issues/7037), [#7597](https://github.com/vectorize-io/hindsight/issues/7597) |
+| Thoughts | [#7539](https://github.com/vectorize-io/hindsight/pull/7539), [#7640](https://github.com/vectorize-io/hindsight/pull/7640), [#7720](https://github.com/vectorize-io/hindsight/pull/7720) | |
+| `requireGitRepo` | [#7662](https://github.com/vectorize-io/hindsight/pull/7662) | [#7452](https://github.com/vectorize-io/hindsight/issues/7452) |
+| `retainActions` | [#7678](https://github.com/vectorize-io/hindsight/pull/7678) | [#7588](https://github.com/vectorize-io/hindsight/issues/7588) |
+| `showHookNotices` | [#7669](https://github.com/vectorize-io/hindsight/pull/7669) | [#7530](https://github.com/vectorize-io/hindsight/issues/7530) |
+| `apiTokenEnv` | [#7679](https://github.com/vectorize-io/hindsight/pull/7679) | [#7462](https://github.com/vectorize-io/hindsight/issues/7462) |
+| `apiHeadersCommand`, writes kept through a login redirect | [#7670](https://github.com/vectorize-io/hindsight/pull/7670) | [#7286](https://github.com/vectorize-io/hindsight/issues/7286) |
+| `apiHeaders` never sent to another host | [#7726](https://github.com/vectorize-io/hindsight/pull/7726) | [#7675](https://github.com/vectorize-io/hindsight/issues/7675) |
+| `pageSearchMinScores` | [#7576](https://github.com/vectorize-io/hindsight/pull/7576), [#7642](https://github.com/vectorize-io/hindsight/pull/7642) | [#6253](https://github.com/vectorize-io/hindsight/issues/6253) |
+| Page search floor on by default | [#7650](https://github.com/vectorize-io/hindsight/pull/7650) | [#5721](https://github.com/vectorize-io/hindsight/issues/5721) |
+| opencode waits for the last save | [#7707](https://github.com/vectorize-io/hindsight/pull/7707) | [#7671](https://github.com/vectorize-io/hindsight/issues/7671) |
+| opencode 2 saves sessions open across a reload | [#7668](https://github.com/vectorize-io/hindsight/pull/7668) | [#7463](https://github.com/vectorize-io/hindsight/issues/7463) |
+| Pi, senpi, oh-my-openagent save transcripts | [#7647](https://github.com/vectorize-io/hindsight/pull/7647) | [#7070](https://github.com/vectorize-io/hindsight/issues/7070), [#7215](https://github.com/vectorize-io/hindsight/issues/7215) |
+| Forks don't re-save copied history | [#7651](https://github.com/vectorize-io/hindsight/pull/7651) | [#7605](https://github.com/vectorize-io/hindsight/issues/7605) |
+| A late reply doesn't replace the session | [#7654](https://github.com/vectorize-io/hindsight/pull/7654) | [#7347](https://github.com/vectorize-io/hindsight/issues/7347) |
+| Session preamble once, across restarts | [#7672](https://github.com/vectorize-io/hindsight/pull/7672) | [#7039](https://github.com/vectorize-io/hindsight/issues/7039) |
+| No second tool guide on turn 1 | [#7655](https://github.com/vectorize-io/hindsight/pull/7655) | [#7222](https://github.com/vectorize-io/hindsight/issues/7222) |
+| Search with the user's words (T3 Code, Orca) | [#7676](https://github.com/vectorize-io/hindsight/pull/7676) | [#7063](https://github.com/vectorize-io/hindsight/issues/7063) |
+| Local `query_timestamp` on recall | [#7666](https://github.com/vectorize-io/hindsight/pull/7666) | [#7276](https://github.com/vectorize-io/hindsight/issues/7276) |
+| Skip Claude Code desktop side sessions and CI events | [#7649](https://github.com/vectorize-io/hindsight/pull/7649) | [#7262](https://github.com/vectorize-io/hindsight/issues/7262) |
+| Claude Code on Windows | [#7652](https://github.com/vectorize-io/hindsight/pull/7652) | [#7547](https://github.com/vectorize-io/hindsight/issues/7547) |
+| MCP server through a symlink | [#7648](https://github.com/vectorize-io/hindsight/pull/7648) | [#7028](https://github.com/vectorize-io/hindsight/issues/7028) |
+| NFC folder names on macOS | [#7673](https://github.com/vectorize-io/hindsight/pull/7673) | [#7268](https://github.com/vectorize-io/hindsight/issues/7268) |
+| Don't change other clients' extraction on a shared bank | [#7659](https://github.com/vectorize-io/hindsight/pull/7659) | [#7020](https://github.com/vectorize-io/hindsight/issues/7020) |
+| dsh memory during goal rounds | [#7680](https://github.com/vectorize-io/hindsight/pull/7680) | [#7033](https://github.com/vectorize-io/hindsight/issues/7033) |
+| Linear-time JSONL reading | [#7656](https://github.com/vectorize-io/hindsight/pull/7656) | [#7189](https://github.com/vectorize-io/hindsight/issues/7189) |
+| Stream the session sync read past 512 MB | [#7711](https://github.com/vectorize-io/hindsight/pull/7711) | [#7658](https://github.com/vectorize-io/hindsight/issues/7658) |
+| Git-log document found by its source tag | [#7663](https://github.com/vectorize-io/hindsight/pull/7663) | [#7214](https://github.com/vectorize-io/hindsight/issues/7214) |
+| One page scope sentence for a mapped bank | [#7657](https://github.com/vectorize-io/hindsight/pull/7657) | [#7058](https://github.com/vectorize-io/hindsight/issues/7058) |
+| Deepen frees its bank lease before waiting | [#7665](https://github.com/vectorize-io/hindsight/pull/7665) | [#7237](https://github.com/vectorize-io/hindsight/issues/7237) |
+| Codex survey outside trusted dirs | [#7674](https://github.com/vectorize-io/hindsight/pull/7674) | |
+
+</details>
