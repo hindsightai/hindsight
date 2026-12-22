@@ -3605,6 +3605,9 @@ class HindsightMemoryProvider(MemoryProvider):
 
     def shutdown(self) -> None:
         logger.debug("Hindsight shutdown: stopping writer + waiting for background threads")
+        # A chat that ended mid-turn must not keep claiming tool results for its session id.
+        with _live_providers_lock:
+            _live_providers.discard(self)
         # Ship turns still waiting for the retain_every_n_turns cadence. Skipped on a
         # cadence boundary: overwrite mode keeps every turn buffered, all already sent.
         if self._turn_counter % self._retain_every_n_turns:
