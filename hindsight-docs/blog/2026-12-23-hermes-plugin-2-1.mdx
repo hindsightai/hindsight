@@ -11,7 +11,7 @@ image: /img/blog/hermes-agent-memory.png
 
 import YouTubeVideo from "@site/src/components/YouTubeVideo";
 
-Version 2.1 of the Hindsight memory provider for [Hermes Agent](https://github.com/NousResearch/hermes-agent) saves your conversations through [Sessions](/blog/2026/12/21/sessions-api), the storage layer we shipped in Hindsight 1.4. Hindsight now saves several turns at a time instead of one call per turn, and in our test the same chat took about a fifth of the input tokens to remember. You can also turn on live thoughts: Hindsight follows the conversation and tells the agent when what it is doing conflicts with what memory holds. And a long round of fixes keeps recalled memory, attachments and Hermes' own notices out of the bank.
+Version 2.1 (now 2.1.2) of the Hindsight memory provider for [Hermes Agent](https://github.com/NousResearch/hermes-agent) saves your conversations through [Sessions](/blog/2026/12/21/sessions-api), the storage layer we shipped in Hindsight 1.4. Hindsight now saves several turns at a time instead of one call per turn, and in our test the same chat took about a fifth of the input tokens to remember. You can also turn on live thoughts: Hindsight follows the conversation and tells the agent when what it is doing conflicts with what memory holds. And a long round of fixes keeps recalled memory, attachments and Hermes' own notices out of the bank.
 
 <!-- truncate -->
 
@@ -25,7 +25,7 @@ Version 2.1 of the Hindsight memory provider for [Hermes Agent](https://github.c
 - [**The right bank for Desktop and gateway sessions**](#the-right-bank-for-desktop-and-gateway-sessions): Project banks now work outside the terminal.
 - [**Saves that survive a bad endpoint**](#saves-that-survive-a-bad-endpoint): A wrong URL no longer drops what you said.
 - [**Recall that survives a bad server**](#recall-that-survives-a-bad-server): Reranker failover, hung servers and dropped connections.
-- [**Other fixes**](#other-fixes): Resumed chats, timestamps, a faster start, and a newer default model.
+- [**Other fixes**](#other-fixes): Resumed chats, tool calls kept in their own chat, timestamps, a faster start, and a newer default model.
 
 ## Conversations saved through Sessions
 
@@ -42,7 +42,7 @@ With 2.1 the plugin sends the conversation to a Hindsight session as it happens.
 
 When the turns arrive in one burst, the gap is smaller: 59k against 91k input tokens.
 
-This is on by default (`sessions_api`). It needs a server with sessions: Hindsight Cloud, or a self-hosted Hindsight 1.4 or newer. An older server, or one with `HINDSIGHT_API_ENABLE_SESSIONS=false`, answers 404 on the first turn, and the plugin goes back to one retain per turn for the rest of the session. Nothing to change on your side.
+This is on by default (`sessions_api`). It needs a server with sessions: Hindsight Cloud, or a self-hosted Hindsight 1.4 or newer. An older server, or one with `HINDSIGHT_API_ENABLE_SESSIONS=false`, answers 404 on the first turn, and the plugin goes back to one retain per turn for the rest of the session. Nothing to change on your side. If you run `local_embedded`, update to 2.1.2: in 2.1.0 and 2.1.1 the session went to the default `localhost:8888` instead of the local server's own port, so every turn fell back to one retain per turn and live thoughts never ran.
 
 The memories that come out are the same kind as before. The turns themselves are also kept, so you can read a past conversation back or search it from the control plane. One thing to know: a session turn is the whole turn, so the agent's tool calls and their outputs now reach the server and are kept with the session. The memory Hindsight saves from it still keeps one short line per tool call, never the output. Set `sessions_api: false` to go back to sending only the cleaned turn.
 
@@ -98,6 +98,7 @@ A 401, 403 or 404 on a save was treated as final, and the save was dropped. That
 ## Other fixes
 
 - **Resumed chats are saved.** `hermes chat --continue`, `--resume`, and gateway chats whose agent is rebuilt sent their turns with ids the session already had, and the server dropped them silently. Each run now gets its own ids. (2.1.1)
+- **Tool calls stay in their own chat.** Hermes keeps one tool-result hook per plugin, but the gateway runs one memory provider per chat. With two chats open, chat B's tool calls went into chat A's session, and A's thoughts came back on B's tool results. Each call now goes to the chat whose turn is running. (2.1.2)
 - **Turns keep their real time.** Messages sent to the session were dated when they reached the server, not when they happened in Hermes.
 - **Faster start.** Checking that the plugin can run took about 850 ms, because it imported the whole client. It now just checks the packages are there.
 - **Old installs leave a broken local server.** Hermes keeps package versions from its previous install, so some stayed on `hindsight-embed` 0.10.3, whose local server can't start with newer `openai` packages. The plugin now needs `hindsight-client` and `hindsight-embed` 1.3.2 or newer.
@@ -107,7 +108,7 @@ A 401, 403 or 404 on a save was treated as final, and the save was dropped. That
 
 Nothing updates the plugin on its own, and `hermes update` doesn't move it either. Pick the case that matches how you installed it.
 
-**You follow the plugin catalog** (you ran `hermes plugins install hindsight`). The catalog pins a version Nous reviewed. Once that pin moves to 2.1.1, run:
+**You follow the plugin catalog** (you ran `hermes plugins install hindsight`). The catalog pins a version Nous reviewed. Once that pin moves to 2.1.2, run:
 
 ```bash
 hermes plugins update hindsight
@@ -115,10 +116,10 @@ hermes plugins update hindsight
 
 Hermes re-reads the catalog at most every 6 hours, so `hermes plugins list` can take that long to show `update_available`.
 
-**You want 2.1.1 now, before the catalog pin moves.** Install it pinned to the release's commit. `--ref` takes a full commit SHA, not a tag name, so look the SHA up first:
+**You want 2.1.2 now, before the catalog pin moves.** Install it pinned to the release's commit. `--ref` takes a full commit SHA, not a tag name, so look the SHA up first:
 
 ```bash
-git ls-remote https://github.com/vectorize-io/hindsight 'refs/tags/integrations/hermes/v2.1.1^{}'
+git ls-remote https://github.com/vectorize-io/hindsight 'refs/tags/integrations/hermes/v2.1.2^{}'
 ```
 
 The first column is the SHA. Put it in place of `SHA`:
@@ -127,7 +128,7 @@ The first column is the SHA. Put it in place of `SHA`:
 hermes plugins install vectorize-io/hindsight/hindsight-integrations/hermes --force --ref SHA
 ```
 
-A pinned install stays on 2.1.1: `hermes plugins update hindsight` won't move it, even when the catalog moves. To change version, install again with a new `--ref`.
+A pinned install stays on 2.1.2: `hermes plugins update hindsight` won't move it, even when the catalog moves. To change version, install again with a new `--ref`.
 
 If you run your own Hindsight server, update it to 1.4 to get Sessions. The plugin works with older servers too, one retain per turn as before.
 
@@ -138,6 +139,7 @@ See [Updating](/sdks/integrations/hermes#updating) for every option, and the [He
 
 | Change                                                                      | Pull request                                                 |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Sessions reach the local server's port; tool calls stay in their own chat   | [#7804](https://github.com/vectorize-io/hindsight/pull/7804) |
 | Resumed chats reach the session                                             | [#7755](https://github.com/vectorize-io/hindsight/pull/7755) |
 | One cleanup for every way a turn is saved, Hermes notices not saved         | [#7713](https://github.com/vectorize-io/hindsight/pull/7713) |
 | Require `hindsight-client` and `hindsight-embed` 1.3.2                      | [#7709](https://github.com/vectorize-io/hindsight/pull/7709) |
