@@ -22,7 +22,7 @@ Version 0.10 of [Hindsight Coding Agents](/sdks/integrations/coding-agents) save
 - [**Amp and oh-my-openagent**](#amp-and-oh-my-openagent): Two new agents, 24 in all.
 - [**Reflect shows its sources**](#reflect-shows-its-sources): The agent can check which memories an answer came from.
 - [**Memory shared by related repos**](#memory-shared-by-related-repos): Read a small group of repos together, and tell apart two repos with the same name.
-- [**Thoughts (opt-in)**](#thoughts-opt-in): Hindsight follows the session and sends a note when memory holds something the work needs.
+- [**Thoughts (opt-in)**](#thoughts-opt-in): Turn on the proactive memory we introduced on Tuesday.
 - [**Choosing what is saved and shown**](#choosing-what-is-saved-and-shown): Memory only in git repos, no tool lines, quieter notices.
 - [**Tokens and proxies**](#tokens-and-proxies): A token per server from the environment, and headers that renew themselves.
 - [**What changed by default**](#what-changed-by-default): Sessions on, and a floor on page search.
@@ -78,9 +78,9 @@ With this, a session in `mod-core` also reads `mod-prompts`, and nothing else.
 
 ## Thoughts (opt-in)
 
-Recall at the start of a prompt only knows the prompt. With `"autoInject": "thoughts"`, Hindsight follows the session as it happens: the request, the tool calls, the failures. When memory holds something the work needs at that step, like a past decision or why the same test failed last week, it sends the agent a short thought. The agent tells you in one line whether it used it, already knew it, or found it outdated, and that answer steers what Hindsight sends next. You can see every thought and answer in the control plane.
+0.10 is also the first release with [Thoughts](/blog/2026/12/22/thoughts), which we introduced on Tuesday. Hindsight follows the session as it happens and, when memory holds something the agent needs at that step, sends it a short thought, so the agent no longer has to know what to search for. In Claude Code sessions of five tasks, it took first-try solves on later tasks from 15% to 80%. The launch post has the details and the benchmarks.
 
-Thoughts work in Claude Code and Codex. They cost model calls on the server, so they are off by default. Run `install` again after turning them on.
+To turn it on, set `"autoInject": "thoughts"` and run `install` again, which adds the tool hook it needs. Thoughts work in Claude Code and Codex. They cost model calls on the server, so they are off by default.
 
 ## Choosing what is saved and shown
 
