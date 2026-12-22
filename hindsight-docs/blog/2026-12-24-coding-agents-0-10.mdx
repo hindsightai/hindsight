@@ -1,36 +1,42 @@
 ---
 title: "What's new in Hindsight Coding Agents 0.10"
-description: Every coding agent now saves through Hindsight Sessions at a fraction of the cost, Amp and oh-my-openagent join the list, reflect shows its sources, related repos can share their memory, and a long round of fixes for the Hindsight memory plugin for coding agents
+description: Every coding agent now saves through Hindsight Sessions with far fewer model calls, Amp and oh-my-openagent join the list, reflect can return its sources, related repos can share their memory, and a long round of fixes for the Hindsight memory plugin for coding agents
 authors: [nicoloboschi]
-date: 2026-12-24
+date: 2026-12-24T16:00:00Z
+slug: "2026/12/24/coding-agents-0-10"
 hide_table_of_contents: true
 tags: [release, coding-agents]
 image: /img/blog/coding-agents-050-four-harnesses.png
 ---
 
-Version 0.10 of [Hindsight Coding Agents](/sdks/integrations/coding-agents) saves every conversation through [Sessions](/blog/2026/12/21/sessions-api), the new storage layer in Hindsight 1.4. That cuts the model calls spent learning from a conversation by up to 80%, and it works in every agent the plugin supports. Amp and oh-my-openagent are new on that list. Reflect can now show which memories an answer came from, and a few related repositories can read each other's memories. Read [what changed by default](#what-changed-by-default) before you update.
+import YouTubeVideo from '@site/src/components/YouTubeVideo';
+
+Version 0.10 of [Hindsight Coding Agents](/sdks/integrations/coding-agents) saves every conversation through [Sessions](/blog/2026/12/21/sessions-api), the storage layer we added in Hindsight 1.4, in every agent the plugin supports. In our test that took about 80% fewer tokens to learn from the same chat. Amp and oh-my-openagent are new on the list of agents. Reflect can now return the memories an answer came from, and a few related repositories can read each other's memories. Read [what changed by default](#what-changed-by-default) before you update.
 
 <!-- truncate -->
 
-- [**Every conversation saved through Sessions**](#every-conversation-saved-through-sessions): Far fewer model calls, in every agent.
+{/* TODO: replace VIDEO_ID with the launch video's YouTube id, and set duration (e.g. "0:54") */}
+<YouTubeVideo id="VIDEO_ID" title="What's new in Hindsight Coding Agents 0.10" poster="https://i.ytimg.com/vi/VIDEO_ID/maxresdefault.jpg" duration="" />
+
+- [**Every conversation saved through Sessions**](#every-conversation-saved-through-sessions): Fewer model calls, in every agent.
 - [**Amp and oh-my-openagent**](#amp-and-oh-my-openagent): Two new agents, 24 in all.
 - [**Reflect shows its sources**](#reflect-shows-its-sources): The agent can check which memories an answer came from.
-- [**Memory shared by related repos**](#memory-shared-by-related-repos): Read a small group of repos together, and tell two repos with the same name apart.
-- [**Thoughts (opt-in)**](#thoughts-opt-in): Hindsight follows the session and speaks up when memory holds something the work needs.
+- [**Memory shared by related repos**](#memory-shared-by-related-repos): Read a small group of repos together, and tell apart two repos with the same name.
+- [**Thoughts (opt-in)**](#thoughts-opt-in): Hindsight follows the session and sends a note when memory holds something the work needs.
 - [**Choosing what is saved and shown**](#choosing-what-is-saved-and-shown): Memory only in git repos, no tool lines, quieter notices.
-- [**Tokens and proxies**](#tokens-and-proxies): A token per server from the environment, headers that renew themselves.
-- [**What changed by default**](#what-changed-by-default): Sessions on, a floor on page search.
+- [**Tokens and proxies**](#tokens-and-proxies): A token per server from the environment, and headers that renew themselves.
+- [**What changed by default**](#what-changed-by-default): Sessions on, and a floor on page search.
 - [**Other changes**](#other-changes): Fixes for opencode, Pi, Claude Code on Windows, macOS folder names, and more.
 
 ## Every conversation saved through Sessions
 
-Until now the plugin saved one retain per turn. Each one ran its own fact extraction and consolidation, and consolidation is most of the cost.
+Until now the plugin saved one retain per turn. At a normal pace nothing queues up for the server to merge, so every turn ran its own fact extraction and consolidation, and consolidation is most of the cost.
 
-Now the plugin sends the turns to a session, and Hindsight saves them itself, several at a time: every 10 messages, or once the session has been quiet for 10 minutes. In our test (a 20-turn chat at a normal pace, run through the Hermes plugin, which saves the same way) the conversation went from 20 retains and 168 model calls to 2 retains and 29 calls, about 80% fewer tokens, with about the same facts learnt.
+Now the plugin sends the turns to a session, and Hindsight saves them itself, several at a time: every 10 messages, or once the session has been quiet for 10 minutes. We measured it on a 20-turn chat at a normal pace, run through the Hermes plugin, which saves the same way. It went from 20 retains and 168 model calls to 2 retains and 29 calls, about 80% fewer tokens, and learnt about the same facts. That is one run of one chat, so take the number as rough.
 
-This works in every agent, with nothing to turn on. Claude Code and Codex stream each transcript line as it is written. The other agents send the new turns at the end of each turn. The full history also stays in the session, so you can read it back and search it, tool calls included.
+There is nothing to turn on. Claude Code and Codex stream each transcript line as it is written, and the other agents send the new turns at the end of each turn. The full history also stays in the session, tool calls included, so you can read it back and search it.
 
-One trade-off: the last few messages of a session reach memory once the session goes quiet, not right away. A server from before Sessions, or one with them turned off, answers 404, and the plugin falls back to one retain per turn. `"sessionsApi": false` keeps the old way.
+The trade-off is that the last few messages of a session reach memory only once the session goes quiet. A server from before Sessions, or one with them turned off, answers 404, and the plugin falls back to one retain per turn. `"sessionsApi": false` keeps the old way.
 
 ## Amp and oh-my-openagent
 
@@ -41,14 +47,14 @@ npx @vectorize-io/hindsight-coding-agents install amp
 npx @vectorize-io/hindsight-coding-agents install omo
 ```
 
-- **Amp** gets one plugin file that Amp runs on start. The bank follows the workspace Amp has open, and a save that failed before Amp closed is retried on the next start.
+- **Amp** gets one plugin file, which Amp runs on start. The bank follows the workspace Amp has open, and a save that failed before Amp closed is retried on the next start.
 - **oh-my-openagent** (the native `omo` CLI, 5.x) loads the same extension as Pi from its own folder. `install omo --import-conversations` brings in your past sessions.
 
-Both get the control plane logo on the documents they save.
+The control plane shows their logo on the documents they save.
 
 ## Reflect shows its sources
 
-`hindsight_reflect` used to return only the answer, so the agent could not check where it came from. With `"reflectIncludeSources": true`, it returns the answer and the memories behind it, each with its id, document and text. The agent can then open the source instead of trusting a summary.
+`hindsight_reflect` used to return only the answer, so the agent could not check where it came from. With `"reflectIncludeSources": true`, it returns the answer and the memories behind it, each with its id, document and text. The agent can open a source to check it.
 
 `hindsight_ingest_document` also takes an optional list of entities now, so a saved note can name the hosts, people and services it is about.
 
@@ -66,7 +72,7 @@ Both get the control plane logo on the documents they save.
 }
 ```
 
-A session in `mod-core` now also reads `mod-prompts`, and nothing else.
+With this, a session in `mod-core` also reads `mod-prompts`, and nothing else.
 
 `{gitProject}` is the folder name, so `acme/tools` and `example/tools` both became `project:tools`. The new placeholders `{gitOwner}`, `{gitRepoFullName}` and `{repoUrl}` come from the repo's `origin` remote and work in the bank id and in every tag and metadata setting. Credentials in the remote URL are removed first, so they never reach a tag or a bank id. See [recording where a memory came from](/sdks/integrations/coding-agents#recording-where-a-memory-came-from).
 
@@ -74,7 +80,7 @@ A session in `mod-core` now also reads `mod-prompts`, and nothing else.
 
 Recall at the start of a prompt only knows the prompt. With `"autoInject": "thoughts"`, Hindsight follows the session as it happens: the request, the tool calls, the failures. When memory holds something the work needs at that step, like a past decision or why the same test failed last week, it sends the agent a short thought. The agent tells you in one line whether it used it, already knew it, or found it outdated, and that answer steers what Hindsight sends next. You can see every thought and answer in the control plane.
 
-Thoughts work in Claude Code and Codex, and cost model calls on the server, so they stay off by default. Run `install` again after turning them on.
+Thoughts work in Claude Code and Codex. They cost model calls on the server, so they are off by default. Run `install` again after turning them on.
 
 ## Choosing what is saved and shown
 
@@ -86,17 +92,17 @@ Thoughts work in Claude Code and Codex, and cost model calls on the server, so t
 
 - **`apiTokenEnv`** names the environment variable that holds the token, so the secret stays out of the config file. It works per agent, per folder and per bank, so a work folder and a personal one can each use their own server and token.
 - **`apiHeadersCommand`** gets a header value by running a command, for a credential that expires mid-session, like a Cloudflare Access app behind SSO. The command runs again when the server answers 401 or 403, or redirects to a login page, and the request is retried. Before this, a write that hit the login redirect was lost.
-- **`apiHeaders` are never sent to another host** when the server redirects.
+- **`apiHeaders` stay on your server**: they are no longer sent to another host when the server redirects.
 
 ## What changed by default
 
-- **Sessions are on.** Every agent saves through the sessions API when the server supports it. See [above](#every-conversation-saved-through-sessions).
+- **Sessions are on.** Every agent saves through the sessions API when the server supports it ([above](#every-conversation-saved-through-sessions)).
 - **Page search has a floor.** Without one, every search returned the closest page even when it had nothing to do with the question. `pageSearchMinScores` now defaults to `{"semantic": 0.55}`, which fits the server's default embedding model. With another embedding model, lower it if real questions stop finding their pages, or set `{}` to turn the floor off. When nothing is left, `hindsight_search_pages` says no relevant page was found.
 
 ## Other changes
 
 - **opencode waits for the last save before it exits**, and opencode 2 saves sessions it already had open after a plugin reload.
-- **Pi, senpi and oh-my-openagent save their transcripts** again.
+- **Pi, senpi and oh-my-openagent save their transcripts** reliably.
 - **Forked sessions** no longer save their copied history twice, on either save path.
 - **A reply flushed after the Stop hook** no longer replaces the whole saved session.
 - **The session preamble goes out once**, even after the agent restarts, and Claude Code no longer gets the full tool guide twice on the first turn.
