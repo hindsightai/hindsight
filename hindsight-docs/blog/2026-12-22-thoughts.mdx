@@ -41,7 +41,7 @@ Until today, Hindsight reached the agent in one of two ways, and most agent memo
 - **The agent asks.** Give it a memory tool and tell it to check memory before it decides anything. It mostly won't. It is good at the task, and the task is what it works on. A decision made two weeks ago in another session is not on its mind, so it never searches for it. It reads the code, makes a reasonable guess and ships it.
 - **Memory is injected up front.** Before the agent starts, recall what memory knows about the user's message and put it in context. Our plugin has always done this.
 
-The second one sounds like it should work. It doesn't, because the user's message is often the worst possible description of what the agent will actually need to know.
+The second one works surprisingly well for short tasks. In fact, it's what we've been recommending for months. But it has a fundamental limitation: the user's message is often the worst possible description of what the agent will actually need to know.
 
 When I ask Claude Code to investigate a bug, neither of us knows which files it will open, which dependencies it will run into, which architectural decisions will matter or which approach it will take. How could I possibly retrieve all the relevant memories before it starts?
 
@@ -101,13 +101,28 @@ So Thoughts is an independent reasoning loop that runs next to your agent. It ev
 
 1. **Watch.** It picks the moments worth a check: a new request (is there a recorded decision it must respect, that it doesn't say itself?) and each batch of work (the agent said something, ran 5 actions, or a tool failed). It doesn't check every step; it waits for the session to settle, so one check covers a burst of work.
 2. **Recall.** It runs one check in the background: one [reflect](/developer/reflect) call that is allowed to say nothing. It turns the moment into a search, searches memory, and keeps only the memories that bear on it. A check makes at most three LLM calls, and the agent never waits for it.
-3. **Decide.** This is where most of the work went. Most checks end silently: speaking is the exception, not the default. Even a correct note is held back if it isn't new: the same note twice, a reworded one, one the agent already set aside, or one that only says all is well. The yes-or-no calls run on small, fast models, including [our own decision model](/blog/2026/11/03/hindsight-models), so a check costs little and comes back in seconds.
+3. **Decide.** This is where most of the work went. More than half of all checks send nothing: speaking has to earn its place. Even a correct note is held back if it isn't new: the same note twice, a reworded one, one the agent already set aside, or one that only says all is well. The yes-or-no calls run on small, fast models, including [our own decision model](/blog/2026/11/03/hindsight-models), so a check costs little and comes back in seconds.
 4. **Speak.** The note goes out with the agent's next step, with the document it came from and the sentence it quotes, so the agent can check it instead of trusting it.
 5. **Hear back.** The agent's verdict on each thought is stored with it.
 
 Each session stands alone: only memory carries over, not one session's thoughts. The details are in [Thoughts: memory that speaks up](/developer/sessions#thoughts-memory-that-speaks-up).
 
-This is where the pieces we built this year meet. [Sessions](/blog/2026/12/21/sessions-api) give Hindsight the agent's work as it happens. Memory and [knowledge banks](/blog/2026/11/24/knowledge-banks) hold what it has learned, including what other agents and people put there. [Decision models](/blog/2026/11/03/hindsight-models) make it cheap to judge, as the work goes on, whether any of it matters. Thoughts is what you get when you run them together.
+### How selective it is
+
+We've had Thoughts on in our own coding agents for a week. Across 824 real sessions (December 16 to 22), the agents sent Hindsight 106,953 messages:
+
+- Hindsight checked **11,770 moments**, about one every 9 messages.
+- **25%** of checks found nothing worth saying, and **32%** wrote a note that was held back as a repeat: something already sent, reworded, or already set aside by the agent. **44%** sent a thought: 5,150 in all, about **one every 21 messages**.
+- From the moment Hindsight saw a step to the thought being ready took a median of **10 seconds** (22 at the 90th percentile). It then rode in with the agent's next step, a median of 4.5 seconds later.
+- Of the thoughts the agent answered: **8%** changed what it did, **31%** it already knew, **54%** were right but changed nothing, and **7%** it rejected as outdated.
+
+That last line is the honest picture of real work. Most thoughts confirm what the agent is already doing; that costs a few lines of context, not a wrong turn. The ones that matter are rare, and when they come they decide the task: on the benchmark below, where every task hides a rule, they are the difference between 18 and 49. Raising the share of thoughts that change something, without missing those, is what we tune next.
+
+{/* TODO: thoughts-flow.png, the session flow chart from the control plane */}
+
+This is also why it matters beyond one person's agent. If Chris spends three hours debugging a production issue today, I want my agent to benefit from that experience tomorrow, even if neither of us ever talks about it. And I want that knowledge to surface while my agent is investigating the same problem, without me having to know that Chris already solved it.
+
+That's where the pieces we built this year meet. [Sessions](/blog/2026/12/21/sessions-api) give Hindsight the agent's work as it happens. Memory and [knowledge banks](/blog/2026/11/24/knowledge-banks) hold what it has learned, including what other agents and people put there. [Decision models](/blog/2026/11/03/hindsight-models) make it cheap to judge, as the work goes on, whether any of it matters. Thoughts is what you get when you run them together.
 
 ## See every thought
 
