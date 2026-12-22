@@ -110,9 +110,11 @@ Each session stands alone: only memory carries over, not one session's thoughts.
 
 ## See every thought
 
-The control plane's **Sessions** view shows every thought a session received. Open one and you see the whole check: the step that started it, the note the agent got, the sentence it quotes from its source, and what the agent said about it. Every model call is listed with its time and tokens, so you can see exactly what a thought cost.
+The control plane's **Sessions** view shows every thought a session received. Open one and you see the whole check: what the agent was doing, what Hindsight remembered, the words the thought quotes and where they come from, every step with its timing, and what the agent did with it. The full trace behind it lists every model call with its tokens, so you can see exactly what a thought cost.
 
-<img alt="The Sessions view in the Hindsight control plane: a real Claude Code session with a chart of its turns over the day and the thoughts it received, and the trace of one turn." src={useBaseUrl("/img/blog/sessions-trace.png")} />
+Here is a real one from our own work on Hindsight. The agent was closing an issue in the Hermes plugin; the thought reminded it that a change from the day before had given Hermes a second way to save turns, so its fix had to cover both. The agent used it.
+
+<img alt="A thought opened in the Hindsight control plane, marked used by the agent. What Hindsight told the agent: since live sessions are on by default (#7613), Hermes turns are saved through the session instead of the old per-turn save, so any fix to what gets saved now has to cover both ways. The agent's answer: it made the fix cover the live-session path too. Why it spoke up: what the agent was doing, the three memories Hindsight remembered, and the commit the thought quotes. How it got there: Hindsight saw the moment, waited 1.1 seconds for the session to settle, checked memory in 3.7 seconds (built a search, searched, kept 3 of 8 memories, decided to speak up), and sent the thought 7 seconds after the moment." src={useBaseUrl("/img/blog/thoughts-dialog.png")} />
 
 ## The numbers
 
