@@ -988,7 +988,8 @@ class HindsightMemoryProvider(MemoryProvider):
         return []
 
     def __init__(self):
-        _live_providers.add(self)
+        with _live_providers_lock:
+            _live_providers.add(self)
         self._config = self._api_key = self._client = None
         self._embedded_url = None
         self._client_lock = threading.Lock()
@@ -2828,9 +2829,10 @@ class HindsightMemoryProvider(MemoryProvider):
     def on_tool_result(
         self, tool_name: str = "", args: Any = None, result: Any = None, tool_call_id: str = "", **_: Any
     ) -> str | None:
-        """Hermes' ``transform_tool_result`` hook: the call goes into the session as soon as the tool
-        returns, so the live session checks it mid-turn, and any thought already back rides on this result. Never
-        waits for a check: a thought that is not back yet reaches the agent on a later tool result."""
+        """A tool result of this provider's chat, from Hermes' ``transform_tool_result`` hook
+        (``_on_tool_result``): the call goes into the session as soon as the tool returns, so the live
+        session checks it mid-turn, and any thought already back rides on this result. Never waits for a
+        check: a thought that is not back yet reaches the agent on a later tool result."""
         link = self._session() if self._thoughts and self._turn_started else None
         if link is None or not tool_call_id:
             return None
@@ -3641,9 +3643,14 @@ class HindsightMemoryProvider(MemoryProvider):
 # provider on a dead loop, which surfaces as the "Unclosed client session" / "Unclosed connector" warnings
 # reported in #11923. The loop runs on a daemon thread and is reclaimed on process exit; per-session cleanup
 # happens via self._client.aclose() above.
+
+
 # Every provider in the process. The gateway runs one per chat, but Hermes keeps one
-# transform_tool_result hook per plugin, so the hook picks the provider by session (#7790).
+# transform_tool_result hook per plugin, so the hook picks the provider by session (#7790). Before, the hook
+# was the bound method of the provider loaded last, so one chat's tool calls went into another's session.
+# Weak, so a chat's provider still goes away with its agent; locked, since chats add theirs from their threads.
 _live_providers: "weakref.WeakSet[HindsightMemoryProvider]" = weakref.WeakSet()
+_live_providers_lock = threading.Lock()
 
 
 def _on_tool_result(*args: Any, session_id: str = "", **kwargs: Any) -> str | None:
@@ -3651,7 +3658,9 @@ def _on_tool_result(*args: Any, session_id: str = "", **kwargs: Any) -> str | No
     no provider claims (two chats share the session, or an older Hermes names none while several turns
     run) goes nowhere: it still reaches its own session with the turn's end."""
     sid = str(session_id or "").strip()
-    running = [p for p in list(_live_providers) if p._turn_started and (not sid or p._session_id == sid)]
+    with _live_providers_lock:
+        live = list(_live_providers)
+    running = [p for p in live if p._turn_started and (not sid or p._session_id == sid)]
     return running[0].on_tool_result(*args, **kwargs) if len(running) == 1 else None
 
 
