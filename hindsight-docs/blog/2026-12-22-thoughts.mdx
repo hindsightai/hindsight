@@ -48,7 +48,7 @@ When I ask Claude Code to investigate a bug, neither of us knows which files it 
 So Thoughts goes beyond the original request. It checks the request too, and then it follows the work: the file the agent just opened, the edit it is about to make, the test that just failed.
 
 <ThemedImage
-  alt="The same agent run three times, step by step. When the agent asks: memory is searched only after a test fails. When memory is injected up front: one recall before the request, then nothing during the work, and a test still fails. With Thoughts: memory arrives on the request, on the edit, and again when the next task starts."
+  alt="The same session of three tasks, 30 steps, three ways. When the agent asks: it searches memory only right after a test has failed, once in each task. When memory is injected up front: memory arrives with each user request and nothing reaches the work in between; tests still fail in the second and third task. With Thoughts: Hindsight checks as the work goes; most checks send nothing, and thoughts arrive right after each request and in the middle of each task, with no failed tests."
   sources={{ light: useBaseUrl("/img/blog/thoughts-evolution.svg"), dark: useBaseUrl("/img/blog/thoughts-evolution-dark.svg") }}
 />
 
