@@ -404,7 +404,7 @@ def test_without_pyav_every_media_step_says_so(monkeypatch):
         "decode_video_frames": lambda: media.decode_video_frames(clip),
         "split_image (HEIC fallback)": lambda: media.split_image(b"not an image Pillow reads"),
     }
-    for name, call in calls.items():
+    for call in calls.values():
         with pytest.raises(media.MediaError, match="need PyAV"):
             call()
 
