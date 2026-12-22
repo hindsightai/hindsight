@@ -3034,7 +3034,7 @@ class HindsightMemoryProvider(MemoryProvider):
             # Every run on the task appends here under a new session: a per-session tag would
             # change the document's tags each run and re-consolidate all of it. The task's is stable.
             lineage = (("kanban", self._kanban_task()),)
-        bank_ids = list(bank_ids or self._write_bank_ids)
+        bank_ids = list(self._write_bank_ids if bank_ids is None else bank_ids)
         return _PendingRetain(
             item=self._build_retain_kwargs(
                 content,
