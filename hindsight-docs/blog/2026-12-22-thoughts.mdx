@@ -84,7 +84,7 @@ This one is real too. We run a background agent on our own machines that frees d
 
 The rule had changed since. The agent didn't trust the memory over the source, and Hindsight stores that verdict on the thought.
 
-This matters even more for a team's memory than for one person's. A decision someone made three months ago might have been perfectly reasonable at the time and completely wrong today. We want agents to benefit from that history and still be able to challenge it. Hindsight already learns from the answer. Within the session, a thought the agent called outdated is never sent again, not even reworded. And the agent's answer, with its reason, is saved with the rest of the session, so the correction becomes a memory too, right next to the rule it corrects. What it doesn't do yet is go back and retire the old memory itself; that's what we're working on next.
+This matters even more for a team's memory than for one person's. A decision someone made three months ago might have been perfectly reasonable at the time and completely wrong today. We want agents to benefit from that history and still be able to challenge it. Hindsight already learns from the answer. Within the session, a thought the agent called outdated is never sent again, not even reworded. And the agent's answer, with its reason, is saved with the rest of the session. When Hindsight consolidates the session, the correction is new evidence against the old rule, and the newer one wins: the observation that held the old rule is rewritten. The next agent that touches those folders gets the rule as it is today.
 
 ## The hardest part was deciding when to shut up
 
