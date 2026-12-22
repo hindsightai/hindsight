@@ -15,7 +15,7 @@ For the past year, we've been obsessed with figuring out what agents should reme
 
 I think we've been underestimating how important that second problem is.
 
-Back when I still wrote code by hand (2024, good old times), I never stopped every few minutes to search my brain for relevant memories. I'd open a file, see a function, and suddenly remember why we implemented it that way six months earlier. Sometimes I'd remember something halfway through writing a solution, and throw the whole thing away.
+Back when I still wrote code by hand (the good old days of 2024), I never stopped every few minutes to search my brain for relevant memories. I'd open a file, see a function, and suddenly remember why we implemented it that way six months earlier. Sometimes I'd remember something halfway through writing a solution, and throw the whole thing away.
 
 **What I'm doing determines what I remember.**
 
@@ -30,7 +30,7 @@ Hindsight follows your agent's work in the background, reasons about what it mig
   sources={{ light: useBaseUrl("/img/blog/thoughts-hero.svg"), dark: useBaseUrl("/img/blog/thoughts-hero-dark.svg") }}
 />
 
-In Claude Code sessions of five tasks, classic memory solved 15% of the tasks after the first one on the first try. With Thoughts, 80%. Claude's own cost per task fell from $1.40 to $0.60.
+When we gave Claude Code five consecutive tasks, its first-try success rate on subsequent tasks jumped from 15% to 80% with Thoughts. Claude's cost per task fell by 57%.
 
 <!-- truncate -->
 
@@ -84,7 +84,7 @@ This one is real too. We run a background agent on our own machines that frees d
 
 The rule had changed since. The agent didn't trust the memory over the source, and Hindsight stores that verdict on the thought.
 
-This matters even more for a team's memory than for one person's. A decision someone made three months ago might have been perfectly reasonable at the time and completely wrong today. We want agents to benefit from that history and still be able to challenge it. Hindsight already learns from the answer. Within the session, a thought the agent called outdated is never sent again, not even reworded. And the agent's answer, with its reason, is saved with the rest of the session. When Hindsight consolidates the session, the correction is new evidence against the old rule, and the newer one wins: the observation that held the old rule is rewritten. The next agent that touches those folders gets the rule as it is today.
+This matters even more for a team's memory than for one person's. A decision someone made three months ago might have been perfectly reasonable at the time and completely wrong today. We want agents to benefit from that history and still be able to challenge it. Hindsight already learns from the answer. Within the session, a thought the agent called outdated is never sent again, not even reworded. And the agent's answer, with its reason, is saved with the rest of the session. When Hindsight consolidates the session, the correction is new evidence against the old rule, and the newer one wins: the observation that held the old rule is rewritten. Once the correction is consolidated, other agents sharing that memory can benefit from it too.
 
 ## The hardest part was deciding when to shut up
 
@@ -116,7 +116,7 @@ We've had Thoughts on in our own coding agents for a week: 824 real sessions, De
   sources={{ light: useBaseUrl("/img/blog/thoughts-week.svg"), dark: useBaseUrl("/img/blog/thoughts-week-dark.svg") }}
 />
 
-Of the thoughts the agent answered, 8% changed what it did, 31% it already knew, 54% were right but changed nothing, and 7% it rejected as outdated. Most thoughts confirm what the agent is already doing; that costs a few lines of context, not a wrong turn. The ones that matter are rare, and when they come they decide the task: on the benchmark below, where every task hides a rule, they are the difference between 18 and 49. Raising the share of thoughts that change something, without missing those, is what we tune next.
+Of the thoughts the agent answered, 8% changed what it did, 31% it already knew, 54% were right but changed nothing, and 7% it rejected as outdated. Honestly, I'd like that 8% to be much higher. We're still sending too many thoughts that are technically correct but don't change anything. The good news is that every thought comes with feedback from the agent itself, giving us a growing dataset to improve those decisions.
 
 Every session's page in the control plane shows this funnel, on its **Thoughts** tab. Here is one of ours, a few days of work on Hindsight itself in Claude Code: 1,150 messages, and 28 thoughts.
 
@@ -178,7 +178,7 @@ If Chris spends three hours debugging a production issue today, I want my agent 
 
 That's what a shared bank gives you. Every agent on the team writes its sessions into the same memory, and consolidation turns them into what the team knows: what was tried, what worked, what was decided and why. [Knowledge banks](/blog/2026/11/24/knowledge-banks) add the documents the team already has. With Thoughts, it reaches the agent while the work is happening. Nobody has to know there is something to look up, or who to ask.
 
-Shared memory also needs rules, and Thoughts follows the ones you already set. A check is a reflect call, so the bank's directives apply to it. It runs through your deployment's validators as an operation of its own, so you can gate or meter thoughts apart from everything else. And every thought, with its source and the agent's verdict, is on the session's page for anyone to review.
+Shared memory also needs rules. A check is a reflect call, so the bank's directives apply to it. It runs through your deployment's validators as an operation of its own, so you can gate or meter thoughts apart from everything else. And every thought, with its source and the agent's verdict, is on the session's page for anyone to review. One limit to know: a check searches the whole bank, so API keys scoped to tags can't use sessions.
 
 [Sessions](/blog/2026/12/21/sessions-api) gave Hindsight the agent's work as it happens. Memory, consolidation and knowledge banks hold what agents and people have learned. [Decision models](/blog/2026/11/03/hindsight-models) make it cheap to judge, as the work goes on, whether any of it matters.
 
