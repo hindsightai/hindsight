@@ -230,7 +230,7 @@ RERANK_DOCUMENT_WEIGHT = 2.0
 def reranked_order(head: list[int], scores: dict[int, float], documents: list[str]) -> list[int]:
     """``head`` (candidates in search order) reordered by the reranker's ``scores`` fused with the search's
     order of their documents (``documents[n]``: candidate n's document). Only scored candidates move, among
-    their own positions: one the reranker was not shown (a video) stays where it was.
+    their own positions: one the reranker was not shown (a video, a recording) stays where it was.
 
     Search and reranker are right about different things. The search finds which document a question is
     about (it embeds each passage under its document's title); a reranker judges each passage alone and
@@ -2372,9 +2372,9 @@ class KnowledgeService:
         order. With ``kb_reranker_images``, an image or PDF page hit is shown by its picture
         (``media.judge_picture``) and its text, and, with ``kb_reranker_query_images``, a search by an image
         is reranked with that picture as its query, with or without text. A video hit is not shown: it keeps
-        its search place. A search is reranked when it has text or a picture the reranker takes: the reranker
-        scores the hits against it. A search by a video (alone or with text) is reranked by its text, never by
-        the clip."""
+        its search place, and so does a hit with nothing to read (a recording, a picture not sent with no
+        text). A search is reranked when it has text or a picture the reranker takes: the reranker scores the
+        hits against it. A search by a video (alone or with text) is reranked by its text, never by the clip."""
         hits = found.hits
         reranker = self.reranker
         text = (request.query or "").strip()
@@ -2469,7 +2469,7 @@ class KnowledgeService:
             # Named for what failed: the routes report any other upstream error as the embedder's outage.
             raise KnowledgeBankError(f"knowledge reranker unavailable: {exc}", 503) from exc
         score_of = {shown[m]: score for m, score in zip(seen, scores, strict=True)}
-        # The head is every candidate up to the last one shown, videos among them in their places.
+        # The head is every candidate up to the last one shown, those not shown among them in their places.
         head = list(range(max(score_of) + 1))
         fused_documents = [fusion_document(pool[g[0]]) for g in groups]
         order = reranked_order(head, score_of, fused_documents) + list(range(len(head), len(groups)))

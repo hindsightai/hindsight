@@ -1157,6 +1157,7 @@ async def test_a_picture_too_small_for_the_reranker_is_judged_by_its_text(api_cl
     hits = await _search(api_client, kb, query="blue icon")
     assert {h["document_id"] for h in hits} == {"icon", "faq"}
     assert judge.pictures == []
+    assert "" not in judge.texts  # the icon has no text either: it is not shown, it keeps its place
 
 
 async def test_a_reranker_without_images_judges_pages_by_their_text(api_client, kb, judge):
