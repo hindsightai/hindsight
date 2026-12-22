@@ -12,7 +12,7 @@ hide_table_of_contents: true
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import ThemedImage from '@theme/ThemedImage';
 
-**It’s been a busy month for open models. DeepSeek, Meta and Mistral each dropped a new one within five days of each other, and all three are open weights.** They’re built for very different setups, though:
+It’s been a busy month for open models. DeepSeek, Meta and Mistral each dropped a new one within five days of each other, and all three are open weights. They’re built for very different setups, though:
 
 - **DeepSeek V4.1 Flash 1214** is a 500 GB checkpoint, so for most of us it’s going to be served through a cloud API. This thing was not designed to run on your 24 GB card.
 - **Muse Glimmer 1.5** is a great new entry for the 24 GB VRAM enjoyers.
@@ -22,11 +22,23 @@ So we put all three through [our public leaderboard](https://benchmarks.hindsigh
 
 ## TL;DR
 
-- **NemoChonk is the best open model we’ve measured on its own.** It passes 89.5% of our cases, the highest of any model we’ve run without a decision model, open or closed. It’s also the first open model that scored better without our decision model than with it. The catch is that it thinks a lot, and you’ll spend a lot of time waiting on it.
-- **DeepSeek 1214 is our pick if you’re paying for something in the cloud.** It’s super cheap, and it passes 88.2% on its own and 89.4% with the decision model.
-- **Glimmer 1.5 is a great everyday model to try if you have 24 GB of VRAM.** It doesn’t overtake our 24 GB champion, Qwen4 35B A3B, though.
+- NemoChonk is the best open model we’ve measured on its own. It passes 89.5% of our cases, the highest of any model we’ve run without a decision model, open or closed. It’s also the first open model that scored better without our decision model than with it. The catch is that it thinks a lot, and you’ll spend a lot of time waiting on it.
+- DeepSeek 1214 is our pick if you’re paying for something in the cloud. It’s cheap, and it passes 88.2% on its own and 89.4% with the decision model.
+- Glimmer 1.5 is a good everyday model to try if you have 24 GB of VRAM. It doesn’t overtake our 24 GB champion, Qwen4 35B A3B, though.
 
 <!-- truncate -->
+
+{/* TODO: replace VIDEO_ID with the YouTube video id */}
+<div style={{position: "relative", paddingBottom: "56.25%", height: 0, margin: "1rem 0 2rem", borderRadius: "8px", overflow: "hidden"}}>
+  <iframe
+    style={{position: "absolute", top: 0, left: 0, width: "100%", height: "100%"}}
+    src="https://www.youtube.com/embed/VIDEO_ID"
+    title="DeepSeek 1214, Glimmer 1.5 or NemoChonk as your agent’s memory"
+    frameBorder="0"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowFullScreen
+  ></iframe>
+</div>
 
 ## Results
 
@@ -46,7 +58,7 @@ This is a great model if you want something close to frontier performance and st
 
 On its own it passes 88.2% of our cases at $14 per 1,000 cases of each operation. Claude Haiku 5.5 passes 87.9% at $35, and GPT-6 Luna passes 84.7% at $18. With [`hs-decide-1-flash`](/blog/2026/11/03/hindsight-models), DeepSeek goes up to 89.4% for the same $14. Dozens of providers host it on OpenRouter and their prices vary a lot, so it’s worth picking a cheap one.
 
-It also scores a lot better than the original V4.1 Flash, 6.3 points higher. About half of that comes from consolidation, where Hindsight checks new facts against what it already believes: 40 of 50 cases, up from 34. That lines up with how much better 1214 got as a coding agent, because consolidation is a bit like a small agentic loop. The model looks at what’s already there, works out what changed, and updates it without breaking the rest.
+It scores 6.3 points higher than the original V4.1 Flash. About half of that comes from consolidation, where Hindsight checks new facts against what it already believes: 40 of 50 cases, up from 34. That lines up with how much better 1214 got as a coding agent, because consolidation is a bit like a small agentic loop. The model looks at what’s already there, works out what changed, and updates it without breaking the rest.
 
 Where it still slips is repetition. When the same facts arrive again and again across sessions, like a coding agent’s daily runs, it doesn’t always keep them down to one clean copy.
 
@@ -56,11 +68,11 @@ We haven’t had a good 30B dense model in a while, so I really wanted this one 
 
 It behaves like two different models depending on the job. It’s one of the best we’ve measured at writing memories: 97.6% of retain cases, and 84% of consolidation, tied for the best of any model running alone. It’s also the weakest we’ve measured at answering from them: 64.7% of reflect cases, mostly by claiming more than its memories support, or trusting the wrong one when two disagree. Pair it with `hs-decide-1-flash`, which makes those calls for it, and reflect goes to 94.1%.
 
-In Hindsight, and in hindsight, it’s probably not worth switching to from Qwen4 35B A3B. Qwen4 passes 90.5% with the decision model where Glimmer passes 87.7%, and it’s faster too, because only 3B of its weights are active per token. One person with a 7900 XTX gets [46 tokens a second from Glimmer and over 160 from Qwen4](https://www.reddit.com/r/unsloth/comments/1yo8gy3/). Glimmer does write about half as many tokens per case, which closes some of that gap, but not all of it. Glimmer isn’t super cheap through an API either, at $26 with the decision model against Qwen4’s $18.
+In Hindsight, and in hindsight, it’s probably not worth switching to from Qwen4 35B A3B. Qwen4 passes 90.5% with the decision model where Glimmer passes 87.7%, and it’s faster too, because only 3B of its weights are active per token. One person with a 7900 XTX gets [46 tokens a second from Glimmer and over 160 from Qwen4](https://www.reddit.com/r/unsloth/comments/1yo8gy3/). Glimmer does write about half as many tokens per case, which closes some of that gap, but not all of it. Glimmer isn’t cheap through an API either, at $26 with the decision model against Qwen4’s $18.
 
 ## NemoChonk: the one that surprised us
 
-This one came out of left field. Mistral took a big swing for the fences, seemingly out of nowhere, and it connected. We really expected DeepSeek to win this round, and NemoChonk came back with the highest quality of any model we’ve run on its own: 89.5%, just ahead of Gemini 3.8 Flash at 89.0%.
+This one came out of left field. We expected DeepSeek to win this round, and NemoChonk came back with the highest quality of any model we’ve run on its own: 89.5%, just ahead of Gemini 3.8 Flash at 89.0%.
 
 It’s 95.2B weights with only 6.7B active, so a modest GPU can do the fast part while most of the model sits in system RAM or on disk. People are running it on a 12 to 24 GB card with 64 GB of RAM, on Macs with 64 to 128 GB, and on Strix Halo and DGX Spark boxes. One person has it going at [23 tokens a second on a 64 GB Mac](https://www.reddit.com/r/LocalLLaMA/comments/1yny4op/) by streaming the experts off the SSD.
 
