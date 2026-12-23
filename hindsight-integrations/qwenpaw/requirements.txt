@@ -1,0 +1,3 @@
+hindsight-client>=1.3,<2
+# Imported directly. Same minimum as hindsight-client, so installing never upgrades QwenPaw's copy.
+aiohttp>=3.8.4
