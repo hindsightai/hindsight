@@ -421,6 +421,16 @@
       "icon": "/img/icons/eve.svg"
     },
     {
+      "id": "mastra",
+      "name": "Mastra",
+      "description": "Long-term memory for Mastra agents. A processor recalls relevant memories before the model call and retains the conversation after it — no model tool-calling required.",
+      "type": "official",
+      "by": "hindsight",
+      "category": "framework",
+      "link": "/sdks/integrations/mastra",
+      "icon": "/img/icons/mastra.png"
+    },
+    {
       "id": "n8n",
       "name": "n8n",
       "description": "Persistent memory community node for n8n workflows. Retain, recall, and reflect operations drop into any workflow alongside Slack, Sheets, OpenAI, and 400+ other integrations.",
