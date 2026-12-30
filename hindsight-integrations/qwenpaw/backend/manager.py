@@ -184,6 +184,8 @@ class HindsightMemoryManager(BaseMemoryManager):
                 if delay is None or getattr(exc, "status", None) not in (429, 503):
                     raise
                 await asyncio.sleep(delay)
+        # Unreachable: the last pass has ``delay is None`` and so returns or raises above.
+        raise AssertionError("recall retry loop ended without a result")
 
     # -- automatic recall ------------------------------------------------------------------
 

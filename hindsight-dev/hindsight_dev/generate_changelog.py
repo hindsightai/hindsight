@@ -1151,7 +1151,7 @@ def _package_url(integration: str, package_name: str) -> str:
     # Git-distributed plugin bundles have no npm/pypi package — link to the
     # source tree instead of a registry page.
     if integration in ("agent-plugin", "hermes", "grok-bot", "qwenpaw"):
-        return f"https://github.com/vectorize-io/hindsight/tree/main/hindsight-integrations/{integration}"
+        return f"https://github.com/hindsightai/hindsight/tree/main/hindsight-integrations/{integration}"
     if package_name.startswith("@"):
         return f"https://www.npmjs.com/package/{package_name}"
     return f"https://pypi.org/project/{package_name}/"
