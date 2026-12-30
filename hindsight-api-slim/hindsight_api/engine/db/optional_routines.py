@@ -132,13 +132,15 @@ SCHEMAS_WITH_UNFINISHED_OPERATIONS = OptionalRoutine(
     visit. Without it every starting worker runs several queries in every
     tenant schema, almost all of which have nothing to recover.
 
-    A schema must be returned iff its ``async_operations`` table holds at
-    least one row matching either:
-        status = 'processing'
-        status = 'pending' AND task_payload IS NULL
-    The first covers tasks and batch API operations a previous run was
-    working on; the second covers batch_retain parents, which a crash can
-    leave stranded.
+    A schema must be returned if its ``async_operations`` table holds a row
+    with status = 'processing': a task or batch API operation a previous run
+    may have been working on.
+
+    It should also be returned if it holds a batch_retain parent (status =
+    'pending' AND task_payload IS NULL), which a crash can leave stranded.
+    An implementation that can't see those cheaply may leave them out; such a
+    parent is then repaired only by a start that visits its schema for some
+    other reason.
 
     Required semantics:
       * No arguments.
