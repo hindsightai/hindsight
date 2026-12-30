@@ -115,15 +115,14 @@ The connectors are now live, but you need to tell ChatGPT and Perplexity to actu
 2. Copy and paste this instruction:
 
 ```
-After every response, automatically use the Hindsight tool to retain key information from our conversation:
-- Important facts, decisions, or learnings we discussed
-- Your preferences, goals, or constraints mentioned
-- Code patterns, architecture decisions, or technical insights
-- Any information that might be useful in future conversations
+When our conversation produces something worth remembering, use the Hindsight tool to retain it:
+- Decisions we made, and why
+- My lasting preferences, goals, or constraints
+- Facts, learnings, or technical insights that will matter in future conversations
 
-Before generating each response, automatically use the Hindsight tool to recall relevant memories that might apply to the current conversation. Include recalled memories in your reasoning.
+Be selective. Don't retain small talk, one-off questions, general knowledge, or anything already retained. Most responses need no retain. Keep exact names, dates, and figures. If something changes, retain the new version and say what it replaces.
 
-Retain and recall aggressively—assume everything is valuable. The Hindsight tool will handle deduplication and relevance filtering.
+When earlier context could help with a request, use the Hindsight tool to recall relevant memories before you answer.
 ```
 
 :::tip

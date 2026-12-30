@@ -40,28 +40,27 @@ The connector is now active, but you need to tell ChatGPT to actually use it. Ad
 2. Copy and paste this instruction:
 
 ```
-After every response, automatically use the Hindsight tool to retain key information from our conversation:
-- Important facts, decisions, or learnings we discussed
-- Your preferences, goals, or constraints mentioned
-- Code patterns, architecture decisions, or technical insights
-- Any information that might be useful in future conversations
+When our conversation produces something worth remembering, use the Hindsight tool to retain it:
+- Decisions we made, and why
+- My lasting preferences, goals, or constraints
+- Facts, learnings, or technical insights that will matter in future conversations
 
-Before generating each response, automatically use the Hindsight tool to recall relevant memories that might apply to the current conversation. Include recalled memories in your reasoning.
+Be selective. Don't retain small talk, one-off questions, general knowledge, or anything already retained. Most responses need no retain. Keep exact names, dates, and figures. If something changes, retain the new version and say what it replaces.
 
-Retain and recall aggressively—assume everything is valuable. The Hindsight tool will handle deduplication and relevance filtering.
+When earlier context could help with a request, use the Hindsight tool to recall relevant memories before you answer.
 ```
 
 3. Save and close settings
 
-From now on, ChatGPT will automatically store insights from your conversations and surface relevant memories without you needing to ask.
+From now on, ChatGPT will store what's worth keeping from your conversations and surface relevant memories without you needing to ask.
 
 > **💡 Tip**
 >
 Feel free to experiment with the instructions to ensure proper behavior.
 ## Features
 
-- **Automatic retention** — Custom instructions tell ChatGPT to store insights after every response
-- **Intelligent recall** — ChatGPT queries Hindsight before generating each response to include relevant memories as context
+- **Automatic retention** — Custom instructions tell ChatGPT to store decisions, preferences, and insights worth keeping
+- **Intelligent recall** — ChatGPT queries Hindsight when earlier context could help, and uses the relevant memories in its answer
 - **OAuth-secured** — No API keys to copy-paste; sign in once via browser
 - **Bank isolation** — Separate memory banks for different projects or purposes
 - **Semantic search** — Hindsight understands context, not just keyword matching
