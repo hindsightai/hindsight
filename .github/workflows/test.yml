@@ -39,6 +39,7 @@ jobs:
       integrations-eliza: ${{ steps.filter.outputs.integrations-eliza }}
       integrations-agent-framework: ${{ steps.filter.outputs.integrations-agent-framework }}
       integrations-composio: ${{ steps.filter.outputs.integrations-composio }}
+      integrations-grok: ${{ steps.filter.outputs.integrations-grok }}
       integrations-chat: ${{ steps.filter.outputs.integrations-chat }}
       integrations-coding-agents: ${{ steps.filter.outputs.integrations-coding-agents }}
       integrations-github-copilot: ${{ steps.filter.outputs.integrations-github-copilot }}
@@ -195,6 +196,8 @@ jobs:
             - 'hindsight-integrations/agent-framework/**'
           integrations-composio:
             - 'hindsight-integrations/composio/**'
+          integrations-grok:
+            - 'hindsight-integrations/grok/**'
           integrations-chat:
             - 'hindsight-integrations/chat/**'
           integrations-coding-agents:
@@ -4053,6 +4056,49 @@ jobs:
 
     - name: Run tests
       working-directory: ./hindsight-integrations/composio
+      # PR CI runs only the deterministic bucket; the real-LLM E2E bucket
+      # (requires_real_llm) needs a live Hindsight server and runs separately.
+      run: uv run pytest tests -v -m "not requires_real_llm"
+
+  test-grok-integration:
+    needs: [detect-changes]
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+      needs.detect-changes.outputs.integrations-grok == 'true' ||
+      needs.detect-changes.outputs.ci == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        ref: ${{ github.event.pull_request.head.sha || '' }}
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      with:
+        enable-cache: true
+        prune-cache: false
+
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version-file: ".python-version"
+
+    - name: Build grok integration
+      working-directory: ./hindsight-integrations/grok
+      run: uv build
+
+    - name: Install dependencies
+      working-directory: ./hindsight-integrations/grok
+      run: uv sync --frozen
+
+    - name: Lint
+      working-directory: ./hindsight-integrations/grok
+      run: uv run ruff check .
+
+    - name: Run tests
+      working-directory: ./hindsight-integrations/grok
       # PR CI runs only the deterministic bucket; the real-LLM E2E bucket
       # (requires_real_llm) needs a live Hindsight server and runs separately.
       run: uv run pytest tests -v -m "not requires_real_llm"

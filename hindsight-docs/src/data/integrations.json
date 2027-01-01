@@ -601,6 +601,16 @@
       "icon": "/img/icons/gemini.svg"
     },
     {
+      "id": "grok-api",
+      "name": "Grok API",
+      "description": "Long-term memory for apps on the Grok (xAI) API. Connect Hindsight as a remote MCP server scoped to one bank, or call retain, recall, and reflect with function calling.",
+      "type": "official",
+      "by": "hindsight",
+      "category": "framework",
+      "link": "/sdks/integrations/grok-api",
+      "icon": "/img/icons/grok-build.svg"
+    },
+    {
       "id": "grok-bot",
       "name": "Grok Bot",
       "description": "Long-term memory for Grok Bot and Cursor. Each Bot keeps its own memory bank plus a shared one, carries state between routine runs, and reads the banks your other AI tools write to. Connects with OAuth; no API key.",
