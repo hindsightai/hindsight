@@ -51,6 +51,7 @@ jobs:
       integrations-litellm: ${{ steps.filter.outputs.integrations-litellm }}
       integrations-pydantic-ai: ${{ steps.filter.outputs.integrations-pydantic-ai }}
       integrations-hermes: ${{ steps.filter.outputs.integrations-hermes }}
+      integrations-qwenpaw: ${{ steps.filter.outputs.integrations-qwenpaw }}
       integrations-ag2: ${{ steps.filter.outputs.integrations-ag2 }}
       integrations-autogen: ${{ steps.filter.outputs.integrations-autogen }}
       integrations-aider: ${{ steps.filter.outputs.integrations-aider }}
@@ -218,6 +219,8 @@ jobs:
           integrations-hermes:
             - 'hindsight-integrations/hermes/**'
             - 'scripts/test-hermes-compat.sh'
+          integrations-qwenpaw:
+            - 'hindsight-integrations/qwenpaw/**'
           integrations-ag2:
             - 'hindsight-integrations/ag2/**'
           integrations-autogen:
@@ -4647,6 +4650,48 @@ jobs:
       working-directory: ./hindsight-integrations/hermes
       run: uv run pytest tests -v
 
+  test-qwenpaw-integration:
+    needs: [detect-changes]
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+      needs.detect-changes.outputs.integrations-qwenpaw == 'true' ||
+      needs.detect-changes.outputs.ci == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        ref: ${{ github.event.pull_request.head.sha || '' }}
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      with:
+        enable-cache: true
+        prune-cache: false
+
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version-file: ".python-version"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: '22'
+
+    - name: Build the plugin package
+      working-directory: ./hindsight-integrations/qwenpaw
+      run: ./build_package.sh
+
+    - name: Install dependencies
+      working-directory: ./hindsight-integrations/qwenpaw
+      run: uv sync --frozen
+
+    - name: Run tests
+      working-directory: ./hindsight-integrations/qwenpaw
+      run: uv run pytest tests -v
+
   test-langgraph-integration:
     needs: [detect-changes]
     if: >-
@@ -6179,6 +6224,7 @@ jobs:
       - test-litellm-integration
       - test-pydantic-ai-integration
       - test-hermes-integration
+      - test-qwenpaw-integration
       - test-llamaindex-integration
       - test-openai-agents-integration
       - test-openhands-integration

@@ -281,6 +281,16 @@
       "icon": "/img/icons/openclaw.svg"
     },
     {
+      "id": "qwenpaw",
+      "name": "QwenPaw",
+      "description": "Long-term memory backend for QwenPaw agents. Recalls before each reply, saves conversations, and adds a memory_search tool.",
+      "type": "official",
+      "by": "hindsight",
+      "category": "tool",
+      "link": "/sdks/integrations/qwenpaw",
+      "icon": "/img/icons/qwenpaw.png"
+    },
+    {
       "id": "skills",
       "name": "Claude Code Skills",
       "description": "Add Hindsight memory to Claude Code agents via the Skills integration. Persistent context across coding sessions.",
