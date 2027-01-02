@@ -43,6 +43,7 @@ from ..document_history import (
     track_observation_changes,
 )
 from ..memory_engine import count_tokens
+from ..metadata_utils import drop_null_values
 from ..schema import fq_table
 
 if TYPE_CHECKING:
@@ -649,8 +650,9 @@ from . import (
 from . import timing as _timing
 from .embedding_coalescer import CoalescingEmbedder
 from .entity_labels import label_tag_keys
+from .field_screening import ItemFields, screen_fields, warn_about_identifiers
 from .memory_budget import PRODUCER_WAITING, RetainMemoryBudget, estimate_chunk_bytes
-from .payload_screening import BLOCKED_ITEM_KEY, note_screened
+from .payload_screening import BLOCKED_ITEM_KEY, note_screened, note_screened_fields
 from .scan import APPEND_CHUNK_CHARS, reads_whole_document
 from .types import (
     CausalRelation,
@@ -1992,16 +1994,20 @@ async def retain_batch(
                 # submitted, not whichever doc_id the batch happens to share.
                 _item_doc_id = contents_dicts[_idx].get("document_id") or document_id
 
-                _decision = await memory_defense_extension.screen(
-                    policy=_policy,
-                    bank_id=bank_id,
-                    document_id=_item_doc_id,
-                    content=_content.content,
-                    tags=_content.tags,
-                )
+                async def _screen(text: str) -> DefenseDecision:
+                    return await memory_defense_extension.screen(
+                        policy=_policy,
+                        bank_id=bank_id,
+                        document_id=_item_doc_id,
+                        content=text,
+                        tags=_content.tags,
+                    )
 
-                if _decision.action is DefenseAction.ALLOW:
-                    continue
+                warn_about_identifiers(bank_id, _item_doc_id, _content.tags)
+                _decisions: list[DefenseDecision] = []
+                _decision = await _screen(_content.content)
+                if _decision.action is not DefenseAction.ALLOW:
+                    _decisions.append(_decision)
 
                 if _decision.action is DefenseAction.REDACT:
                     _redacted = _decision.redacted_content or _content.content
@@ -2013,6 +2019,22 @@ async def retain_batch(
                     contents_dicts[_idx]["content"] = _redacted
                 elif _decision.action is DefenseAction.BLOCK:
                     note_screened(_content.content, None)
+
+                if _decision.action is not DefenseAction.BLOCK:
+                    _submitted = ItemFields.of(contents_dicts[_idx])
+                    _screened = await screen_fields(_submitted, _screen)
+                    if _screened is not None:
+                        _decision = _screened.decision
+                        _decisions.append(_decision)
+                        note_screened_fields(_submitted, _screened.fields)
+                        if _screened.fields is not None:
+                            # Both again: the document's retain params are built from the dict.
+                            _screened.fields.put_into(cast(dict[str, Any], contents_dicts[_idx]))
+                            _content.context = _screened.fields.context or ""
+                            _content.metadata = drop_null_values(_screened.fields.metadata)
+                            _content.entities = _screened.fields.entities or []
+
+                if _decision.action is DefenseAction.BLOCK:
                     _blocked_violations.append(
                         BlockedViolation(
                             index=_idx,
@@ -2021,16 +2043,17 @@ async def retain_batch(
                         )
                     )
 
-                await report_memory_defense(
-                    webhook_manager,
-                    audit_logger,
-                    conn=_defense_conn,
-                    schema=schema,
-                    bank_id=bank_id,
-                    operation_id=operation_id,
-                    document_id=_item_doc_id,
-                    decision=_decision,
-                )
+                for _reported in _decisions:
+                    await report_memory_defense(
+                        webhook_manager,
+                        audit_logger,
+                        conn=_defense_conn,
+                        schema=schema,
+                        bank_id=bank_id,
+                        operation_id=operation_id,
+                        document_id=_item_doc_id,
+                        decision=_reported,
+                    )
 
     if _blocked_violations:
         # All items blocked → raise so the HTTP layer can return 422.
