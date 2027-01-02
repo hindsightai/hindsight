@@ -289,6 +289,13 @@ def _is_card_number(value: str) -> bool:
     return checksum % 10 == 0
 
 
+# A conversation is stored as JSON, where a line break is the two characters ``\n``. Its ``n`` is
+# a token character, so a key at the start of a line read as the tail of a longer token and was
+# kept. While the patterns run, the letter of each such escape is swapped for a control character:
+# one for one, so offsets hold. Spelling the escapes into every pattern made matching 2.5x slower.
+_ESCAPED_BREAKS = (("\\n", "\\\x01"), ("\\r", "\\\x02"), ("\\t", "\\\x03"))
+
+
 def apply_redaction(content: str, exclude: frozenset[str] = frozenset()) -> RedactionResult:
     """Scrub known secret/PII patterns from content with [REDACTED:type] markers.
 
@@ -307,6 +314,18 @@ def apply_redaction(content: str, exclude: frozenset[str] = frozenset()) -> Reda
 
     ``exclude`` names pattern labels to skip (a rule's ``exclude`` list).
     """
+    breaks = [(esc, mark) for esc, mark in _ESCAPED_BREAKS if esc in content and mark not in content]
+    for esc, mark in breaks:
+        content = content.replace(esc, mark)
+    result = _redact(content, exclude)
+    for esc, mark in breaks:
+        result.content = result.content.replace(mark, esc)
+        for hit in result.hits:
+            hit["preview"] = hit["preview"].replace(mark, esc)
+    return result
+
+
+def _redact(content: str, exclude: frozenset[str]) -> RedactionResult:
     matched: list[str] = []
     hits: list[dict] = []
     for label, pattern in _COMPILED_REDACTIONS:
