@@ -4914,8 +4914,11 @@ class MemoryEngine(MemoryEngineInterface):
     ) -> None:
         """Remove what Memory Defense redacted or blocked from the operations' stored payloads.
 
-        Also from ``task_dict``, which the audit log records as the job's request. Never
-        raises: the retain's own outcome is what the caller has to report.
+        Also from ``task_dict``, which the audit log records as the job's request.
+
+        Fails open, on purpose: if the rows cannot be rewritten, the payload keeps the text as
+        submitted and the error is logged. By then the retain has its outcome, and failing one
+        that succeeded would run it, and bill it, again.
         """
         table = fq_table("async_operations")
         try:
@@ -4932,11 +4935,16 @@ class MemoryEngine(MemoryEngineInterface):
                             payloads[operation_id] = payload
                     # Together, not one by one: a fold screens every member's items in one run.
                     items = [item for payload in payloads.values() for item in payload.get("contents") or []]
+                    submitted = {operation_id: json.dumps(payload) for operation_id, payload in payloads.items()}
                     scrub_contents(items, screened)
                     for operation_id, payload in payloads.items():
+                        scrubbed = json.dumps(payload)
+                        # Writing the row restarts its retention: leave an unchanged one alone.
+                        if scrubbed == submitted[operation_id]:
+                            continue
                         await conn.execute(
                             f"UPDATE {table} SET task_payload = $1::jsonb, updated_at = now() WHERE operation_id = $2",
-                            json.dumps(payload),
+                            scrubbed,
                             uuid.UUID(operation_id),
                         )
             task_dict["contents"] = items

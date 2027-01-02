@@ -7,6 +7,7 @@ it. The payload stays readable with ``include_payload=true`` after the operation
 import asyncio
 import json
 import uuid
+from dataclasses import dataclass
 
 import pytest
 
@@ -97,7 +98,13 @@ async def test_only_the_blocked_item_loses_its_text(api_client, memory):
     assert second["content"] == "lunch is at noon" and BLOCKED_ITEM_KEY not in second
 
 
-async def _insert(memory, bank: str, items: list[dict]) -> tuple[uuid.UUID, dict]:
+@dataclass(frozen=True)
+class InsertedOperation:
+    operation_id: uuid.UUID
+    payload: dict
+
+
+async def _insert(memory, bank: str, items: list[dict]) -> InsertedOperation:
     op = uuid.uuid4()
     payload = {"type": "batch_retain", "operation_id": str(op), "bank_id": bank, "contents": items}
     async with memory._pool.acquire() as conn:
@@ -108,7 +115,7 @@ async def _insert(memory, bank: str, items: list[dict]) -> tuple[uuid.UUID, dict
             bank,
             json.dumps(payload),
         )
-    return op, payload
+    return InsertedOperation(operation_id=op, payload=payload)
 
 
 async def _stored(memory, op: uuid.UUID) -> dict:
@@ -122,7 +129,7 @@ async def test_a_failed_attempt_is_scrubbed_and_can_be_retried(api_client, memor
     from hindsight_api.engine.retain import orchestrator
 
     bank = await _bank(api_client, "redact")
-    op, payload = await _insert(memory, bank, [{"content": f"Alice said {SECRET}", "document_id": "d"}])
+    op = await _insert(memory, bank, [{"content": f"Alice said {SECRET}", "document_id": "d"}])
 
     async def _boom(*args, **kwargs):
         raise RuntimeError("extraction is down")
@@ -130,9 +137,9 @@ async def test_a_failed_attempt_is_scrubbed_and_can_be_retried(api_client, memor
     with monkeypatch.context() as m:
         m.setattr(orchestrator, "_persist_operation_document_id", _boom)
         m.setattr(orchestrator, "_streaming_retain_batch", _boom)
-        with pytest.raises(Exception):
-            await memory.execute_task(dict(payload))
-    stored = await _stored(memory, op)
+        with pytest.raises(Exception, match="extraction is down"):
+            await memory.execute_task(dict(op.payload))
+    stored = await _stored(memory, op.operation_id)
     assert stored["contents"][0]["content"] == "Alice said [REDACTED:github_token]"
 
     await memory.execute_task(stored)
@@ -142,16 +149,16 @@ async def test_a_failed_attempt_is_scrubbed_and_can_be_retried(api_client, memor
 
 async def test_a_blocked_item_stays_blocked_on_retry_after_the_policy_is_removed(api_client, memory, request_context):
     bank = await _bank(api_client, "block")
-    op, payload = await _insert(memory, bank, [{"content": f"key {SECRET}", "document_id": "d"}])
-    with pytest.raises(Exception):
-        await memory.execute_task(payload)
+    op = await _insert(memory, bank, [{"content": f"key {SECRET}", "document_id": "d"}])
+    with pytest.raises(Exception, match="blocked by Memory Defense"):
+        await memory.execute_task(op.payload)
     r = await api_client.patch(
         f"/v1/default/banks/{bank}/config", json={"updates": {"memory_defense": {"enabled": False}}}
     )
     assert r.status_code == 200, r.text
 
     with pytest.raises(Exception, match="blocked by Memory Defense"):
-        await memory.execute_task(await _stored(memory, op))
+        await memory.execute_task(await _stored(memory, op.operation_id))
     assert await memory.get_document("d", bank, request_context=request_context) is None
 
 
@@ -163,24 +170,50 @@ async def test_every_folded_operation_is_scrubbed_and_keeps_its_own_text(api_cli
 
     texts = [f"Alice has {SECRET}", "Bob moved to Paris", f"Carol has {OTHER_SECRET}"]
     ops = [await _insert(memory, bank, [item(t)]) for t in texts]
-    primary, payload = ops[0]
+    primary = ops[0]
     fold = {
-        **payload,
+        **primary.payload,
         "contents": [item(t) for t in texts],
-        "_fold_members": [{"operation_id": str(op), "items_count": 1} for op, _ in ops],
+        "_fold_members": [{"operation_id": str(op.operation_id), "items_count": 1} for op in ops],
     }
     poller = WorkerPoller(backend=await memory._get_backend(), worker_id="w-md", executor=memory.execute_task)
     await poller.execute_task(
         ClaimedTask(
-            operation_id=str(primary), task_dict=fold, schema=None, folded_operation_ids=[str(o) for o, _ in ops[1:]]
+            operation_id=str(primary.operation_id),
+            task_dict=fold,
+            schema=None,
+            folded_operation_ids=[str(op.operation_id) for op in ops[1:]],
         )
     )
     assert await poller.wait_for_active_tasks(timeout=30.0)
-    assert [(await _stored(memory, op))["contents"][0]["content"] for op, _ in ops] == [
+    assert [(await _stored(memory, op.operation_id))["contents"][0]["content"] for op in ops] == [
         "Alice has [REDACTED:github_token]",
         "Bob moved to Paris",
         "Carol has [REDACTED:github_token]",
     ]
+
+
+async def test_only_operations_whose_text_changed_are_written(api_client, memory):
+    """Writing the row restarts its retention, so a fold member nothing matched in is left alone."""
+    bank = await _bank(api_client, "redact")
+    dirty = await _insert(memory, bank, [{"content": f"Alice has {SECRET}"}])
+    clean = await _insert(memory, bank, [{"content": "Bob moved to Paris"}])
+
+    async def _updated_at(op: InsertedOperation):
+        async with memory._pool.acquire() as conn:
+            return await conn.fetchval(
+                "SELECT updated_at FROM async_operations WHERE operation_id = $1", op.operation_id
+            )
+
+    before = [await _updated_at(op) for op in (dirty, clean)]
+    await memory._scrub_retain_payloads(
+        {},
+        [str(op.operation_id) for op in (dirty, clean)],
+        [ScreenedText(f"Alice has {SECRET}", "Alice has [REDACTED:github_token]")],
+    )
+    after = [await _updated_at(op) for op in (dirty, clean)]
+    assert after[0] > before[0] and after[1] == before[1]
+    assert SECRET not in json.dumps(await _stored(memory, dirty.operation_id))
 
 
 async def test_the_audit_entry_of_the_job_does_not_keep_it_either(api_client, memory):
