@@ -842,7 +842,7 @@ from .retain.embedding_processing import format_readable_date
 from .retain.embedding_utils import EmbeddingsUnavailableError
 from .retain.fact_storage import _normalize_scopes
 from .retain.fold import FoldMemberRef
-from .retain.payload_screening import ScreenedText, record_screening, scrub_contents
+from .retain.payload_screening import ScreenedFields, ScreenedText, record_screening, scrub_contents
 from .retain.scan import reads_whole_document
 from .retain.types import RetainBatchResult, RetainContentDict, merge_processed_content_tokens
 from .search.reranking import CrossEncoderReranker, apply_combined_scoring
@@ -4910,7 +4910,7 @@ class MemoryEngine(MemoryEngineInterface):
         logger.info(f"[BATCH_RETAIN_TASK] Completed background batch retain for bank_id={bank_id}")
 
     async def _scrub_retain_payloads(
-        self, task_dict: dict[str, Any], operation_ids: list[str], screened: list[ScreenedText]
+        self, task_dict: dict[str, Any], operation_ids: list[str], screened: list[ScreenedText | ScreenedFields]
     ) -> None:
         """Remove what Memory Defense redacted or blocked from the operations' stored payloads.
 

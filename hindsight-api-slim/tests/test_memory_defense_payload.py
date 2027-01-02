@@ -233,7 +233,7 @@ async def test_the_audit_entry_of_the_job_does_not_keep_it_either(api_client, me
             await asyncio.sleep(0.1)
         job = [r["j"] for r in rows if r["action"] == "batch_retain"]
         assert job, [r["action"] for r in rows]
-        assert SECRET not in job[0] and "[REDACTED:github_token]" in job[0]
+        assert SECRET not in job[0] and "[not logged: " in job[0]
     finally:
         memory._audit_logger._enabled = False
         enable_audit_default(memory, False)

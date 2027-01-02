@@ -19,6 +19,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
+from .field_screening import ItemFields
+
 #: Set on a stored item whose text was blocked. A retry must block it again, whatever the
 #: bank's policy says by then: its text is gone, and the placeholder is not a memory.
 BLOCKED_ITEM_KEY = "_memory_defense_blocked"
@@ -36,15 +38,26 @@ class ScreenedText:
     """The text with its matches replaced, or None when the item was blocked."""
 
 
+@dataclass(frozen=True)
+class ScreenedFields:
+    """One non-allow decision about an item's context, metadata and entities."""
+
+    original: ItemFields
+    redacted: ItemFields | None
+    """The fields as they may be stored, or None when the item was blocked."""
+
+
 # The list is shared by reference, so sub-batches running in their own tasks (which copy the
 # context) still record into the job's list.
-_recorder: ContextVar[list[ScreenedText] | None] = ContextVar("payload_screening_recorder", default=None)
+_recorder: ContextVar[list[ScreenedText | ScreenedFields] | None] = ContextVar(
+    "payload_screening_recorder", default=None
+)
 
 
 @contextmanager
-def record_screening() -> Iterator[list[ScreenedText]]:
+def record_screening() -> Iterator[list[ScreenedText | ScreenedFields]]:
     """Collect the decisions made by the retain that runs inside this block."""
-    screened: list[ScreenedText] = []
+    screened: list[ScreenedText | ScreenedFields] = []
     token = _recorder.set(screened)
     try:
         yield screened
@@ -59,6 +72,13 @@ def note_screened(original: str, redacted: str | None) -> None:
         recorder.append(ScreenedText(original=original, redacted=redacted))
 
 
+def note_screened_fields(original: ItemFields, redacted: ItemFields | None) -> None:
+    """Record a non-allow decision about an item's fields. No-op outside :func:`record_screening`."""
+    recorder = _recorder.get()
+    if recorder is not None:
+        recorder.append(ScreenedFields(original=original, redacted=redacted))
+
+
 def _removed_values(screened: ScreenedText) -> list[str] | None:
     """The substrings redaction removed, or None if they cannot be worked out."""
     kept = _MARKER.split(screened.redacted or "")
@@ -70,10 +90,13 @@ def _removed_values(screened: ScreenedText) -> list[str] | None:
 
 def _block(item: dict[str, Any]) -> None:
     item["content"] = BLOCKED_PLACEHOLDER
+    # Not screened once the text is blocked, so they are not known to be clean.
+    for key in ("context", "metadata", "entities"):
+        item.pop(key, None)
     item[BLOCKED_ITEM_KEY] = True
 
 
-def scrub_contents(contents: list[dict[str, Any]], screened: list[ScreenedText]) -> bool:
+def scrub_contents(contents: list[dict[str, Any]], screened: list[ScreenedText | ScreenedFields]) -> bool:
     """Apply recorded decisions to stored items in place. True if anything changed.
 
     ``contents`` must be every item the decisions could have come from: a decision that
@@ -83,7 +106,19 @@ def scrub_contents(contents: list[dict[str, Any]], screened: list[ScreenedText])
     # after losing its race) or one overlapping another is still recognized as placed.
     submitted = [item.get("content") or "" for item in contents]
     changed = False
-    for decision in dict.fromkeys(screened):
+    submitted_fields = [ItemFields.of(item) for item in contents]
+    for decision in screened:
+        if not isinstance(decision, ScreenedFields):
+            continue
+        # Every slice of an oversized item carries the item's fields whole, so they are equal.
+        holders = [i for i, fields in enumerate(submitted_fields) if fields.same_as(decision.original)]
+        for i in holders or range(len(contents)):
+            if decision.redacted is None or not holders:
+                _block(contents[i])
+            else:
+                decision.redacted.put_into(contents[i])
+            changed = True
+    for decision in dict.fromkeys(d for d in screened if isinstance(d, ScreenedText)):
         # An oversized item is screened slice by slice, so look for the text inside each item.
         holders = [i for i, text in enumerate(submitted) if decision.original in text]
         if decision.redacted is None and holders:

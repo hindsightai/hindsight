@@ -57,11 +57,13 @@ from ...extensions import (
     SessionSearchResult,
     SessionTurnsAppended,
 )
+from ...extensions.memory_defense import DefensePolicy, parse_policy
 from ...worker.exceptions import DeferOperation
 from ..db_utils import acquire_with_retry, escape_like
 from ..llm_trace import new_trace_context, reset_trace_context, set_trace_context
 from ..llm_wrapper import sanitize_value
-from ..schema import fq_table
+from ..retain.orchestrator import report_memory_defense
+from ..schema import fq_table, get_current_schema
 from ..token_encoding import count_tokens
 from . import watch as W
 from .models import (
@@ -95,10 +97,12 @@ from .models import (
     TraceStep,
     Verdict,
 )
+from .screening import SessionScreen
 from .turns import PostgresTurnStore, RoutedTurnStore, TurnSearch, TurnStore, epoch_bucket_sql
 from .watch import RepeatReason
 
 if TYPE_CHECKING:
+    from ...config import HindsightConfig
     from ...models import RequestContext
     from ..memory_engine import MemoryEngine
 
@@ -577,6 +581,16 @@ class SavePlan(BaseModel):
 
 
 @dataclass
+class _Incoming:
+    """What an append may store: its new messages and thought query, after Memory Defense."""
+
+    messages: list[SessionMessage]
+    stored: set[str]
+    """Ids of the request's messages that were already stored, and so were not screened again."""
+    thought_query: str | None
+
+
+@dataclass
 class _Appended:
     """What an append's transaction leaves for the work after its commit."""
 
@@ -600,9 +614,9 @@ class SessionService:
         self._engine = engine
         self.turns = turns or RoutedTurnStore(PostgresTurnStore(engine._get_backend))
 
-    async def _defaults(self, bank_id: str, request_context: RequestContext) -> SessionSettings:
+    @staticmethod
+    def _defaults(cfg: HindsightConfig) -> SessionSettings:
         """A new session's flags: the bank's (hierarchical) session_* config."""
-        cfg = await self._engine._config_resolver.resolve_full_config(bank_id, request_context)
         return SessionSettings(
             document=cfg.session_document,
             thoughts=cfg.session_thoughts,
@@ -653,7 +667,9 @@ class SessionService:
         opts = request.session
         if not request.messages and not request.turn_end and opts is None and request.state is None:
             return await self._poll(bank_id, session_id, request.acked_thought)
-        defaults = await self._defaults(bank_id, request_context)
+        cfg = await engine._config_resolver.resolve_full_config(bank_id, request_context)
+        defaults = self._defaults(cfg)
+        incoming = await self._screened(bank_id, session_id, request, parse_policy(cfg.memory_defense))
 
         async def _write(conn: Any) -> _Appended:
             # Create on first sight, then lock: concurrent first appends both insert-or-skip,
@@ -696,9 +712,11 @@ class SessionService:
 
             # A retried append resends messages already taken: the turn store finds them by id. A system
             # message makes no turn, so a resent one is read again; the watcher skips system messages.
-            seen = await self.turns.stored_ids(conn, bank_id, session_id, [m.id for m in request.messages])
+            seen = incoming.stored | await self.turns.stored_ids(
+                conn, bank_id, session_id, [m.id for m in incoming.messages]
+            )
             fresh: list[SessionMessage] = []
-            for m in request.messages:
+            for m in incoming.messages:
                 if m.id not in seen:
                     seen.add(m.id)
                     fresh.append(m)
@@ -720,8 +738,8 @@ class SessionService:
             await self.turns.append(conn, bank_id, session_id, turns, index_tool_output=settings.index_tool_output)
             if settings.thoughts and request.state is not None and request.state.files is not None:
                 W.read_files(state, request.state.files)
-            if settings.thoughts and request.state is not None and request.state.thought_query is not None:
-                state.thought_query = request.state.thought_query
+            if settings.thoughts and incoming.thought_query is not None:
+                state.thought_query = incoming.thought_query
             # A turn end is named after the last message it ends, so one sent again with nothing new
             # in between (a retry, two hooks at the end of one turn) counts once.
             turns_since_save = int(row["turns_since_save"])
@@ -840,6 +858,55 @@ class SessionService:
         if moment or (settings.document and unsaved and (turns or due)):
             await self._queue_sync(bank_id, session_id, request_context, now=moment or (settings.document and due))
         return SessionAppendResponse(thoughts=out, checking=checking)
+
+    async def _screened(
+        self, bank_id: str, session_id: str, request: SessionAppendRequest, policy: DefensePolicy
+    ) -> _Incoming:
+        """The request's messages as the bank's Memory Defense policy lets them be stored.
+
+        Before the append's transaction, not in it: a detector may call a model or write its own
+        records, and the transaction holds the session's row and can be run twice. Messages already
+        stored are left out, so a retried append does not report the same secret again. An error
+        here fails the append, as it fails a retain: the client sends the messages again.
+        """
+        thought_query = request.state.thought_query if request.state else None
+        if not policy.enabled or not (request.messages or thought_query):
+            return _Incoming(messages=request.messages, stored=set(), thought_query=thought_query)
+        engine = self._engine
+        opts = request.session
+        async with acquire_with_retry(await engine._get_backend()) as conn:
+            stored = await self.turns.stored_ids(conn, bank_id, session_id, [m.id for m in request.messages])
+            row = await conn.fetchrow(
+                f"SELECT document_id, settings FROM {fq_table('sessions')} WHERE bank_id = $1 AND session_id = $2",
+                bank_id,
+                session_id,
+            )
+            settings = _settings_of(opts, conn.parse_json(row["settings"]) if row else None)
+        document_id = row["document_id"] if row else (opts.document_id if opts else None)
+        screen = SessionScreen(
+            extension=engine._memory_defense,
+            policy=policy,
+            bank_id=bank_id,
+            document_id=document_id or default_document_id(session_id),
+            tags=settings.tags or [],
+        )
+        messages = await screen.messages([m for m in request.messages if m.id not in stored])
+        if thought_query:
+            thought_query = await screen.text(thought_query)
+        if screen.decisions:
+            async with acquire_with_retry(await engine._get_backend()) as conn:
+                for decision in screen.decisions:
+                    await report_memory_defense(
+                        engine._webhook_manager,
+                        engine._audit_logger,
+                        conn=conn,
+                        schema=get_current_schema(),
+                        bank_id=bank_id,
+                        operation_id=None,
+                        document_id=screen.document_id,
+                        decision=decision,
+                    )
+        return _Incoming(messages=messages, stored=stored, thought_query=thought_query)
 
     async def _turns_appended(
         self, bank_id: str, session_id: str, turns: list[SessionTurn], request_context: RequestContext

@@ -12,6 +12,8 @@ Memory Defense is opt-in per bank. The extension is always present, but it sits 
 
 The scrubbed version is what actually gets stored. Memory units and document bodies persist the redacted text, so future recall responses, exports, and reflect operations never see the original secret.
 
+The item's `context`, `metadata` and `entities` are screened with the same rules. A metadata value is read together with its name, and an entity with a match is dropped. Tags and document IDs are never rewritten, because they decide who can see a memory and which document is replaced: a match in one is only logged. Don't put secrets in them.
+
 An async retain is queued with the text as you sent it, and screened when a worker runs it. Once it has run, the same matches are removed from the operation's stored payload, so `include_payload=true` returns the redacted text too. A blocked item's text is replaced with a placeholder, and the item stays blocked if the operation is retried. Until then, and for an operation that never got as far as screening, the queued payload holds the original text. Submit with `async=false` to keep it from being queued at all.
 
 A policy only affects future retain calls on the bank where it is set. Existing memories are not retroactively scanned when you add or change a policy.
@@ -24,6 +26,8 @@ The open-source version implements the `sensitive_data` rule with two possible a
 
 - **`redact`** — replace each matched secret with a `[REDACTED:type]` marker and store the scrubbed memory.
 - **`block`** — drop any item that contains a match. If every item in a retain request is blocked, the call returns `422`.
+
+A [live session](../sessions.mdx)'s messages are screened too, before they are stored: what was said, the arguments of each tool call, and tool outputs. With `block`, a message with a match keeps its place in the session, with its text replaced by `[BLOCKED by Memory Defense]` and its tool arguments removed. Messages stored before the policy was set are not rescanned.
 
 A minimal policy:
 
