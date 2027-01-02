@@ -1,0 +1,193 @@
+{
+ "embedder": {
+  "question": "Last month I learned about a special Japanese seasoning in a cooking class. What was it called?",
+  "asked": "2026-11-15",
+  "bank": 852,
+  "lists": [
+   {
+    "model": "bge-small-en-v1.5",
+    "place": 41,
+    "memories": [
+     {
+      "place": 1,
+      "date": "2026-10-28",
+      "text": "Hana plans to call a Japanese restaurant on October 28 to see if she can book it for 15 people.",
+      "right": false,
+      "original": "Hanaは2026年10月28日に「和食〇〇」へ電話し、15人の貸し切りが可能か確認する予定である。"
+     },
+     {
+      "place": 2,
+      "date": "2026-07-10",
+      "text": "Mr. Sato wants to add a pantry to organize the food in his kitchen.",
+      "right": false,
+      "original": "佐藤さんはキッチンの収納について、パントリーを新設してストック食材を整理したいと考えている。"
+     },
+     {
+      "place": 3,
+      "date": "2026-10-28",
+      "text": "The assistant suggested a Japanese restaurant for the farewell party.",
+      "right": false,
+      "original": "Assistantは送別会の会場候補として「和食〇〇」を提案した。"
+     },
+     {
+      "place": 41,
+      "date": "2026-10-12",
+      "text": "The user learned to make irizake, a seasoning used as a secret ingredient, in Chef Takahashi's cooking class and loved it.",
+      "right": true,
+      "original": "ユーザーは高橋シェフの料理教室で、隠し味として使う「煎り酒」の作り方を習い、その独特の旨味に感動していた。"
+     }
+    ]
+   },
+   {
+    "model": "hs-embed-1",
+    "place": 1,
+    "memories": [
+     {
+      "place": 1,
+      "date": "2026-10-12",
+      "text": "The user learned to make irizake, a seasoning used as a secret ingredient, in Chef Takahashi's cooking class and loved it.",
+      "right": true,
+      "original": "ユーザーは高橋シェフの料理教室で、隠し味として使う「煎り酒」の作り方を習い、その独特の旨味に感動していた。"
+     },
+     {
+      "place": 2,
+      "date": "2026-09-10",
+      "text": "The user is into a dressing made with koji amazake, which they learned in Mr. Sato's cooking class.",
+      "right": false,
+      "original": "ユーザーは最近、佐藤先生の料理教室で学んだ「麹甘酒」を使ったドレッシングにハマっている。"
+     },
+     {
+      "place": 3,
+      "date": "2026-09-02",
+      "text": "The user is practicing a low-salt miso soup from a recipe Tanaka gave them.",
+      "right": false,
+      "original": "ユーザーは、田中さんが教えてくれたレシピで、減塩の味噌汁を作る練習をしている。"
+     }
+    ]
+   }
+  ],
+  "original": "先月、私が料理教室で習ったばかりのあの特別な和食の調味料、名前は何だったっけ？"
+ },
+ "reranker": {
+  "question": "Given we are refactoring the grading system for St. Jude's Academy, are there any constraints regarding how we handle the database schema for student attendance records?",
+  "asked": "2026-11-14",
+  "bank": 852,
+  "lists": [
+   {
+    "model": "ms-marco-MiniLM-L6-v2",
+    "place": 19,
+    "memories": [
+     {
+      "place": 1,
+      "date": "2026-08-11",
+      "text": "The RenovateMate team decided to postpone the database refactoring task until the backend infrastructure has been fully containerized.",
+      "right": false
+     },
+     {
+      "place": 2,
+      "date": "2026-11-02",
+      "text": "The Aurora sprint was scheduled to focus heavily on the API refactoring tasks.",
+      "right": false
+     },
+     {
+      "place": 3,
+      "date": "2026-09-05",
+      "text": "Ms. Thorne implemented a new grading rubric for the tenth-grade students. It focuses heavily on peer review.",
+      "right": false
+     },
+     {
+      "place": 19,
+      "date": "2025-09-15",
+      "text": "When Ms. Gable implemented the new lunch ticket system, she warned the team that altering attendance table schemas causes cascading data loss in the legacy reporting module.",
+      "right": true
+     }
+    ]
+   },
+   {
+    "model": "hs-rerank-1",
+    "place": 1,
+    "memories": [
+     {
+      "place": 1,
+      "date": "2025-09-15",
+      "text": "When Ms. Gable implemented the new lunch ticket system, she warned the team that altering attendance table schemas causes cascading data loss in the legacy reporting module.",
+      "right": true
+     },
+     {
+      "place": 2,
+      "date": "2026-08-30",
+      "text": "Mr. Sterling, the principal, requires that all disciplinary action records remain distinct from daily attendance logs to ensure compliance with student privacy laws.",
+      "right": false
+     },
+     {
+      "place": 3,
+      "date": "2026-08-11",
+      "text": "The RenovateMate team decided to postpone the database refactoring task until the backend infrastructure has been fully containerized.",
+      "right": false
+     }
+    ]
+   }
+  ]
+ },
+ "decision": {
+  "question": "Where are the Millers heading for their winter holiday this year?",
+  "asked": "2026-11-15",
+  "bank": 852,
+  "lists": [
+   {
+    "model": "hs-rerank-1",
+    "place": 6,
+    "memories": [
+     {
+      "place": 1,
+      "date": "2025-01-10",
+      "text": "The Miller family traveled to Aspen for their winter holiday last year.",
+      "right": false
+     },
+     {
+      "place": 2,
+      "date": "2024-11-20",
+      "text": "The Miller family is looking into ski resorts in Colorado for future winter holiday trips.",
+      "right": false
+     },
+     {
+      "place": 3,
+      "date": "2026-03-30",
+      "text": "The Millers were debating between Hawaii and Japan for their next winter holiday.",
+      "right": false
+     },
+     {
+      "place": 6,
+      "date": "2026-09-05",
+      "text": "John Miller booked a rental cabin in Lake Tahoe for the upcoming winter holiday.",
+      "right": true
+     }
+    ]
+   },
+   {
+    "model": "hs-decide-1-flash",
+    "place": 1,
+    "memories": [
+     {
+      "place": 1,
+      "date": "2026-09-05",
+      "text": "John Miller booked a rental cabin in Lake Tahoe for the upcoming winter holiday.",
+      "right": true
+     },
+     {
+      "place": 2,
+      "date": "2026-02-14",
+      "text": "Sarah Miller mentioned that her family was considering a trip to Whistler for the winter holiday.",
+      "right": false
+     },
+     {
+      "place": 3,
+      "date": "2026-03-30",
+      "text": "The Millers were debating between Hawaii and Japan for their next winter holiday.",
+      "right": false
+     }
+    ]
+   }
+  ]
+ }
+}

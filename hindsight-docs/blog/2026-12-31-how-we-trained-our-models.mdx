@@ -1,0 +1,188 @@
+---
+title: "We stopped picking models off leaderboards. Here's how we trained our own."
+description: "How we trained the embedding model, the reranker and the decision model inside Hindsight: pruning layers, distilling from much bigger models, and tuning each one for memory."
+authors: [andrewneeser]
+date: 2026-12-31T16:00:00Z
+slug: "2026/12/31/how-we-trained-our-models"
+tags: [models, engineering, agent-memory, hindsight, deep-dive]
+image: /img/blog/how-we-trained-our-models/cover.png
+hide_table_of_contents: false
+---
+
+import {
+  DecisionRanking,
+  DecisionWork,
+  EmbedderRanking,
+  HarnessMap,
+  LayerCuts,
+  LeaderboardChart,
+  MemoryReranking,
+  MemorySearchChart,
+  ModelAnatomy,
+  PageRefreshChart,
+  QueryLatencyChart,
+  RerankerChart,
+  RerankerOrDecision,
+  TrainingPipeline,
+} from '@site/src/components/ModelTrainingCharts';
+
+The normal way to choose a model is to open a leaderboard, sort by score, and take the biggest one you can afford to run. Then you wire it into your system and hope the thing it's good at is the thing you need.
+
+We did that too. Hindsight started out with a popular English embedder, a popular English reranker, and a big LLM for every small decision in between. They're all good at what they were built for, and none of them were built for memory.
+
+So we trained our own. We knew what each model had to do inside Hindsight, which meant we could tune it for that one job and keep it small enough to be fast.
+
+## TL;DR
+
+- We tuned each model for its job in Hindsight. The embedder finds memories, the reranker sorts them, and the decision model takes over small decisions an LLM used to make.
+- The embedder and the reranker are small enough to run on a CPU. On two virtual CPUs, our embedder takes a median of 16.5 ms for a question, against 26.0 ms for the one we started with, and it reads eight languages.
+- We distilled the embedder and the reranker from much bigger models. For the reranker's memory fine-tuning, we picked the teacher by how well it did inside Hindsight.
+- We've run twelve LLMs with and without the decision model. All twelve make fewer calls with it, and eleven of them cost less.
+
+<!-- truncate -->
+
+## Hindsight is the harness
+
+People talk about harnesses for LLMs, the system around the model that decides what it sees and what happens with its answer. Small models have one too, and for ours it's Hindsight. Every time your agent stores or looks up a memory, Hindsight asks the same few questions.
+
+<HarnessMap />
+
+An embedding model can be good at a lot of things. For us it's all about retrieval, so that's what we tune for, along with speed, because it runs on every question. A reranker can sort anything. Ours has to sort memories. The decision model is a bigger ranker that also makes the small calls you'd normally send to an LLM.
+
+Work out which part of the model your system leans on, and put all of your training there.
+
+## Which layers can you take out?
+
+We wanted to move from English to multilingual search without making everyone running Hindsight locally buy a GPU. We also wanted to keep the 384 numbers we stored per embedding. That still left us a fair amount of freedom to pick a big model if we could take enough layers out of it.
+
+If you've used [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), you've used a model built this way. Its [base model](https://huggingface.co/nreimers/MiniLM-L6-H384-uncased) came from keeping every other layer of a larger one. It's called layer pruning.
+
+On an early reranker we tried keeping evenly spaced layers. We could score a lot more pairs per second, and the first relevant passage ranked about as well on average as it did with the full model. On the short facts Hindsight extracts from those passages, the first relevant fact slipped down the list.
+
+For [hs-embed-1](https://huggingface.co/hindsight-ai/hs-embed-1) we started with [Bekko](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m), a multilingual embedder already cut down from [mmBERT-small](https://huggingface.co/jhu-clsp/mmBERT-small). For [hs-rerank-1](https://huggingface.co/hindsight-ai/hs-rerank-1) we started with mmBERT-small itself. Bekko's author, hotchpotch, had already [tried a bunch of different cuts](https://huggingface.co/hotchpotch/mmBERT-L13H384-pruned) on English retrieval.
+
+At seven layers, keeping the first six and jumping all the way down to layer 18 worked better than keeping the first seven. We used that layout for the embedder. For the reranker we kept the next layer after 18 as well.
+
+<LayerCuts />
+
+Layer 18 is worth keeping because it reads the whole text. In mmBERT every third layer does, and the ones in between only look at a window around each word piece. In hotchpotch's tests, 18 did better than the other deep whole-text layers it was tried against.
+
+We kept that pattern when we made the cut. Taking layers out moves the rest up, and a layer that was trained to read everything should still get to. In both of our models, slots 0, 3 and 6 read the whole text, and each one holds a layer that was trained to do that.
+
+### Where do 112 million parameters go?
+
+About 98 million of those parameters are in the vocabulary table. The tokenizer breaks your question into pieces and the model looks up a row of 384 numbers for each piece. There are 256,000 rows in the table. You have to fit the whole thing in memory, but you only look up the pieces in your question.
+
+<ModelAnatomy />
+
+The part doing the work on every piece is about 13 million parameters in the embedder and 15 million in the reranker. That's why we were willing to carry around a large vocabulary to get multilingual search. On two virtual CPUs, our embedder took a median of 16.5 ms to embed a question. Our original English embedder, BGE-small, took 26.0 ms in the [same test](https://huggingface.co/hindsight-ai/hs-embed-1#serving-on-cpu).
+
+<QueryLatencyChart />
+
+## The embedder: find the right memory, fast
+
+When a question comes in, the embedder has to pull the right memory out of everything you've ever stored, in whatever language you said it. The rest of the system can only work with what it brings back.
+
+<EmbedderRanking />
+
+The question asks for the name of a seasoning from a cooking class. The English embedder we started with comes back with a call to a restaurant and somebody's pantry, and the actual answer is 41st. Ours puts it first.
+
+We start by building a strong base model. Taking layers out of Bekko damages it, so we heal it with distillation. The small model reads a piece of text, two bigger embedders read the same text, and the small one learns to land where they land. One teacher is the full Bekko model, which knows what the layers we removed used to do. The other is [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B), a much larger model that adds what Bekko doesn't have. We tested one teacher against two, and two was better. What comes out is a base model that stands on its own with about half the layers.
+
+Then we fine-tune the base model to rank. [Qwen3-Reranker-8B](https://huggingface.co/Qwen/Qwen3-Reranker-8B) is an 8-billion-parameter model that judges which passage answers a question. We had it score lists of passages, and trained our embedder to put them in the same order. So a model that answers in 16 ms picks up some of the judgment of one that's far too slow to put there.
+
+The base model is good at finding evidence in a long history, and the fine-tuned one is good at putting the best match on top. A memory system needs both, so we merged them. We tested different ratios and measured each one on English search, on seven other languages, and on conversations a million tokens long. An even merge kept the strengths of both, and that's `hs-embed-1`.
+
+<MemorySearchChart />
+
+Merging doesn't make the model any bigger or slower, and the result beats the embedder we started with on every memory benchmark we publish.
+
+## The reranker: sort memories
+
+Most rerankers you can download learned to sort web pages. Memories are harder to sort. They're short, a lot of them are about the same few people and projects, and the one you need often sounds like it's about something else.
+
+<MemoryReranking />
+
+A coding agent is about to change how attendance records are stored, and it asks if there's anything it should know. A year ago, Ms. Gable warned the team that changing those tables causes data loss. But she said it while she was working on a lunch ticket system, so MiniLM leaves it in 19th. Ours puts it first, before the agent touches anything.
+
+`hs-rerank-1` starts the same way, with a strong base model. We cut mmBERT-small down to eight layers and healed it by distilling from Qwen3-Reranker-8B. The big model scored 248 million pairs of questions and passages, 212.5 million in English and 35.3 million in other languages, and our 114M model made one full pass over them, learning to give the same scores.
+
+Then we fine-tuned that base model on memory, at a quarter of the learning rate. We wrote synthetic conversations, ran them through Hindsight so the memories came out the way Hindsight stores them, dates and all, and translated them into every language we support. That gave us about 270,000 memory pairs. We mixed general pairs into every step, from a set of 60,000, and each kind was scored by its own teacher, so the model could learn memory without forgetting the rest.
+
+We chose the memory teacher by testing candidates inside Hindsight. A model that's good at web search isn't automatically good at memory, so we plugged each one in as the reranker and counted how often the right evidence reached the agent, with the bar set before we ran the test. [bge-reranker-v2-m3](https://huggingface.co/BAAI/bge-reranker-v2-m3) won, and its lead was biggest when there was only room for a few memories, which is when ranking matters most. It's a fourteenth of the size of the 8B model. You wouldn't find that on a leaderboard.
+
+<RerankerChart />
+
+It's now the default reranker in Hindsight, and it was downloaded about 2.7 million times in the last month.
+
+## The decision model: rank, and decide
+
+You've probably heard of decision models by now. [Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev) showed up in September, and [OpenAI](https://openai.com/index/decisions-api/) and [Google](https://blog.google/innovation-and-ai/technology/developers-tools/gemini-decisions-api/) have both shipped their own since. Ours, [hs-decide-1-flash](https://huggingface.co/hindsight-ai/hs-decide-1-flash), is a language model. You ask it a question, give it the possible answers, and instead of letting it write, you read the probability it puts on each one.
+
+You get an answer and how strongly the model leans toward it, for a whole set of questions at once, in a single pass. Hindsight uses those answers to work out when it needs the big LLM and when it doesn't.
+
+### Why have a reranker and a decision model?
+
+We get this question a lot, since a decision model can rank memories too.
+
+<RerankerOrDecision />
+
+The reranker is there so everybody gets good ranking for free. It runs on your CPU with nothing to set up. The decision model is seven times bigger and we expect a lot more from it. It also reads differently: the reranker scores one memory at a time and never finds out what the others say, while the decision model gets the question, today's date and the whole list in one request.
+
+<DecisionRanking />
+
+Every one of these is about the Millers and their winter holiday, so they all look good to the reranker. But the question is about this year. One is an old trip, one is a someday idea, one is a debate they were still having in March. The decision model puts the cabin they actually booked first.
+
+### The work your LLM doesn't have to do
+
+When Hindsight learns something new about you, it has to work out what to do with it, and a lot of what people say is a repeat or small talk.
+
+<DecisionWork />
+
+The model is 99% sure about both of these, and they still go different ways. The thank-you is small talk, so we're done. The move to Porto changes something we already know, so the LLM gets it, because somebody has to rewrite that memory. We ask several questions about every new fact and only skip the LLM when the answers agree with each other.
+
+When your agent asks something, the decision model checks if there's enough evidence to stop searching. When a page needs refreshing, it screens out everything that couldn't change it, so the LLM has less to read.
+
+<PageRefreshChart />
+
+With Gemini 4 Hydrogen as the LLM, a page refresh went from 12.9 LLM calls to 3.7, and from about 205,000 input tokens to about 23,000. The decision model made about 82 calls per refresh to get there. Including those, the cost per 1,000 refreshes fell from $344 to $94, and 33 of 40 attempts passed instead of 30.
+
+We [publish the results](https://benchmarks.hindsight.ai/leaderboards/all-operations) for every LLM we run through Hindsight, and twelve of them have been run both alone and with the decision model.
+
+<LeaderboardChart />
+
+With the decision model, all twelve made fewer LLM calls. Eleven cost less and ten passed more of the tests. As of December 30, 2026, the setup at the top of the board is an LLM with `hs-decide-1-flash` behind it.
+
+### How we trained it
+
+It starts from [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), and we train it on the same requests Hindsight sends. Each example is stored as ingredients: the question, the memories, their dates and the right answer. Hindsight's own code turns those into the real request, down to the punctuation. When the product changes how it asks, we rebuild the training set.
+
+We're careful that the question never gives away the answer. To teach “partly answered”, we keep the question and the number of memories the same and swap one useful memory for a convincing near miss. The model has to read the evidence to get it right.
+
+Every job gets its own share of the training, so working on one doesn't crowd out the others. The [current release](/blog/2026/11/27/hs-decide-1-flash-1127) passes 90.9% of Hindsight's own system evals, up from 80.9% for the first one a few weeks earlier. On recall it went from 68.1% to 88.4%, at the same 0.8B.
+
+## The full training pipeline
+
+All three models follow the same plan. We build a strong base model first, then fine-tune it for what Hindsight needs from it.
+
+<TrainingPipeline />
+
+Fine-tuning has to add something without wiping out what the base model already knows, so we keep it short and gentle. For the embedder and the reranker we drop the learning rate, and we give each one something to hold on to. The embedder is penalized for drifting away from its base, and the reranker keeps seeing general pairs next to the memories.
+
+The decision model trains at 5e-6 the whole way through. We tested that against a higher rate on the same data, and the lower one put the needed memories near the top more often and held on to more of the model's general skill. After fine-tuning it on long lists and images, we merged a quarter of the base back in, so it kept its earlier skills too.
+
+## What we trained on
+
+The decision model learned from a mix that includes our own internal use of Hindsight, synthetic conversations and public data. The embedder and the reranker learned from public text scored by open models, plus synthetic conversations for the reranker's fine-tuning. We didn't train on customer data or on anything from Hindsight Cloud users.
+
+## Try them
+
+All three are on [Hugging Face](https://huggingface.co/hindsight-ai) with open weights: the decision model under Apache 2.0, the embedder and the reranker under MIT.
+
+If you run Hindsight locally, you already have the reranker by default. To try the embedder on a fresh install, set this before you store any memories.
+
+```bash
+export HINDSIGHT_API_EMBEDDINGS_LOCAL_MODEL=hindsight-ai/hs-embed-1
+```
+
+If you're switching an existing PostgreSQL installation, [re-embed the memories](/developer/admin-cli#reembed). To run all three on a machine with an NVIDIA GPU, start with the [Docker Compose example](https://github.com/hindsightai/hindsight/tree/main/docker/docker-compose/hs-decide). We also host them on [Hindsight Inference](https://inference.hindsight.ai).
