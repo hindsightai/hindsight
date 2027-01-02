@@ -23,6 +23,7 @@ Each integration lives in its own subdirectory with its own README, configuratio
 | [**LiteLLM**](./litellm) | Proxy callbacks — every model proxied through LiteLLM gets memory. Zero code changes. |
 | [**CrewAI**](./crewai) | Long-term memory tools for CrewAI agents. |
 | [**Pydantic AI**](./pydantic-ai) | Dependency-injected memory for Pydantic AI agents. |
+| [**Grok API**](./grok) | Remote MCP tool config and function-calling retain/recall/reflect tools for the Grok (xAI) API. |
 | [**Vercel AI SDK**](./ai-sdk) | Persistent memory for Vercel AI SDK apps. |
 | [**Vercel Chat**](./chat) | Drop-in memory for the Vercel AI Chatbot. |
 | [**LangGraph / LangChain**](./langgraph) | Memory Tools, Graph Nodes, and BaseStore adapter patterns. |

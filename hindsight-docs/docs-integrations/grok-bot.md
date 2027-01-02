@@ -8,6 +8,8 @@ description: "Long-term memory for Grok Bot and Cursor. Each Bot keeps its own H
 
 Long-term memory for [Grok Bot](https://x.ai) and Cursor, shared across your Bots and your other AI tools.
 
+This page is for Grok Bot and Cursor. For apps that call the Grok (xAI) API directly, see [Grok API](./grok-api).
+
 Each Grok Bot keeps its own conversation and learned context, so one Bot cannot see what another worked out, and a scheduled routine starts every run from zero. [Hindsight](https://hindsight.ai) gives each Bot its own memory bank plus one shared bank for the whole team, and lets Bots read the banks your other agents (Claude Code, ChatGPT, Hermes, OpenClaw) already write to.
 
 :::tip Hindsight Cloud (recommended)
