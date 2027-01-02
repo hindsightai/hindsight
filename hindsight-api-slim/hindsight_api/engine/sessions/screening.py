@@ -46,7 +46,16 @@ class SessionScreen:
                 await asyncio.sleep(0)  # let other requests run between two messages
                 return await self._message(m)
 
-        return list(await asyncio.gather(*(_one(m) for m in messages)))
+        tasks = [asyncio.create_task(_one(m)) for m in messages]
+        try:
+            return list(await asyncio.gather(*tasks))
+        except BaseException:
+            # The append fails with the first error, so the rest must not go on calling a model or
+            # writing records for messages that are not stored.
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
 
     async def text(self, text: str) -> str:
         """A piece of free text as it may be stored: empty when blocked."""
