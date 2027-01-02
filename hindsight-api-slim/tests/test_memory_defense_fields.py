@@ -143,7 +143,11 @@ def _item(**kwargs) -> dict:
 
 
 async def _everything_stored(memory, bank: str) -> str:
-    """Every row of every table that names the bank, as text."""
+    """Every row of every table that names the bank, as text.
+
+    Raw SQL on purpose: the read API shows only the copies it knows about, and the point is
+    that no other copy (a job's payload, an audit entry, a table added later) has the secret.
+    """
     async with memory._pool.acquire() as conn:
         tables = await conn.fetch(
             "SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t "

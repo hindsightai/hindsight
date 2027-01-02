@@ -36,11 +36,15 @@ class ItemFields:
 
     def same_as(self, other: "ItemFields") -> bool:
         """Equal but for what ingress tidies: nulls, and entities with no name."""
-        return self._tidied() == other._tidied()
+        return (
+            (self.context or "") == (other.context or "")
+            and drop_null_values(self.metadata) == drop_null_values(other.metadata)
+            and self._entity_names() == other._entity_names()
+        )
 
-    def _tidied(self) -> tuple[str, dict[str, Any], list[str]]:
+    def _entity_names(self) -> list[str]:
         names = [e.get("text") or "" for e in self.entities or []]
-        return self.context or "", drop_null_values(self.metadata), [n for n in names if n.strip()]
+        return [n for n in names if n.strip()]
 
     def put_into(self, item: dict[str, Any]) -> None:
         """Replace the item's fields. One it does not have is not added."""
@@ -81,6 +85,14 @@ class _Entry:
             self.value = screened
 
 
+@dataclass(frozen=True)
+class _Named:
+    """A value and the name it goes by, as they may be stored."""
+
+    name: str
+    value: Any
+
+
 async def screen_fields(fields: ItemFields, screen: Screen) -> FieldScreening | None:
     """Screen the fields, or None when there is nothing to change.
 
@@ -114,20 +126,20 @@ async def screen_fields(fields: ItemFields, screen: Screen) -> FieldScreening | 
 def _rebuilder(fields: ItemFields, entries: list[_Entry]) -> Callable[[], ItemFields]:
     """List the fields' values in ``entries``; the result puts them back as they are by then."""
 
-    def _take(name: str, value: Any) -> Callable[[], tuple[str, Any]]:
+    def _take(name: str, value: Any) -> Callable[[], _Named]:
         if isinstance(value, dict):
             children = [_take(str(k), v) for k, v in value.items()]
-            return lambda: (name, dict(c() for c in children))
+            return lambda: _Named(name, {n.name: n.value for n in (c() for c in children)})
         if isinstance(value, list):
             children = [_take(name, v) for v in value]
-            return lambda: (name, [c()[1] for c in children])
+            return lambda: _Named(name, [c().value for c in children])
         if value is None or isinstance(value, bool) or not str(value).strip():
-            return lambda: (name, value)
+            return lambda: _Named(name, value)
         original = str(value)
         entry = _Entry(name=name, value=original)
         entries.append(entry)
         # Unchanged, it keeps its type: a number stays a number.
-        return lambda: (entry.name, value if entry.value == original else entry.value)
+        return lambda: _Named(entry.name, value if entry.value == original else entry.value)
 
     context = _take("context", fields.context)
     metadata = _take("metadata", fields.metadata)
@@ -138,8 +150,8 @@ def _rebuilder(fields: ItemFields, entries: list[_Entry]) -> Callable[[], ItemFi
         if entities:
             # Dropped, not redacted: an entity called [REDACTED:...] would link every memory that
             # ever lost one.
-            entities = [e for e, name in zip(entities, names, strict=True) if name() == ("entity", e.get("text"))]
-        return ItemFields(context=context()[1], metadata=metadata()[1], entities=entities)
+            entities = [e for e, name in zip(entities, names, strict=True) if name() == _Named("entity", e.get("text"))]
+        return ItemFields(context=context().value, metadata=metadata().value, entities=entities)
 
     return _rebuild
 
