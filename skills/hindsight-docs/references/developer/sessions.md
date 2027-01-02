@@ -86,6 +86,9 @@ Every message is stored as a **turn**, numbered by `seq` in the session, tool ou
 `system` messages make no turn. A message whose `id` the session already has is skipped, so a
 retried append stores nothing twice.
 
+If the bank has a [Memory Defense](memory-defense/index.md) policy, each message is screened before it is
+stored: secrets are redacted, or the message's content is removed, in the turns as in the document.
+
 ### 2. The turns are kept, and searchable
 
 The turns live in a **turn store** of their own. The default is one Postgres table, `session_turns`,

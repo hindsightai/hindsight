@@ -565,6 +565,30 @@ async def _audit_memory_defense(
     audit_logger.log_fire_and_forget(entry)
 
 
+async def report_memory_defense(
+    webhook_manager: Any,
+    audit_logger: Any,
+    *,
+    conn: Any,
+    schema: str | None,
+    bank_id: str,
+    operation_id: str | None,
+    document_id: str | None,
+    decision: DefenseDecision,
+) -> None:
+    """Tell the bank's webhook and audit log about a non-allow decision."""
+    await _fire_memory_defense_webhook(
+        webhook_manager,
+        conn=conn,
+        schema=schema,
+        bank_id=bank_id,
+        operation_id=operation_id,
+        document_id=document_id,
+        decision=decision,
+    )
+    await _audit_memory_defense(audit_logger, bank_id=bank_id, document_id=document_id, decision=decision)
+
+
 def _count_delta_content_tokens(delta_contents: list["RetainContent"]) -> int:
     """Sum content + context tokens across the chunk items that were
     actually fed into the extraction pipeline on a partial-delta retain.
@@ -1997,18 +2021,13 @@ async def retain_batch(
                         )
                     )
 
-                await _fire_memory_defense_webhook(
+                await report_memory_defense(
                     webhook_manager,
+                    audit_logger,
                     conn=_defense_conn,
                     schema=schema,
                     bank_id=bank_id,
                     operation_id=operation_id,
-                    document_id=_item_doc_id,
-                    decision=_decision,
-                )
-                await _audit_memory_defense(
-                    audit_logger,
-                    bank_id=bank_id,
                     document_id=_item_doc_id,
                     decision=_decision,
                 )

@@ -25,6 +25,8 @@ The open-source version implements the `sensitive_data` rule with two possible a
 - **`redact`** — replace each matched secret with a `[REDACTED:type]` marker and store the scrubbed memory.
 - **`block`** — drop any item that contains a match. If every item in a retain request is blocked, the call returns `422`.
 
+A [live session](../sessions.mdx)'s messages are screened too, before they are stored: what was said, the arguments of each tool call, and tool outputs. With `block`, a message with a match keeps its place in the session, with its text replaced by `[BLOCKED by Memory Defense]` and its tool arguments removed. Messages stored before the policy was set are not rescanned.
+
 A minimal policy:
 
 ```json
