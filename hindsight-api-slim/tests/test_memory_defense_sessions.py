@@ -162,6 +162,59 @@ async def test_nothing_is_stored_when_screening_fails(api_client, memory, reques
     assert await _stored_everywhere(memory, bank) == ""
 
 
+async def test_the_first_failure_stops_the_other_screenings(
+    api_client, memory, request_context, no_checks, monkeypatch
+):
+    bank = await _bank(api_client, "redact")
+    started: list[str] = []
+    finished: list[str] = []
+    both_started = asyncio.Event()
+
+    async def _one_fails(**kwargs):
+        started.append(kwargs["content"])
+        if kwargs["content"] == "fails":
+            await both_started.wait()
+            raise RuntimeError("detector is down")
+        both_started.set()
+        await asyncio.sleep(0.2)
+        finished.append(kwargs["content"])
+
+    monkeypatch.setattr(memory._memory_defense, "screen", _one_fails)
+    messages = [
+        SessionMessage(id=str(i), role="user", content=text)
+        for i, text in enumerate(["fails", "slow 1", "slow 2", "slow 3", "waiting 1", "waiting 2"])
+    ]
+    with pytest.raises(RuntimeError, match="detector is down"):
+        await _append(memory, request_context, bank, messages)
+    await asyncio.sleep(0.5)
+    assert "slow 1" in started and finished == []
+
+
+async def test_tool_arguments_that_are_not_json_are_screened_as_text(api_client, memory, request_context, no_checks):
+    bank = await _bank(api_client, "redact")
+    call = {"id": "c", "function": {"name": "Bash", "arguments": f"export T={SECRET} {{"}}
+    await _append(
+        memory, request_context, bank, [SessionMessage(id="a", role="assistant", content="Go.", tool_calls=[call])]
+    )
+    assert SECRET not in await _stored_everywhere(memory, bank)
+    (turn,) = await _turns(api_client, bank)
+    assert turn["tool_calls"][0]["function"]["arguments"] == f"export T={MARKER} {{"
+
+
+async def test_a_system_message_is_not_screened_because_none_of_it_is_stored(
+    api_client, memory, request_context, no_checks
+):
+    bank = await _bank(api_client, "redact")
+    messages = [
+        SessionMessage(id="s", role="system", content=f"the key is {SECRET}"),
+        SessionMessage(id="u", role="user", content="hello"),
+    ]
+    await _append(memory, request_context, bank, messages, thoughts=True)
+    stored = await _stored_everywhere(memory, bank)
+    assert "hello" in stored and SECRET not in stored
+    assert [t["content"] for t in await _turns(api_client, bank)] == ["hello"]
+
+
 async def test_a_redaction_is_audited_without_the_secret(api_client, memory, request_context, no_checks):
     memory._audit_logger._enabled = True
     enable_audit_default(memory, True)
