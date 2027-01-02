@@ -160,6 +160,7 @@ INTEGRATIONS: dict[str, IntegrationMeta] = {
     "aider": IntegrationMeta("hindsight-aider", "Aider"),
     "paperclip": IntegrationMeta("@vectorize-io/hindsight-paperclip", "Paperclip"),
     "eve": IntegrationMeta("@vectorize-io/hindsight-eve", "Eve"),
+    "mastra": IntegrationMeta("@vectorize-io/hindsight-mastra", "Mastra"),
     "cloudflare-oauth-proxy": IntegrationMeta("hindsight-cloudflare-oauth-proxy"),
     "openai-agents": IntegrationMeta("hindsight-openai-agents"),
     "pipecat": IntegrationMeta("hindsight-pipecat", "Pipecat"),

@@ -40,6 +40,7 @@ jobs:
       integrations-agent-framework: ${{ steps.filter.outputs.integrations-agent-framework }}
       integrations-composio: ${{ steps.filter.outputs.integrations-composio }}
       integrations-chat: ${{ steps.filter.outputs.integrations-chat }}
+      integrations-mastra: ${{ steps.filter.outputs.integrations-mastra }}
       integrations-coding-agents: ${{ steps.filter.outputs.integrations-coding-agents }}
       integrations-github-copilot: ${{ steps.filter.outputs.integrations-github-copilot }}
       integrations-continue: ${{ steps.filter.outputs.integrations-continue }}
@@ -197,6 +198,8 @@ jobs:
             - 'hindsight-integrations/composio/**'
           integrations-chat:
             - 'hindsight-integrations/chat/**'
+          integrations-mastra:
+            - 'hindsight-integrations/mastra/**'
           integrations-coding-agents:
             - 'hindsight-integrations/coding-agents/**'
           integrations-github-copilot:
@@ -1055,6 +1058,41 @@ jobs:
 
     - name: Build
       working-directory: ./hindsight-integrations/chat
+      run: npm run build
+
+  build-mastra-integration:
+    needs: [detect-changes]
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+      needs.detect-changes.outputs.integrations-mastra == 'true' ||
+      needs.detect-changes.outputs.ci == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        ref: ${{ github.event.pull_request.head.sha || '' }}
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: '22'
+
+    - name: Install dependencies
+      working-directory: ./hindsight-integrations/mastra
+      run: npm ci
+
+    - name: Type check
+      working-directory: ./hindsight-integrations/mastra
+      run: npm run typecheck
+
+    - name: Run tests
+      working-directory: ./hindsight-integrations/mastra
+      run: npm test
+
+    - name: Build
+      working-directory: ./hindsight-integrations/mastra
       run: npm run build
 
   test-paperclip-integration:
@@ -6132,6 +6170,7 @@ jobs:
       - test-omo-integration
       - test-cloudflare-oauth-proxy-integration
       - build-chat-integration
+      - build-mastra-integration
       - test-paperclip-integration
       - test-pipecat-integration
       - test-gemini-spark-integration
